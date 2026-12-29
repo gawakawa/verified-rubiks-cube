@@ -26,13 +26,13 @@ getOpposite L = R
 getOpposite F = B
 getOpposite B = F
 
-||| 2 つの面が隣り合う。同じ面どうしと、反対側の面どうしは隣り合わない
+||| 2 つの面が 1 本の辺を共有する。同じ面どうしと、反対側の面どうしは辺を共有しない
 public export
 shareEdge : EdgeState -> Bool
 shareEdge (a, b) = a /= b && a /= getOpposite b
 
 ||| キューブ全体を 1 つの立方体と見たときの、8 つの頂点。
-||| 頂点ごとに、そこで接する 3 つの面を、外から見て時計回りに並べる
+||| 頂点ごとに、その頂点を共有する 3 つの面を、外から見て時計回りに並べる
 public export
 vertices : List (Face, Face, Face)
 vertices =
@@ -40,7 +40,7 @@ vertices =
   , (D, F, R), (D, R, B), (D, B, L), (D, L, F)
   ]
 
-||| 3 つの面が 1 つの頂点で接し、外から見て時計回りに並んでいる。どの面から読み始めてもよい
+||| 3 つの面が 1 つの頂点を共有し、外から見て時計回りに並んでいる。どの面から読み始めてもよい
 public export
 isClockwise : CornerState -> Bool
 isClockwise (a, b, c) = elem (a, b, c) vertices || elem (b, c, a) vertices || elem (c, a, b) vertices
@@ -103,7 +103,7 @@ findNumber : Eq a => a -> List a -> Nat
 findNumber place []              = 0
 findNumber place (first :: rest) = if place == first then 0 else S (findNumber place rest)
 
-||| エッジピースのシールの場所の番号。完成形の listStickerPlaces に並ぶ順に、0 から付ける
+||| エッジピースのシールの場所の番号。solved での listStickerPlaces の列に並ぶ順に、0 から付ける
 public export
 numberPlace : EdgeState -> Nat
 numberPlace place = findNumber place (listStickerPlaces (toList Configuration.solved.edges))
@@ -114,12 +114,12 @@ numberStickers : List EdgeState -> List Nat
 numberStickers []        = []
 numberStickers (e :: es) = numberPlace e :: numberPlace (swap e) :: numberStickers es
 
-||| 完成形での numberStickers の値
+||| solved での numberStickers の値
 public export
 allNumbers : List Nat
 allNumbers = numberStickers (toList Configuration.solved.edges)
 
-||| エッジピースのシール 2 枚の位置の交換を繰り返して完成形に戻すとき、交換が奇数回必要である
+||| エッジピースのシール 2 枚の位置の交換を繰り返して、どのエッジピースも aligned にするとき、交換が奇数回必要である
 public export
 needsOddEdgeSwaps : Configuration -> Bool
 needsOddEdgeSwaps config = needsOddSwaps (numberStickers (toList config.edges))
@@ -162,17 +162,17 @@ sumTwists config = foldr addTwist 0 (map measureTwist (toList config.corners))
 -- 5. ピースの位置の交換の回数が偶数
 ------------------------------------------------------------
 
-||| エッジピースのある場所の番号。完成形の edges に並ぶ順に、0 から付ける
+||| エッジピースのある場所の番号。solved.edges に並ぶ順に、0 から付ける
 public export
 numberEdgePlace : EdgeState -> Nat
 numberEdgePlace edge = findNumber (MkEdgePlace edge) (map MkEdgePlace (toList Configuration.solved.edges))
 
-||| コーナーピースのある場所の番号。完成形の corners に並ぶ順に、0 から付ける
+||| コーナーピースのある場所の番号。solved.corners に並ぶ順に、0 から付ける
 public export
 numberCornerPlace : CornerState -> Nat
 numberCornerPlace corner = findNumber (MkCornerPlace corner) (map MkCornerPlace (toList Configuration.solved.corners))
 
-||| ピース 2 個の位置の交換を繰り返して、どのピースも完成形の場所に戻すとき、交換が奇数回必要である。
+||| ピース 2 個の位置の交換を繰り返して、どのピースも solved での場所に戻すとき、交換が奇数回必要である。
 ||| エッジピースどうしの交換と、コーナーピースどうしの交換を合わせて数える
 public export
 needsOddPieceSwaps : Configuration -> Bool
@@ -183,16 +183,16 @@ needsOddPieceSwaps config = xor (needsOddSwaps (map numberEdgePlace (toList conf
 -- まとめ
 ------------------------------------------------------------
 
-||| config が正しい形のキューブの状態であるという命題。下の 7 つの条件をどれも満たすことをいう。
+||| config が下の 7 つの条件をどれも満たすという命題。
 ||| 各色のシールの枚数は条件にしない。どのピースが何色かは、edges と corners の並び順で決まっているからである
 public export
 record WellFormed (config : Configuration) where
   constructor MkWellFormed
 
-  ||| どのエッジピースも、2 枚のシールが隣り合う 2 つの面を向いている
+  ||| どのエッジピースも、2 枚のシールが 1 本の辺を共有する 2 つの面を向いている
   edgesFit : all WellFormed.shareEdge config.edges = True
 
-  ||| どのコーナーピースも、3 枚のシールが 1 つの頂点で接する 3 つの面を向いている。
+  ||| どのコーナーピースも、3 枚のシールが 1 つの頂点を共有する 3 つの面を向いている。
   ||| その 3 つの面は、シールを solved に書いた順に読むと、外から見て時計回りに並ぶ
   cornersFit : all WellFormed.isClockwise config.corners = True
 
@@ -202,16 +202,16 @@ record WellFormed (config : Configuration) where
   ||| 8 個のコーナーピースのうち、同じ場所にある 2 個はない
   noDuplicateCornerPlaces : hasNoDuplicates (map MkCornerPlace (toList config.corners)) = True
 
-  ||| エッジピースのシール 2 枚の位置の交換を繰り返して完成形に戻すとき、交換の回数は偶数である
+  ||| エッジピースのシール 2 枚の位置の交換を繰り返して、どのエッジピースも aligned にするとき、交換の回数は偶数である
   evenEdgeSwaps : needsOddEdgeSwaps config = False
 
   ||| 8 個のコーナーピースのひねりの数の合計は、3 の倍数である
   twistsDivisible : sumTwists config = 0
 
-  ||| ピース 2 個の位置の交換を繰り返して、どのピースも完成形の場所に戻すとき、交換の回数は偶数である
+  ||| ピース 2 個の位置の交換を繰り返して、どのピースも solved での場所に戻すとき、交換の回数は偶数である
   evenPieceSwaps : needsOddPieceSwaps config = False
 
-||| 完成形は、正しい形のキューブの状態である
+||| solved は WellFormed である
 export
 solvedIsWellFormed : WellFormed Configuration.solved
 solvedIsWellFormed = MkWellFormed Refl Refl Refl Refl Refl Refl Refl

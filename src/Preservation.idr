@@ -352,7 +352,7 @@ coverAll (x :: xs) universe (new :: distinct) (at :: inside) same {u} found with
     go [] [] = []
     go (no :: nos) (e :: es) = keepElem (\equal => no (sym equal)) at e :: go nos es
 
-||| 完成形でのシールの場所の番号の列では、needsOddSwaps が False である
+||| solved でのシールの場所の番号の列では、needsOddSwaps が False である
 solvedIsEven : needsOddSwaps (numberStickers (toList Configuration.solved.edges)) = False
 solvedIsEven = Refl
 
@@ -554,11 +554,11 @@ useUsable universe ((u, w) :: ss) yes =
   in MkUsable (useDifferent u w (useNot (andLeft this))) (useHas u universe (andLeft both)) (useHas w universe (andRight {p = elem u universe} both))
      :: useUsable universe ss (andRight {p = isUsable universe (u, w)} yes)
 
-||| どの面でも、ringSwaps の付け替えは、完成形でのシールの場所の番号の中で areUsable を満たす
+||| どの面でも、ringSwaps の付け替えは、solved でのシールの場所の番号の中で areUsable を満たす
 ringsAreUsable : checkFaces (\f => areUsable WellFormed.allNumbers (ringSwaps f)) = True
 ringsAreUsable = Refl
 
-||| ringSwaps f のどの付け替えも、完成形でのシールの場所の番号の中で Usable である
+||| ringSwaps f のどの付け替えも、solved でのシールの場所の番号の中で Usable である
 usableRing : (f : Face) -> All (Usable WellFormed.allNumbers) (ringSwaps f)
 usableRing f = useUsable allNumbers (ringSwaps f) (useFaces (\g => areUsable WellFormed.allNumbers (ringSwaps g)) ringsAreUsable f)
 
@@ -601,7 +601,7 @@ numberAllTurned f (e :: es) =
   rewrite numberAllTurned f es in Refl
 
 ||| エッジピースの列 es で、24 か所のシールの場所にシールが 1 枚ずつある。
-||| シールの場所の番号の列に重複がなく、完成形でのどの番号も含むことで表す
+||| シールの場所の番号の列に重複がなく、solved でのどの番号も含むことで表す
 record Arranged (es : List EdgeState) where
   constructor MkArranged
   distinct : Distinct (numberStickers es)
@@ -868,16 +868,16 @@ numbersDistinct (e :: es) (valid :: valids) yes =
       rest = andRight {p = not (elem (MkEdgePlace e) (map MkEdgePlace es))} yes
   in (ownApart e valid :: firstNew e valid es valids new) :: secondNew e valid es valids new :: numbersDistinct es valids rest
 
-||| (a, b) が同じ辺を共有しないか、シールの場所 (a, b) の番号が完成形でのシールの場所の番号のどれかであるとき True
+||| (a, b) が同じ辺を共有しないか、シールの場所 (a, b) の番号が solved でのシールの場所の番号のどれかであるとき True
 checkKnown : Face -> Face -> Bool
 checkKnown a b = not (shareEdge (a, b)) || elem (numberPlace (a, b)) allNumbers
 
-||| 同じ辺を共有する面の組 e のシールの場所の番号は、完成形でのシールの場所の番号のどれかである
+||| 同じ辺を共有する面の組 e のシールの場所の番号は、solved でのシールの場所の番号のどれかである
 numberKnown : (e : EdgeState) -> Shares e -> Elem (numberPlace e) WellFormed.allNumbers
 numberKnown (a, b) valid = useHas _ _ (useImplied valid
     (useFaces (checkKnown a) (useFaces (\x => checkFaces (\y => checkKnown x y)) Refl a) b))
 
-||| どれも同じ辺を共有する面を向くエッジピースの列では、どのシールの場所の番号も、完成形での番号のどれかである
+||| どれも同じ辺を共有する面を向くエッジピースの列では、どのシールの場所の番号も、solved での番号のどれかである
 numbersKnown : (es : List EdgeState) -> All Shares es -> All (\n => Elem n WellFormed.allNumbers) (numberStickers es)
 numbersKnown [] _ = []
 numbersKnown (e :: es) (valid :: valids) =
@@ -965,11 +965,11 @@ flipNever : {start, goal : List Nat} -> EvenSwaps start goal -> needsOddSwaps st
 flipNever (times ** (even, swaps)) = trans (flipBySwaps swaps)
   (trans (cong (\p => xor p (needsOddSwaps goal)) even) (xorFalseNeutral (needsOddSwaps goal)))
 
-||| moves の手を先頭から順に回すと、状態 config が完成形になるような moves がある
+||| moves の手を先頭から順に回すと、状態 config が solved になるような moves がある
 Solvable : Configuration -> Type
 Solvable config = (moves : List Move ** turnAll moves config = Configuration.solved)
 
-||| エッジピースのシールの場所の番号の列を、位置の交換 times 回で、完成形での番号の列にできる
+||| エッジピースのシールの場所の番号の列を、位置の交換 times 回で、solved での番号の列にできる
 SolvedBySwaps : (times : Nat) -> Configuration -> Type
 SolvedBySwaps times config = Swaps times (numberStickers (toList config.edges)) WellFormed.allNumbers
 
@@ -986,8 +986,8 @@ evenIfNotOdd n notOdd = trans (sameAnswer n) (cong not notOdd)
     sameAnswer Z     = Refl
     sameAnswer (S k) = cong not (sameAnswer k)
 
-||| evenEdgeSwaps の条件が、完成形にできるために必要であることを表す。
-||| EdgesFilled を満たし完成形にできる状態では、SolvedBySwaps の交換の回数は偶数である
+||| evenEdgeSwaps の条件は、状態 config を solved にするために必要である。
+||| EdgesFilled を満たし solved にできる状態では、SolvedBySwaps の交換の回数は偶数である
 requireEvenSwaps : {config : Configuration} -> {times : Nat} ->
                    EdgesFilled config -> Solvable config -> SolvedBySwaps times config -> isEven times = True
 requireEvenSwaps (fit, noDuplicate) (moves ** done) swaps =
@@ -1014,11 +1014,11 @@ turnKeepsEven move (MkConfiguration edges corners) wellFormed =
 -- 面を 90 度回すと、エッジピースの輪とコーナーピースの輪が 1 つずつ進む
 ------------------------------------------------------------
 
-||| 完成形での、エッジピースの場所の番号の列
+||| solved での、エッジピースの場所の番号の列
 edgePlaces : List Nat
 edgePlaces = map WellFormed.numberEdgePlace (toList Configuration.solved.edges)
 
-||| 完成形での、コーナーピースの場所の番号の列
+||| solved での、コーナーピースの場所の番号の列
 cornerPlaces : List Nat
 cornerPlaces = map WellFormed.numberCornerPlace (toList Configuration.solved.corners)
 
@@ -1082,11 +1082,11 @@ cornerTurned f (a, b, c) valid =
     (useFaces (\x => checkFaces (\y => checkFaces (\z => checkCornerTurn f x y z)))
     (useFaces (\g => checkFaces (\x => checkFaces (\y => checkFaces (\z => checkCornerTurn g x y z)))) cornerTurnWorks f) a) b) c))
 
-||| edgeRingSwaps f のどの付け替えも、完成形でのエッジピースの場所の番号の中で Usable である
+||| edgeRingSwaps f のどの付け替えも、solved でのエッジピースの場所の番号の中で Usable である
 edgeRingUsable : (f : Face) -> All (Usable Preservation.edgePlaces) (edgeRingSwaps f)
 edgeRingUsable f = useUsable edgePlaces (edgeRingSwaps f) (useFaces (\g => areUsable edgePlaces (edgeRingSwaps g)) Refl f)
 
-||| cornerRingSwaps f のどの付け替えも、完成形でのコーナーピースの場所の番号の中で Usable である
+||| cornerRingSwaps f のどの付け替えも、solved でのコーナーピースの場所の番号の中で Usable である
 cornerRingUsable : (f : Face) -> All (Usable Preservation.cornerPlaces) (cornerRingSwaps f)
 cornerRingUsable f = useUsable cornerPlaces (cornerRingSwaps f) (useFaces (\g => areUsable cornerPlaces (cornerRingSwaps g)) Refl f)
 
@@ -1255,11 +1255,11 @@ findAt other _     []        = other
 findAt other Z     (x :: _)  = x
 findAt other (S n) (_ :: xs) = findAt other n xs
 
-||| 完成形で、エッジピースの場所の番号 n にあるピースの状態
+||| solved で、番号 n のエッジピースの場所にあるピースの状態
 getEdgeAt : Nat -> EdgeState
 getEdgeAt n = findAt (U, U) n (toList Configuration.solved.edges)
 
-||| 完成形で、コーナーピースの場所の番号 n にあるピースの状態
+||| solved で、番号 n のコーナーピースの場所にあるピースの状態
 getCornerAt : Nat -> CornerState
 getCornerAt n = findAt (U, U, U) n (toList Configuration.solved.corners)
 
@@ -1295,11 +1295,11 @@ useTriple (x, y, z) a b c yes =
      rewrite useSameFace y b (andLeft rest) in
      rewrite useSameFace z c (andRight {p = isSameFace y b} rest) in Refl
 
-||| (a, b) が同じ辺を共有しないか、同じ場所にある完成形のエッジピースの状態が (a, b) か (b, a) であるとき True
+||| (a, b) が同じ辺を共有しないか、solved で同じ場所にあるエッジピースの状態が (a, b) か (b, a) であるとき True
 checkEdgeAt : Face -> Face -> Bool
 checkEdgeAt a b = not (shareEdge (a, b)) || (let p = getEdgeAt (numberEdgePlace (a, b)) in isPair p a b || isPair p b a)
 
-||| 同じ辺を共有する面を向くエッジピースの状態は、同じ場所にある完成形のピースの状態と同じか、
+||| 同じ辺を共有する面を向くエッジピースの状態は、solved で同じ場所にあるピースの状態と同じか、
 ||| シールを書く順を入れ替えたものである
 edgeAt : (e : EdgeState) -> Shares e -> EdgeTurnOf (getEdgeAt (numberEdgePlace e)) e
 edgeAt (a, b) valid =
@@ -1307,13 +1307,13 @@ edgeAt (a, b) valid =
     Left yes  => rewrite usePair (getEdgeAt (numberEdgePlace (a, b))) a b yes in EdgeSame
     Right yes => rewrite usePair (getEdgeAt (numberEdgePlace (a, b))) b a yes in EdgeSwapped
 
-||| (a, b, c) が時計回りに並ばないか、同じ場所にある完成形のコーナーピースの状態が、
+||| (a, b, c) が時計回りに並ばないか、solved で同じ場所にあるコーナーピースの状態が、
 ||| (a, b, c) と同じか、その 3 つの面の並びをずらしたものであるとき True
 checkCornerAt : Face -> Face -> Face -> Bool
 checkCornerAt a b c = not (isClockwise (a, b, c)) ||
   (let p = getCornerAt (numberCornerPlace (a, b, c)) in isTriple p a b c || (isTriple p c a b || isTriple p b c a))
 
-||| 時計回りに並ぶコーナーピースの状態は、同じ場所にある完成形のピースの状態と同じか、
+||| 時計回りに並ぶコーナーピースの状態は、solved で同じ場所にあるピースの状態と同じか、
 ||| その 3 つの面の並びを 1 つか 2 つずらしたものである
 cornerAt : (c : CornerState) -> Clockwise3 c -> CornerTurnOf (getCornerAt (numberCornerPlace c)) c
 cornerAt (a, b, c) valid =
@@ -1390,19 +1390,19 @@ placesDistinct getPlaceOf number separate (d :: ds) (validD :: valids) yes =
     go [] _ _ = []
     go (e :: es) (validE :: valids) (no :: nos) = separate d e validD validE no :: go es valids nos
 
-||| (a, b) が同じ辺を共有しないか、その場所の番号が完成形でのエッジピースの場所の番号のどれかであるとき True
+||| (a, b) が同じ辺を共有しないか、その場所の番号が solved でのエッジピースの場所の番号のどれかであるとき True
 checkEdgeKnown : Face -> Face -> Bool
 checkEdgeKnown a b = not (shareEdge (a, b)) || elem (numberEdgePlace (a, b)) edgePlaces
 
-||| 同じ辺を共有する面を向くエッジピースの場所の番号は、完成形でのエッジピースの場所の番号のどれかである
+||| 同じ辺を共有する面を向くエッジピースの場所の番号は、solved でのエッジピースの場所の番号のどれかである
 edgeKnown : (e : EdgeState) -> Shares e -> Elem (numberEdgePlace e) Preservation.edgePlaces
 edgeKnown (a, b) valid = useHas _ _ (useImplied valid (useFaces (checkEdgeKnown a) (useFaces (\x => checkFaces (checkEdgeKnown x)) Refl a) b))
 
-||| (a, b, c) が時計回りに並ばないか、その場所の番号が完成形でのコーナーピースの場所の番号のどれかであるとき True
+||| (a, b, c) が時計回りに並ばないか、その場所の番号が solved でのコーナーピースの場所の番号のどれかであるとき True
 checkCornerKnown : Face -> Face -> Face -> Bool
 checkCornerKnown a b c = not (isClockwise (a, b, c)) || elem (numberCornerPlace (a, b, c)) cornerPlaces
 
-||| 時計回りに並ぶコーナーピースの場所の番号は、完成形でのコーナーピースの場所の番号のどれかである
+||| 時計回りに並ぶコーナーピースの場所の番号は、solved でのコーナーピースの場所の番号のどれかである
 cornerKnown : (c : CornerState) -> Clockwise3 c -> Elem (numberCornerPlace c) Preservation.cornerPlaces
 cornerKnown (a, b, c) valid = useHas _ _ (useImplied valid
   (useFaces (checkCornerKnown a b) (useFaces (\y => checkFaces (checkCornerKnown a y))
@@ -1457,7 +1457,7 @@ turnsArePieceSwaps (move :: moves) (MkConfiguration edges corners) arranged =
             = rewrite listedE in rewrite listedC in fst step
   in joinPieceSwaps first (turnsArePieceSwaps moves (turn move (MkConfiguration edges corners)) next)
 
-||| ピースの場所の番号の列を、エッジピースとコーナーピースを合わせて times 回の位置の交換で、完成形での番号の列にできる
+||| ピースの場所の番号の列を、エッジピースとコーナーピースを合わせて times 回の位置の交換で、solved での番号の列にできる
 record SolvedByPieceSwaps (times : Nat) (config : Configuration) where
   constructor MkSolvedByPieceSwaps
   edgeTimes, cornerTimes : Nat
@@ -1473,8 +1473,8 @@ record PiecesFilled (config : Configuration) where
   edgesOnce   : hasNoDuplicates (map MkEdgePlace (toList config.edges)) = True
   cornersOnce : hasNoDuplicates (map MkCornerPlace (toList config.corners)) = True
 
-||| evenPieceSwaps の条件が、完成形にできるために必要であることを表す。
-||| PiecesFilled を満たし完成形にできる状態では、SolvedByPieceSwaps の交換の回数は偶数である
+||| evenPieceSwaps の条件は、状態 config を solved にするために必要である。
+||| PiecesFilled を満たし solved にできる状態では、SolvedByPieceSwaps の交換の回数は偶数である
 requireEvenPieceSwaps : {config : Configuration} -> {times : Nat} ->
                         PiecesFilled config -> Solvable config -> SolvedByPieceSwaps times config -> isEven times = True
 requireEvenPieceSwaps filled (moves ** done) (MkSolvedByPieceSwaps e c addsUp edgeSwaps cornerSwaps) =
@@ -1721,8 +1721,8 @@ turnsKeepSum [] config _ = Refl
 turnsKeepSum (move :: moves) config arranged =
   trans (turnsKeepSum moves (turn move config) (arrangedAfter move config arranged)) (moveKeepsSum move config arranged)
 
-||| twistsDivisible の条件が、完成形にできるために必要であることを表す。
-||| PiecesFilled を満たし完成形にできる状態では、sumTwists は 0 である
+||| twistsDivisible の条件は、状態 config を solved にするために必要である。
+||| PiecesFilled を満たし solved にできる状態では、sumTwists は 0 である
 requireTwists : {config : Configuration} -> PiecesFilled config -> Solvable config -> sumTwists config = 0
 requireTwists filled (moves ** done) =
   trans (sym (turnsKeepSum moves config (arrangePieces config.edges config.corners filled.edgesFit filled.cornersFit filled.edgesOnce filled.cornersOnce)))

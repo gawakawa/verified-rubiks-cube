@@ -50,7 +50,7 @@ scramble []              cube = cube
 scramble (move :: moves) cube =
   scramble moves (MkRubiksCube (turn move cube.config) (turnKeepsWellFormed move cube.wellFormed))
 
-||| 1 行に書いた手の列で完成形を混ぜ、そのキューブを完成形に戻す手の列を 1 行で返す。
+||| 1 行に書いた手の列で solved のキューブを混ぜ、そのキューブを solved に戻す手の列を 1 行で返す。
 ||| 読めない手があれば、その行を添えて知らせる
 answer : String -> String
 answer line = case the (Maybe (List Move)) (traverse readMove (words line)) of

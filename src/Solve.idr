@@ -15,8 +15,8 @@ joinTurns : (first, second : List Move) -> (config : Configuration) ->
 joinTurns []              second config = Refl
 joinTurns (move :: first) second config = joinTurns first second (turn move config)
 
-||| 20 以下のどの n と、正しい形のどのキューブ cube にも、cube.config から moves の手を先頭から順に回すと
-||| solvingOrder の先頭から n 個のピースが完成形での状態になる moves がある
+||| 20 以下のどの n と、どのルービックキューブ cube にも、cube.config から moves の手を先頭から順に回すと
+||| solvingOrder の先頭から n 個のピースが aligned になる moves がある
 solveUpTo : (n : Nat) -> (0 atMost20 : LTE n 20) -> (cube : RubiksCube) ->
             (moves : List Move ** AlignedUpTo n (turnAll moves cube.config))
 solveUpTo Z     _        cube = ([] ** Refl)
@@ -29,7 +29,7 @@ solveUpTo (S n) atMost20 cube =
   in (first ++ next ** rewrite joinTurns first next cube.config in
         replace {p = \k => AlignedUpTo (S k) (turnAll next (turnAll first cube.config))} (irrelevantEq same) more)
 
-||| 正しい形のどのキューブ cube にも、cube.config から moves の手を先頭から順に回すと完成形になる moves がある。
+||| どのルービックキューブ cube にも、cube.config から moves の手を先頭から順に回すと solved になる moves がある。
 ||| このプログラムが証明する命題である
 export
 solve : (cube : RubiksCube) -> (moves : List Move ** turnAll moves cube.config = Configuration.solved)

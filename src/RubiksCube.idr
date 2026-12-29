@@ -5,7 +5,7 @@ import WellFormed
 
 %default total
 
-||| 正しい形のルービックキューブ。キューブ全体の状態と、その状態が WellFormed を満たす証明の組
+||| ルービックキューブ。キューブ全体の状態と、その状態が WellFormed を満たす証明の組
 public export
 record RubiksCube where
   constructor MkRubiksCube
