@@ -10,7 +10,7 @@ import System.File
 
 %default covering
 
-||| 1 行に書いた回転で solved を崩し、それを solved に戻す回転の列を返す。読めない回転があれば、そのことをその行とともに知らせる
+||| 1 行に書いた回転で solved を崩し、それを solved に戻す回転の列を返す。読めない回転があれば、そのことを知らせる文を返す
 answer : (line : String) -> String
 answer line = case the (Maybe (List Move)) (traverse cast (words line)) of
   Nothing    => "読めない回転があります: " ++ line
