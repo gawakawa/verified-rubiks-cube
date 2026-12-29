@@ -3,7 +3,7 @@ _: {
     {
       config,
       pkgs,
-      helloPkg,
+      rubiksCubePkg,
       ...
     }:
     let
@@ -17,7 +17,7 @@ _: {
     {
       devShells.default = pkgs.mkShell {
         # Inherit build environment from the package (recommended pattern)
-        inputsFrom = [ helloPkg.executable ];
+        inputsFrom = [ rubiksCubePkg.executable ];
         packages = devTools;
 
         shellHook = ''

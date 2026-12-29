@@ -1,0 +1,13 @@
+package verified-rubiks-cube
+
+sourcedir = "src"
+depends = contrib
+modules = Configuration
+        , WellFormed
+        , RubiksCube
+        , Preservation
+        , MoveTable
+        , Progress
+        , Solve
+main = Main
+executable = verified-rubiks-cube

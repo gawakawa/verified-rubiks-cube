@@ -3,21 +3,21 @@ _: {
     { pkgs, ... }:
     let
       # Define the package using buildIdris (nixpkgs recommended)
-      helloPkg = pkgs.idris2Packages.buildIdris {
-        ipkgName = "hello";
+      rubiksCubePkg = pkgs.idris2Packages.buildIdris {
+        ipkgName = "verified-rubiks-cube";
         src = ./..;
         idrisLibraries = [ ];
       };
     in
     {
-      _module.args.helloPkg = helloPkg;
+      _module.args.rubiksCubePkg = rubiksCubePkg;
 
       packages = {
-        default = helloPkg.executable;
+        default = rubiksCubePkg.executable;
 
         ci = pkgs.buildEnv {
           name = "ci";
-          paths = [ helloPkg.executable ];
+          paths = [ rubiksCubePkg.executable ];
         };
       };
     };
