@@ -20,8 +20,8 @@ import Data.Vect.Properties.Tabulate
 ||| config で piece がそろっている
 public export
 isAligned : Configuration -> Piece -> Bool
-isAligned config (Edge i)   = index i config.edges == index i solved.edges
-isAligned config (Corner i) = index i config.corners == index i solved.corners
+isAligned config (Edge edge)     = index (edgeIndex edge) config.edges == index (edgeIndex edge) solved.edges
+isAligned config (Corner corner) = index (cornerIndex corner) config.corners == index (cornerIndex corner) solved.corners
 
 ||| config で、solvingOrder の先頭から n 個のピースがそろっている
 public export
@@ -51,15 +51,15 @@ toAll p xs holds = go True xs Refl holds
     go before (y :: ys) yes (holds :: rest) = go (force before && p y) ys (rewrite yes in holds) rest
 
 ||| i 番目のエッジピースがそろっているなら、その状態は完成形での状態と等しい。isSolved の Bool の結果を等式に直す
-useAlignedEdge : {config : Configuration} -> (i : Fin 12) -> isAligned config (Edge i) = True ->
-                 index i config.edges = index i Configuration.solved.edges
-useAlignedEdge i yes with (Vect.index i config.edges) | (Vect.index i Configuration.solved.edges)
+useAlignedEdge : {config : Configuration} -> (edge : EdgePiece) -> isAligned config (Edge edge) = True ->
+                 index (edgeIndex edge) config.edges = index (edgeIndex edge) Configuration.solved.edges
+useAlignedEdge edge yes with (Vect.index (edgeIndex edge) config.edges) | (Vect.index (edgeIndex edge) Configuration.solved.edges)
   _ | (a, b) | (x, y) = useEqualPair a b x y yes
 
 ||| i 番目のコーナーピースがそろっているなら、その状態は完成形での状態と等しい。isSolved の Bool の結果を等式に直す
-useAlignedCorner : {config : Configuration} -> (i : Fin 8) -> isAligned config (Corner i) = True ->
-                   index i config.corners = index i Configuration.solved.corners
-useAlignedCorner i yes with (Vect.index i config.corners) | (Vect.index i Configuration.solved.corners)
+useAlignedCorner : {config : Configuration} -> (corner : CornerPiece) -> isAligned config (Corner corner) = True ->
+                   index (cornerIndex corner) config.corners = index (cornerIndex corner) Configuration.solved.corners
+useAlignedCorner corner yes with (Vect.index (cornerIndex corner) config.corners) | (Vect.index (cornerIndex corner) Configuration.solved.corners)
   _ | (a, b, c) | (x, y, z) = useEqualTriple a b c x y z yes
 
 ------------------------------------------------------------
@@ -85,8 +85,8 @@ turnAllRunsCorner (move :: moves) config i =
 ||| そろっている piece は、keepsSolved moves piece が True なら、moves の手を先頭から順に回したあともそろっている
 stayAligned : {moves : List Move} -> {config : Configuration} -> (piece : Piece) ->
               isAligned config piece = True -> keepsAligned moves piece = True -> isAligned (turnAll moves config) piece = True
-stayAligned (Edge i)   yes keeps = rewrite turnAllRunsEdge moves config i   in rewrite useAlignedEdge {config} i yes   in keeps
-stayAligned (Corner i) yes keeps = rewrite turnAllRunsCorner moves config i in rewrite useAlignedCorner {config} i yes in keeps
+stayAligned (Edge edge)     yes keeps = rewrite turnAllRunsEdge moves config (edgeIndex edge)       in rewrite useAlignedEdge {config} edge yes     in keeps
+stayAligned (Corner corner) yes keeps = rewrite turnAllRunsCorner moves config (cornerIndex corner) in rewrite useAlignedCorner {config} corner yes in keeps
 
 ||| solvingOrder の n + 1 個目を piece とする。moves の手を先頭から順に回しても先頭から n 個がそろったままで、
 ||| piece もそろうなら、回したあとは先頭から n + 1 個がそろっている
@@ -119,13 +119,13 @@ hasCornerRow table state = any (\row => row.state == state) table
 
 ||| piece がそろったときの場所は、状態が state のエッジピースの場所と違う。piece がコーナーピースなら True
 isAwayFromEdge : EdgeState -> Piece -> Bool
-isAwayFromEdge state (Edge j)   = not (MkEdgePlace (Vect.index j Configuration.solved.edges) == MkEdgePlace state)
-isAwayFromEdge state (Corner _) = True
+isAwayFromEdge state (Edge other) = not (MkEdgePlace (Vect.index (edgeIndex other) Configuration.solved.edges) == MkEdgePlace state)
+isAwayFromEdge state (Corner _)   = True
 
 ||| piece がそろったときの場所は、状態が state のコーナーピースの場所と違う。piece がエッジピースなら True
 isAwayFromCorner : CornerState -> Piece -> Bool
-isAwayFromCorner state (Edge _)   = True
-isAwayFromCorner state (Corner j) = not (MkCornerPlace (Vect.index j Configuration.solved.corners) == MkCornerPlace state)
+isAwayFromCorner state (Edge _)       = True
+isAwayFromCorner state (Corner other) = not (MkCornerPlace (Vect.index (cornerIndex other) Configuration.solved.corners) == MkCornerPlace state)
 
 ||| solvingOrder の先頭から n 個がそろっているとき、次のエッジピースは state の状態を取りうる。
 ||| state の 2 つの面が同じ辺を共有し、そろった n 個と場所が重ならず、extra state が True であることを言う。
@@ -167,14 +167,14 @@ coversCorners : {n : Nat} -> {0 goal : CornerState} -> (extra : CornerState -> B
 coversCorners extra table = checkCorners (\state => not (isPossibleCorner n extra state) || hasCornerRow table state)
 
 ||| piece が Edge j なら、j は i より小さい。piece がコーナーピースなら True
-isBeforeEdge : Fin 12 -> Piece -> Bool
-isBeforeEdge i (Edge j)   = finToNat j < finToNat i
-isBeforeEdge i (Corner _) = True
+isBeforeEdge : EdgePiece -> Piece -> Bool
+isBeforeEdge edge (Edge other) = finToNat (edgeIndex other) < finToNat (edgeIndex edge)
+isBeforeEdge edge (Corner _)   = True
 
 ||| piece が Corner j なら、j は i より小さい。piece がエッジピースなら True
-isBeforeCorner : Fin 8 -> Piece -> Bool
-isBeforeCorner i (Edge _)   = True
-isBeforeCorner i (Corner j) = finToNat j < finToNat i
+isBeforeCorner : CornerPiece -> Piece -> Bool
+isBeforeCorner corner (Edge _)       = True
+isBeforeCorner corner (Corner other) = finToNat (cornerIndex other) < finToNat (cornerIndex corner)
 
 ||| p と q がどちらも True なら、p && q も True である
 joinAnd : {p, q : Bool} -> p = True -> q = True -> (p && q) = True
@@ -193,32 +193,32 @@ combineAll combine xs ps qs = toAll r xs (go xs (fromAll p xs ps) (fromAll q xs 
 ||| 正しい形のキューブで solvingOrder の先頭から n 個がそろっていれば、i 番目のエッジピースは次のエッジピースとして取りうる状態にある。
 ||| ただし、そろった n 個のエッジピースの番号はどれも i より小さく、そのピースの今の状態で extra が True とする
 nextEdgeIsPossible : {n : Nat} -> {config : Configuration} -> WellFormed config -> AlignedUpTo n config ->
-                     (i : Fin 12) -> all (isBeforeEdge i) (take n MoveTable.solvingOrder) = True ->
-                     (extra : EdgeState -> Bool) -> extra (Vect.index i config.edges) = True ->
-                     isPossibleEdge n extra (Vect.index i config.edges) = True
-nextEdgeIsPossible wellFormed yes i before extra holds =
-  joinAnd (lookupShared wellFormed i) (joinAnd (combineAll away (take n MoveTable.solvingOrder) yes before) holds)
+                     (edge : EdgePiece) -> all (isBeforeEdge edge) (take n MoveTable.solvingOrder) = True ->
+                     (extra : EdgeState -> Bool) -> extra (Vect.index (edgeIndex edge) config.edges) = True ->
+                     isPossibleEdge n extra (Vect.index (edgeIndex edge) config.edges) = True
+nextEdgeIsPossible wellFormed yes edge before extra holds =
+  joinAnd (lookupShared wellFormed (edgeIndex edge)) (joinAnd (combineAll away (take n MoveTable.solvingOrder) yes before) holds)
   where
     ||| そろっていて isBeforeEdge i を満たす piece は、i 番目のエッジピースと場所が違う
-    away : (piece : Piece) -> isAligned config piece = True -> isBeforeEdge i piece = True ->
-           isAwayFromEdge (Vect.index i config.edges) piece = True
-    away (Edge j)   yes less = rewrite sym (useAlignedEdge {config} j yes) in cong not (separateEdges wellFormed j i less)
-    away (Corner _) _   _    = Refl
+    away : (piece : Piece) -> isAligned config piece = True -> isBeforeEdge edge piece = True ->
+           isAwayFromEdge (Vect.index (edgeIndex edge) config.edges) piece = True
+    away (Edge other) yes less = rewrite sym (useAlignedEdge {config} other yes) in cong not (separateEdges wellFormed (edgeIndex other) (edgeIndex edge) less)
+    away (Corner _)   _   _    = Refl
 
 ||| 正しい形のキューブで solvingOrder の先頭から n 個がそろっていれば、i 番目のコーナーピースは次のコーナーピースとして取りうる状態にある。
 ||| ただし、そろった n 個のコーナーピースの番号はどれも i より小さく、そのピースの今の状態で extra が True とする
 nextCornerIsPossible : {n : Nat} -> {config : Configuration} -> WellFormed config -> AlignedUpTo n config ->
-                       (i : Fin 8) -> all (isBeforeCorner i) (take n MoveTable.solvingOrder) = True ->
-                       (extra : CornerState -> Bool) -> extra (Vect.index i config.corners) = True ->
-                       isPossibleCorner n extra (Vect.index i config.corners) = True
-nextCornerIsPossible wellFormed yes i before extra holds =
-  joinAnd (lookupClockwise wellFormed i) (joinAnd (combineAll away (take n MoveTable.solvingOrder) yes before) holds)
+                       (corner : CornerPiece) -> all (isBeforeCorner corner) (take n MoveTable.solvingOrder) = True ->
+                       (extra : CornerState -> Bool) -> extra (Vect.index (cornerIndex corner) config.corners) = True ->
+                       isPossibleCorner n extra (Vect.index (cornerIndex corner) config.corners) = True
+nextCornerIsPossible wellFormed yes corner before extra holds =
+  joinAnd (lookupClockwise wellFormed (cornerIndex corner)) (joinAnd (combineAll away (take n MoveTable.solvingOrder) yes before) holds)
   where
     ||| そろっていて isBeforeCorner i を満たす piece は、i 番目のコーナーピースと場所が違う
-    away : (piece : Piece) -> isAligned config piece = True -> isBeforeCorner i piece = True ->
-           isAwayFromCorner (Vect.index i config.corners) piece = True
-    away (Edge _)   _   _    = Refl
-    away (Corner j) yes less = rewrite sym (useAlignedCorner {config} j yes) in cong not (separateCorners wellFormed j i less)
+    away : (piece : Piece) -> isAligned config piece = True -> isBeforeCorner corner piece = True ->
+           isAwayFromCorner (Vect.index (cornerIndex corner) config.corners) piece = True
+    away (Edge _)       _   _    = Refl
+    away (Corner other) yes less = rewrite sym (useAlignedCorner {config} other yes) in cong not (separateCorners wellFormed (cornerIndex other) (cornerIndex corner) less)
 
 ------------------------------------------------------------
 -- 4. 最後の数個では、WellFormed の残りの条件で状態を除く
@@ -226,32 +226,32 @@ nextCornerIsPossible wellFormed yes i before extra holds =
 
 ||| pieces のどのピースもそろっているなら、pieces に含まれる i 番目のエッジピースの状態は、完成形での状態と等しい
 lookupAlignedEdge : {config : Configuration} -> {0 pieces : List Piece} -> All (\piece => isAligned config piece = True) pieces ->
-                    (i : Fin 12) -> {auto at : Elem (Edge i) pieces} -> index i config.edges = index i Configuration.solved.edges
-lookupAlignedEdge known i = useAlignedEdge {config} i (indexAll at known)
+                    (edge : EdgePiece) -> {auto at : Elem (Edge edge) pieces} -> index (edgeIndex edge) config.edges = index (edgeIndex edge) Configuration.solved.edges
+lookupAlignedEdge known edge = useAlignedEdge {config} edge (indexAll at known)
 
 ||| pieces のどのピースもそろっているなら、pieces に含まれる i 番目のコーナーピースの状態は、完成形での状態と等しい
 lookupAlignedCorner : {config : Configuration} -> {0 pieces : List Piece} -> All (\piece => isAligned config piece = True) pieces ->
-                      (i : Fin 8) -> {auto at : Elem (Corner i) pieces} -> index i config.corners = index i Configuration.solved.corners
-lookupAlignedCorner known i = useAlignedCorner {config} i (indexAll at known)
+                      (corner : CornerPiece) -> {auto at : Elem (Corner corner) pieces} -> index (cornerIndex corner) config.corners = index (cornerIndex corner) Configuration.solved.corners
+lookupAlignedCorner known corner = useAlignedCorner {config} corner (indexAll at known)
 
 ||| solvingOrder の先頭から 15 個がそろっていれば、エッジピースの並びは、完成形の 11 番目だけを今の状態に置き換えた並びと等しい
 leaveOneEdge : {config : Configuration} -> All (\piece => isAligned config piece = True) (take 15 MoveTable.solvingOrder) ->
-               config.edges = replaceAt 11 (Vect.index 11 config.edges) Configuration.solved.edges
+               config.edges = replaceAt (edgeIndex UL) (Vect.index (edgeIndex UL) config.edges) Configuration.solved.edges
 leaveOneEdge known = vectorExtensionality _ _ same
   where
     ||| i 番目のエッジピースの状態は、完成形の 11 番目だけを今の状態に置き換えた並びの i 番目と等しい
-    same : (i : Fin 12) -> Vect.index i config.edges = Vect.index i (replaceAt 11 (Vect.index 11 config.edges) Configuration.solved.edges)
-    same 0  = lookupAlignedEdge known 0
-    same 1  = lookupAlignedEdge known 1
-    same 2  = lookupAlignedEdge known 2
-    same 3  = lookupAlignedEdge known 3
-    same 4  = lookupAlignedEdge known 4
-    same 5  = lookupAlignedEdge known 5
-    same 6  = lookupAlignedEdge known 6
-    same 7  = lookupAlignedEdge known 7
-    same 8  = lookupAlignedEdge known 8
-    same 9  = lookupAlignedEdge known 9
-    same 10 = lookupAlignedEdge known 10
+    same : (i : Fin 12) -> Vect.index i config.edges = Vect.index i (replaceAt (edgeIndex UL) (Vect.index (edgeIndex UL) config.edges) Configuration.solved.edges)
+    same 0  = lookupAlignedEdge known DF
+    same 1  = lookupAlignedEdge known DR
+    same 2  = lookupAlignedEdge known DB
+    same 3  = lookupAlignedEdge known DL
+    same 4  = lookupAlignedEdge known FR
+    same 5  = lookupAlignedEdge known BR
+    same 6  = lookupAlignedEdge known BL
+    same 7  = lookupAlignedEdge known FL
+    same 8  = lookupAlignedEdge known UF
+    same 9  = lookupAlignedEdge known UR
+    same 10 = lookupAlignedEdge known UB
     same 11 = Refl
 
 ||| solvingOrder の先頭から 16 個がそろっていれば、エッジピースの並びは完成形と等しい
@@ -259,41 +259,41 @@ leaveNoEdge : {config : Configuration} -> All (\piece => isAligned config piece 
               config.edges = Configuration.solved.edges
 leaveNoEdge known =
   trans (leaveOneEdge {config} (take (take 15 MoveTable.solvingOrder) known))
-        (cong (\e => replaceAt 11 e Configuration.solved.edges) (lookupAlignedEdge {config} known 11))
+        (cong (\e => replaceAt (edgeIndex UL) e Configuration.solved.edges) (lookupAlignedEdge {config} known UL))
 
 ||| solvingOrder の先頭から 18 個がそろっていれば、コーナーピースの並びは、完成形の 6 番目と 7 番目だけを今の状態に置き換えた並びと等しい
 leaveTwoCorners : {config : Configuration} -> All (\piece => isAligned config piece = True) (take 18 MoveTable.solvingOrder) ->
-                  config.corners = replaceAt 6 (Vect.index 6 config.corners) (replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners)
+                  config.corners = replaceAt (cornerIndex ULB) (Vect.index (cornerIndex ULB) config.corners) (replaceAt (cornerIndex UFL) (Vect.index (cornerIndex UFL) config.corners) Configuration.solved.corners)
 leaveTwoCorners known = vectorExtensionality _ _ same
   where
     ||| i 番目のコーナーピースの状態は、完成形の 6 番目と 7 番目だけを今の状態に置き換えた並びの i 番目と等しい
     same : (i : Fin 8) -> Vect.index i config.corners
-             = Vect.index i (replaceAt 6 (Vect.index 6 config.corners) (replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners))
-    same 0 = lookupAlignedCorner known 0
-    same 1 = lookupAlignedCorner known 1
-    same 2 = lookupAlignedCorner known 2
-    same 3 = lookupAlignedCorner known 3
-    same 4 = lookupAlignedCorner known 4
-    same 5 = lookupAlignedCorner known 5
+             = Vect.index i (replaceAt (cornerIndex ULB) (Vect.index (cornerIndex ULB) config.corners) (replaceAt (cornerIndex UFL) (Vect.index (cornerIndex UFL) config.corners) Configuration.solved.corners))
+    same 0 = lookupAlignedCorner known DFR
+    same 1 = lookupAlignedCorner known DRB
+    same 2 = lookupAlignedCorner known DBL
+    same 3 = lookupAlignedCorner known DLF
+    same 4 = lookupAlignedCorner known URF
+    same 5 = lookupAlignedCorner known UBR
     same 6 = Refl
     same 7 = Refl
 
 ||| solvingOrder の先頭から 19 個がそろっていれば、コーナーピースの並びは、完成形の 7 番目だけを今の状態に置き換えた並びと等しい
 leaveOneCorner : {config : Configuration} -> All (\piece => isAligned config piece = True) (take 19 MoveTable.solvingOrder) ->
-                 config.corners = replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners
+                 config.corners = replaceAt (cornerIndex UFL) (Vect.index (cornerIndex UFL) config.corners) Configuration.solved.corners
 leaveOneCorner known =
   trans (leaveTwoCorners {config} (take (take 18 MoveTable.solvingOrder) known))
-        (cong (\c => replaceAt 6 c (replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners))
-              (lookupAlignedCorner {config} known 6))
+        (cong (\c => replaceAt (cornerIndex ULB) c (replaceAt (cornerIndex UFL) (Vect.index (cornerIndex UFL) config.corners) Configuration.solved.corners))
+              (lookupAlignedCorner {config} known ULB))
 
 ||| 完成形の 11 番目のエッジピースだけを state にしたキューブは、シールの交換を偶数回して完成形に戻せる。
 ||| 最後のエッジピースの表で、取りうる状態を絞る条件である
 requireEvenEdge : EdgeState -> Bool
 requireEvenEdge state =
-  not (needsOddEdgeSwaps (MkConfiguration (replaceAt 11 state Configuration.solved.edges) Configuration.solved.corners))
+  not (needsOddEdgeSwaps (MkConfiguration (replaceAt (edgeIndex UL) state Configuration.solved.edges) Configuration.solved.corners))
 
 ||| 正しい形のキューブで solvingOrder の先頭から 15 個がそろっていれば、11 番目のエッジピースの状態は requireEvenEdge を満たす
-rejectFlip : {config : Configuration} -> WellFormed config -> AlignedUpTo 15 config -> requireEvenEdge (Vect.index 11 config.edges) = True
+rejectFlip : {config : Configuration} -> WellFormed config -> AlignedUpTo 15 config -> requireEvenEdge (Vect.index (edgeIndex UL) config.edges) = True
 rejectFlip wellFormed yes = cong not (trans
   (cong (\edges => needsOddEdgeSwaps (MkConfiguration edges Configuration.solved.corners)) (sym (leaveOneEdge {config} (fromAll _ _ yes))))
   wellFormed.evenEdgeSwaps)
@@ -305,7 +305,7 @@ allowsLast : (state, last : CornerState) -> Bool
 allowsLast state last =
   isPossibleCorner 18 (const True) last
     && (not (MkCornerPlace state == MkCornerPlace last)
-    && not (needsOddPieceSwaps (MkConfiguration Configuration.solved.edges (replaceAt 6 state (replaceAt 7 last Configuration.solved.corners)))))
+    && not (needsOddPieceSwaps (MkConfiguration Configuration.solved.edges (replaceAt (cornerIndex ULB) state (replaceAt (cornerIndex UFL) last Configuration.solved.corners)))))
 
 ||| 6 番目のコーナーピースが state のとき、7 番目のコーナーピースが取りうる状態が 1 つ以上ある。
 ||| 6 番目のコーナーピースの表で、取りうる状態を絞る条件である
@@ -313,10 +313,10 @@ leaveCorner : CornerState -> Bool
 leaveCorner state = not (checkCorners (\last => not (allowsLast state last)))
 
 ||| 正しい形のキューブで solvingOrder の先頭から 18 個がそろっていれば、6 番目のコーナーピースの状態は leaveCorner を満たす
-rejectSwap : {config : Configuration} -> WellFormed config -> AlignedUpTo 18 config -> leaveCorner (Vect.index 6 config.corners) = True
-rejectSwap wellFormed yes = go (Vect.index 6 config.corners) (Vect.index 7 config.corners)
-    (joinAnd (nextCornerIsPossible {n = 18} wellFormed yes 7 Refl (const True) Refl)
-    (joinAnd (cong not (separateCorners wellFormed 6 7 Refl)) (cong not even)))
+rejectSwap : {config : Configuration} -> WellFormed config -> AlignedUpTo 18 config -> leaveCorner (Vect.index (cornerIndex ULB) config.corners) = True
+rejectSwap wellFormed yes = go (Vect.index (cornerIndex ULB) config.corners) (Vect.index (cornerIndex UFL) config.corners)
+    (joinAnd (nextCornerIsPossible {n = 18} wellFormed yes UFL Refl (const True) Refl)
+    (joinAnd (cong not (separateCorners wellFormed (cornerIndex ULB) (cornerIndex UFL) Refl)) (cong not even)))
   where
     ||| solvingOrder の先頭から 18 個のピースは、どれもそろっている
     known : All (\piece => isAligned config piece = True) (take 18 MoveTable.solvingOrder)
@@ -324,7 +324,7 @@ rejectSwap wellFormed yes = go (Vect.index 6 config.corners) (Vect.index 7 confi
     ||| エッジピースを完成形のままにし、6 番目と 7 番目のコーナーピースだけを今の状態にしたキューブは、
     ||| ピースの交換を偶数回して完成形に戻せる
     even : needsOddPieceSwaps (MkConfiguration Configuration.solved.edges
-             (replaceAt 6 (Vect.index 6 config.corners) (replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners))) = False
+             (replaceAt (cornerIndex ULB) (Vect.index (cornerIndex ULB) config.corners) (replaceAt (cornerIndex UFL) (Vect.index (cornerIndex UFL) config.corners) Configuration.solved.corners))) = False
     even = trans
       (cong2 (\edges, corners => needsOddPieceSwaps (MkConfiguration edges corners))
              (sym (leaveNoEdge {config} (take (take 16 MoveTable.solvingOrder) known))) (sym (leaveTwoCorners {config} known)))
@@ -338,10 +338,10 @@ rejectSwap wellFormed yes = go (Vect.index 6 config.corners) (Vect.index 7 confi
 ||| 完成形の 7 番目のコーナーピースだけを state にしたキューブでは、ひねりの数の合計が 3 の倍数である。
 ||| 最後のコーナーピースの表で、取りうる状態を絞る条件である
 requireNoTwist : CornerState -> Bool
-requireNoTwist state = sumTwists (MkConfiguration Configuration.solved.edges (replaceAt 7 state Configuration.solved.corners)) == 0
+requireNoTwist state = sumTwists (MkConfiguration Configuration.solved.edges (replaceAt (cornerIndex UFL) state Configuration.solved.corners)) == 0
 
 ||| 正しい形のキューブで solvingOrder の先頭から 19 個がそろっていれば、7 番目のコーナーピースの状態は requireNoTwist を満たす
-rejectTwist : {config : Configuration} -> WellFormed config -> AlignedUpTo 19 config -> requireNoTwist (Vect.index 7 config.corners) = True
+rejectTwist : {config : Configuration} -> WellFormed config -> AlignedUpTo 19 config -> requireNoTwist (Vect.index (cornerIndex UFL) config.corners) = True
 rejectTwist wellFormed yes = cong (== 0) (trans
   (cong (\corners => sumTwists (MkConfiguration Configuration.solved.edges corners)) (sym (leaveOneCorner {config} (fromAll _ _ yes))))
   wellFormed.twistsDivisible)
@@ -368,19 +368,19 @@ pickRow getState same useSame wanted (r :: rs) found with (same (getState r) wan
 
 ||| solvingOrder の n + 1 個目が i 番目のエッジピースのとき、そのピースの表 table から SolvesNext n を作る。
 ||| extra は取りうる状態を絞る条件で、holds は正しい形のキューブで extra が成り立つことの証明である
-useEdgeTableWith : {n : Nat} -> (i : Fin 12) -> (table : List (EdgeRow n (Vect.index i Configuration.solved.edges))) ->
+useEdgeTableWith : {n : Nat} -> (edge : EdgePiece) -> (table : List (EdgeRow n (Vect.index (edgeIndex edge) Configuration.solved.edges))) ->
                    (extra : EdgeState -> Bool) ->
-                   (0 holds : {config : Configuration} -> WellFormed config -> AlignedUpTo n config -> extra (Vect.index i config.edges) = True) ->
-                   {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Edge i]} ->
-                   {auto 0 before : all (isBeforeEdge i) (take n MoveTable.solvingOrder) = True} ->
+                   (0 holds : {config : Configuration} -> WellFormed config -> AlignedUpTo n config -> extra (Vect.index (edgeIndex edge) config.edges) = True) ->
+                   {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Edge edge]} ->
+                   {auto 0 before : all (isBeforeEdge edge) (take n MoveTable.solvingOrder) = True} ->
                    {auto 0 covers : coversEdges {n} extra table = True} -> SolvesNext n
-useEdgeTableWith i table extra holds config wellFormed yes =
-  let 0 possible = nextEdgeIsPossible {n} wellFormed yes i before extra (holds wellFormed yes)
+useEdgeTableWith edge table extra holds config wellFormed yes =
+  let 0 possible = nextEdgeIsPossible {n} wellFormed yes edge before extra (holds wellFormed yes)
       0 found    = useImplied possible (useEdges (\state => not (isPossibleEdge n extra state) || hasEdgeRow table state) covers _)
-      (row ** same) = pickRow (.state) (==) (\(a, b), (x, y) => useEqualPair a b x y) (Vect.index i config.edges) table found
-      0 arrives : (Vect.index i (turnAll row.moves config).edges = Vect.index i Configuration.solved.edges)
-                = trans (turnAllRunsEdge row.moves config i) (trans (cong (run row.moves) (sym same)) row.solves)
-  in (row.moves ** irrelevantEq (addAligned {n, config, moves = row.moves, piece = Edge i} isNext yes row.keeps (rewrite arrives in self _)))
+      (row ** same) = pickRow (.state) (==) (\(a, b), (x, y) => useEqualPair a b x y) (Vect.index (edgeIndex edge) config.edges) table found
+      0 arrives : (Vect.index (edgeIndex edge) (turnAll row.moves config).edges = Vect.index (edgeIndex edge) Configuration.solved.edges)
+                = trans (turnAllRunsEdge row.moves config (edgeIndex edge)) (trans (cong (run row.moves) (sym same)) row.solves)
+  in (row.moves ** irrelevantEq (addAligned {n, config, moves = row.moves, piece = Edge edge} isNext yes row.keeps (rewrite arrives in self _)))
   where
     ||| どのエッジピースの状態 e でも、e == e は True である
     self : (e : EdgeState) -> (e == e) = True
@@ -388,61 +388,61 @@ useEdgeTableWith i table extra holds config wellFormed yes =
 
 ||| solvingOrder の n + 1 個目が i 番目のコーナーピースのとき、そのピースの表 table から SolvesNext n を作る。
 ||| extra は取りうる状態を絞る条件で、holds は正しい形のキューブで extra が成り立つことの証明である
-useCornerTableWith : {n : Nat} -> (i : Fin 8) -> (table : List (CornerRow n (Vect.index i Configuration.solved.corners))) ->
+useCornerTableWith : {n : Nat} -> (corner : CornerPiece) -> (table : List (CornerRow n (Vect.index (cornerIndex corner) Configuration.solved.corners))) ->
                      (extra : CornerState -> Bool) ->
-                     (0 holds : {config : Configuration} -> WellFormed config -> AlignedUpTo n config -> extra (Vect.index i config.corners) = True) ->
-                     {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Corner i]} ->
-                     {auto 0 before : all (isBeforeCorner i) (take n MoveTable.solvingOrder) = True} ->
+                     (0 holds : {config : Configuration} -> WellFormed config -> AlignedUpTo n config -> extra (Vect.index (cornerIndex corner) config.corners) = True) ->
+                     {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Corner corner]} ->
+                     {auto 0 before : all (isBeforeCorner corner) (take n MoveTable.solvingOrder) = True} ->
                      {auto 0 covers : coversCorners {n} extra table = True} -> SolvesNext n
-useCornerTableWith i table extra holds config wellFormed yes =
-  let 0 possible = nextCornerIsPossible {n} wellFormed yes i before extra (holds wellFormed yes)
+useCornerTableWith corner table extra holds config wellFormed yes =
+  let 0 possible = nextCornerIsPossible {n} wellFormed yes corner before extra (holds wellFormed yes)
       0 found    = useImplied possible (useCorners (\state => not (isPossibleCorner n extra state) || hasCornerRow table state) covers _)
-      (row ** same) = pickRow (.state) (==) (\(a, b, c), (x, y, z) => useEqualTriple a b c x y z) (Vect.index i config.corners) table found
-      0 arrives : (Vect.index i (turnAll row.moves config).corners = Vect.index i Configuration.solved.corners)
-                = trans (turnAllRunsCorner row.moves config i) (trans (cong (run row.moves) (sym same)) row.solves)
-  in (row.moves ** irrelevantEq (addAligned {n, config, moves = row.moves, piece = Corner i} isNext yes row.keeps (rewrite arrives in self _)))
+      (row ** same) = pickRow (.state) (==) (\(a, b, c), (x, y, z) => useEqualTriple a b c x y z) (Vect.index (cornerIndex corner) config.corners) table found
+      0 arrives : (Vect.index (cornerIndex corner) (turnAll row.moves config).corners = Vect.index (cornerIndex corner) Configuration.solved.corners)
+                = trans (turnAllRunsCorner row.moves config (cornerIndex corner)) (trans (cong (run row.moves) (sym same)) row.solves)
+  in (row.moves ** irrelevantEq (addAligned {n, config, moves = row.moves, piece = Corner corner} isNext yes row.keeps (rewrite arrives in self _)))
   where
     ||| どのコーナーピースの状態 c でも、c == c は True である
     self : (c : CornerState) -> (c == c) = True
     self (a, b, c) = tripleSelf a b c
 
 ||| 取りうる状態を絞らずに、i 番目のエッジピースの表 table から SolvesNext n を作る
-useEdgeTable : {n : Nat} -> (i : Fin 12) -> (table : List (EdgeRow n (Vect.index i Configuration.solved.edges))) ->
-               {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Edge i]} ->
-               {auto 0 before : all (isBeforeEdge i) (take n MoveTable.solvingOrder) = True} ->
+useEdgeTable : {n : Nat} -> (edge : EdgePiece) -> (table : List (EdgeRow n (Vect.index (edgeIndex edge) Configuration.solved.edges))) ->
+               {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Edge edge]} ->
+               {auto 0 before : all (isBeforeEdge edge) (take n MoveTable.solvingOrder) = True} ->
                {auto 0 covers : coversEdges {n} (const True) table = True} -> SolvesNext n
-useEdgeTable i table = useEdgeTableWith i table (const True) (\_, _ => Refl)
+useEdgeTable edge table = useEdgeTableWith edge table (const True) (\_, _ => Refl)
 
 ||| 取りうる状態を絞らずに、i 番目のコーナーピースの表 table から SolvesNext n を作る
-useCornerTable : {n : Nat} -> (i : Fin 8) -> (table : List (CornerRow n (Vect.index i Configuration.solved.corners))) ->
-                 {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Corner i]} ->
-                 {auto 0 before : all (isBeforeCorner i) (take n MoveTable.solvingOrder) = True} ->
+useCornerTable : {n : Nat} -> (corner : CornerPiece) -> (table : List (CornerRow n (Vect.index (cornerIndex corner) Configuration.solved.corners))) ->
+                 {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Corner corner]} ->
+                 {auto 0 before : all (isBeforeCorner corner) (take n MoveTable.solvingOrder) = True} ->
                  {auto 0 covers : coversCorners {n} (const True) table = True} -> SolvesNext n
-useCornerTable i table = useCornerTableWith i table (const True) (\_, _ => Refl)
+useCornerTable corner table = useCornerTableWith corner table (const True) (\_, _ => Refl)
 
 ||| solvingOrder の先頭から n 個がそろった正しい形のキューブについて、n + 1 個目もそろえる手を、そのピースの表から求める
 export
 solveNext : (n : Fin 20) -> SolvesNext (finToNat n)
-solveNext 0  = useEdgeTable 0 downFrontEdge
-solveNext 1  = useEdgeTable 1 downRightEdge
-solveNext 2  = useEdgeTable 2 downBackEdge
-solveNext 3  = useEdgeTable 3 downLeftEdge
-solveNext 4  = useCornerTable 0 downFrontRightCorner
-solveNext 5  = useCornerTable 1 downRightBackCorner
-solveNext 6  = useCornerTable 2 downBackLeftCorner
-solveNext 7  = useCornerTable 3 downLeftFrontCorner
-solveNext 8  = useEdgeTable 4 frontRightEdge
-solveNext 9  = useEdgeTable 5 backRightEdge
-solveNext 10 = useEdgeTable 6 backLeftEdge
-solveNext 11 = useEdgeTable 7 frontLeftEdge
-solveNext 12 = useEdgeTable 8 upFrontEdge
-solveNext 13 = useEdgeTable 9 upRightEdge
-solveNext 14 = useEdgeTable 10 upBackEdge
-solveNext 15 = useEdgeTableWith 11 upLeftEdge requireEvenEdge rejectFlip
-solveNext 16 = useCornerTable 4 upRightFrontCorner
-solveNext 17 = useCornerTable 5 upBackRightCorner
-solveNext 18 = useCornerTableWith 6 upLeftBackCorner leaveCorner rejectSwap
-solveNext 19 = useCornerTableWith 7 upFrontLeftCorner requireNoTwist rejectTwist
+solveNext 0  = useEdgeTable DF downFrontEdge
+solveNext 1  = useEdgeTable DR downRightEdge
+solveNext 2  = useEdgeTable DB downBackEdge
+solveNext 3  = useEdgeTable DL downLeftEdge
+solveNext 4  = useCornerTable DFR downFrontRightCorner
+solveNext 5  = useCornerTable DRB downRightBackCorner
+solveNext 6  = useCornerTable DBL downBackLeftCorner
+solveNext 7  = useCornerTable DLF downLeftFrontCorner
+solveNext 8  = useEdgeTable FR frontRightEdge
+solveNext 9  = useEdgeTable BR backRightEdge
+solveNext 10 = useEdgeTable BL backLeftEdge
+solveNext 11 = useEdgeTable FL frontLeftEdge
+solveNext 12 = useEdgeTable UF upFrontEdge
+solveNext 13 = useEdgeTable UR upRightEdge
+solveNext 14 = useEdgeTable UB upBackEdge
+solveNext 15 = useEdgeTableWith UL upLeftEdge requireEvenEdge rejectFlip
+solveNext 16 = useCornerTable URF upRightFrontCorner
+solveNext 17 = useCornerTable UBR upBackRightCorner
+solveNext 18 = useCornerTableWith ULB upLeftBackCorner leaveCorner rejectSwap
+solveNext 19 = useCornerTableWith UFL upFrontLeftCorner requireNoTwist rejectTwist
 
 ||| solvingOrder の 20 個のピースがどれもそろっていれば、キューブ全体の状態は完成形である
 export
@@ -451,7 +451,7 @@ finishAll {config = MkConfiguration edges corners} yes =
   cong2 MkConfiguration
     (leaveNoEdge {config = MkConfiguration edges corners} (take (take 16 MoveTable.solvingOrder) known))
     (trans (leaveOneCorner {config = MkConfiguration edges corners} (take (take 19 MoveTable.solvingOrder) known))
-           (cong (\c => replaceAt 7 c Configuration.solved.corners) (lookupAlignedCorner {config = MkConfiguration edges corners} known 7)))
+           (cong (\c => replaceAt (cornerIndex UFL) c Configuration.solved.corners) (lookupAlignedCorner {config = MkConfiguration edges corners} known UFL)))
   where
     ||| solvingOrder の先頭から 20 個のピースは、どれもそろっている
     known : All (\piece => isAligned (MkConfiguration edges corners) piece = True) (take 20 MoveTable.solvingOrder)

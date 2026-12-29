@@ -5,27 +5,64 @@ import Data.List
 
 %default total
 
+||| 12 個のエッジピースの名前。文字は U が上、D が下、R が右、L が左、F が前、B が後ろの面を表す。
+||| 名前が指すのは、完成形でそのピースがある場所であり、ピースが今ある場所ではない
+public export
+data EdgePiece = DF | DR | DB | DL | FR | BR | BL | FL | UF | UR | UB | UL
+
+||| 8 個のコーナーピースの名前。文字の意味は EdgePiece と同じで、完成形でそのピースがある場所を指す
+public export
+data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
+
+||| エッジピースが Configuration の edges の何番目にあるか
+public export
+edgeIndex : EdgePiece -> Fin 12
+edgeIndex DF = 0
+edgeIndex DR = 1
+edgeIndex DB = 2
+edgeIndex DL = 3
+edgeIndex FR = 4
+edgeIndex BR = 5
+edgeIndex BL = 6
+edgeIndex FL = 7
+edgeIndex UF = 8
+edgeIndex UR = 9
+edgeIndex UB = 10
+edgeIndex UL = 11
+
+||| コーナーピースが Configuration の corners の何番目にあるか
+public export
+cornerIndex : CornerPiece -> Fin 8
+cornerIndex DFR = 0
+cornerIndex DRB = 1
+cornerIndex DBL = 2
+cornerIndex DLF = 3
+cornerIndex URF = 4
+cornerIndex UBR = 5
+cornerIndex ULB = 6
+cornerIndex UFL = 7
+
 ||| 20 個のピース。Edge i は Configuration の edges の i 番目のエッジピースを、Corner i は corners の i 番目のコーナーピースを指す
 public export
-data Piece = Edge (Fin 12) | Corner (Fin 8)
+data Piece = Edge EdgePiece | Corner CornerPiece
 
 ||| ピースをそろえる順番。ピースがそろうとは、完成形での状態にあることを言う。
 ||| 下段のエッジピース、下段のコーナーピース、中段のエッジピース、上段のエッジピース、上段のコーナーピースの順である
 public export
 solvingOrder : List Piece
 solvingOrder =
-  [ Edge 0,   Edge 1,   Edge 2,   Edge 3
-  , Corner 0, Corner 1, Corner 2, Corner 3
-  , Edge 4,   Edge 5,   Edge 6,   Edge 7
-  , Edge 8,   Edge 9,   Edge 10,  Edge 11
-  , Corner 4, Corner 5, Corner 6, Corner 7
+  [ Edge DF,    Edge DR,    Edge DB,    Edge DL
+  , Corner DFR, Corner DRB, Corner DBL, Corner DLF
+  , Edge FR,    Edge BR,    Edge BL,    Edge FL
+  , Edge UF,    Edge UR,    Edge UB,    Edge UL
+  , Corner URF, Corner UBR, Corner ULB, Corner UFL
   ]
 
 ||| そろっている piece は、moves の手を先頭から順に回したあともそろっている
 public export
 keepsAligned : (moves : List Move) -> Piece -> Bool
-keepsAligned moves (Edge i)   = run moves (index i solved.edges) == index i solved.edges
-keepsAligned moves (Corner i) = run moves (index i solved.corners) == index i solved.corners
+keepsAligned moves (Edge edge)     = run moves (index (edgeIndex edge) solved.edges) == index (edgeIndex edge) solved.edges
+keepsAligned moves (Corner corner) = run moves (index (cornerIndex corner) solved.corners) == index (cornerIndex corner) solved.corners
 
 ||| エッジピースの表の 1 行。solvingOrder の先頭から n 個がそろっているとき、次のエッジピースを状態 state から goal へ移す手 moves を持つ
 public export
