@@ -24,12 +24,12 @@ import Decidable.Equality
 ||| 向かい合う面
 public export
 getOpposite : Face -> Face
-getOpposite Up    = Down
-getOpposite Down  = Up
-getOpposite Right = Left
-getOpposite Left  = Right
-getOpposite Front = Back
-getOpposite Back  = Front
+getOpposite U    = D
+getOpposite D  = U
+getOpposite R = L
+getOpposite L  = R
+getOpposite F = B
+getOpposite B  = F
 
 ||| 2 つの面が同じ辺を共有する
 public export
@@ -40,8 +40,8 @@ shareEdge (a, b) = a /= b && a /= getOpposite b
 public export
 vertices : List (Face, Face, Face)
 vertices =
-  [ (Up,   Right, Front), (Up,   Back,  Right), (Up,   Left,  Back), (Up,   Front, Left)
-  , (Down, Front, Right), (Down, Right, Back),  (Down, Back,  Left), (Down, Left,  Front)
+  [ (U,   R, F), (U,   B,  R), (U,   L,  B), (U,   F, L)
+  , (D, F, R), (D, R, B),  (D, B,  L), (D, L,  F)
   ]
 
 ||| 3 つの面が同じ頂点を共有し、時計回りに並んでいる
@@ -139,7 +139,7 @@ measureTwist (marked, next, last) =
   where
     ||| 面が上か下である
     isUpOrDown : Face -> Bool
-    isUpOrDown face = face == Up || face == Down
+    isUpOrDown face = face == U || face == D
 
 ||| 3 で割った余りに 1 を足す
 public export

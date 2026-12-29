@@ -12,12 +12,12 @@ import System.File
 
 ||| 1 文字を面に直す。U 上 D 下 R 右 L 左 F 前 B 後
 readFace : Char -> Maybe Face
-readFace 'U' = Just Up
-readFace 'D' = Just Down
-readFace 'R' = Just Right
-readFace 'L' = Just Left
-readFace 'F' = Just Front
-readFace 'B' = Just Back
+readFace 'U' = Just U
+readFace 'D' = Just D
+readFace 'R' = Just R
+readFace 'L' = Just L
+readFace 'F' = Just F
+readFace 'B' = Just B
 readFace _   = Nothing
 
 ||| "R"、"R2"、"R'" を回転に直す
@@ -30,12 +30,12 @@ readMove word = case unpack word of
 
 ||| 面を 1 文字で表す。U 上 D 下 R 右 L 左 F 前 B 後
 showFace : Face -> String
-showFace Up    = "U"
-showFace Down  = "D"
-showFace Right = "R"
-showFace Left  = "L"
-showFace Front = "F"
-showFace Back  = "B"
+showFace U    = "U"
+showFace D  = "D"
+showFace R = "R"
+showFace L  = "L"
+showFace F = "F"
+showFace B  = "B"
 
 ||| 回転を "R"、"R2"、"R'" の形の文字列に直す
 showMove : Move -> String

@@ -1,7 +1,7 @@
 ||| ルービックキューブのピースの配置と、面を回す操作。
 |||
 ||| 色は、完成形でその色がある面の名前で表す。実物では次の色に当たる。
-|||   Up 黄、Down 白、Front 緑、Back 青、Right 橙、Left 赤
+|||   U 黄、D 白、F 緑、B 青、R 橙、L 赤
 module Configuration
 
 import public Data.Vect
@@ -10,46 +10,46 @@ import public Data.Vect
 
 ||| 6 つの面
 public export
-data Face = Up | Down | Right | Left | Front | Back
+data Face = U | D | R | L | F | B
 
 public export
 Eq Face where
-  Up    == Up    = True
-  Down  == Down  = True
-  Right == Right = True
-  Left  == Left  = True
-  Front == Front = True
-  Back  == Back  = True
+  U    == U    = True
+  D  == D  = True
+  R == R = True
+  L  == L  = True
+  F == F = True
+  B  == B  = True
   _     == _     = False
 
 ||| 1 つ目の面を時計回りに 90 度回したとき、2 つ目の面にあるシールが移る先の面。
 ||| 時計回りは、回す面を外から見た向き
 public export
 rotate : Face -> Face -> Face
-rotate Right Front = Up
-rotate Right Up    = Back
-rotate Right Back  = Down
-rotate Right Down  = Front
-rotate Left  Front = Down
-rotate Left  Down  = Back
-rotate Left  Back  = Up
-rotate Left  Up    = Front
-rotate Up    Front = Left
-rotate Up    Left  = Back
-rotate Up    Back  = Right
-rotate Up    Right = Front
-rotate Down  Front = Right
-rotate Down  Right = Back
-rotate Down  Back  = Left
-rotate Down  Left  = Front
-rotate Front Up    = Right
-rotate Front Right = Down
-rotate Front Down  = Left
-rotate Front Left  = Up
-rotate Back  Up    = Left
-rotate Back  Left  = Down
-rotate Back  Down  = Right
-rotate Back  Right = Up
+rotate R F = U
+rotate R U    = B
+rotate R B  = D
+rotate R D  = F
+rotate L  F = D
+rotate L  D  = B
+rotate L  B  = U
+rotate L  U    = F
+rotate U    F = L
+rotate U    L  = B
+rotate U    B  = R
+rotate U    R = F
+rotate D  F = R
+rotate D  R = B
+rotate D  B  = L
+rotate D  L  = F
+rotate F U    = R
+rotate F R = D
+rotate F D  = L
+rotate F L  = U
+rotate B  U    = L
+rotate B  L  = D
+rotate B  D  = R
+rotate B  R = U
 rotate _     face  = face
 
 ||| 回す量。時計回りに 90 度、180 度、反時計回りに 90 度
@@ -115,12 +115,12 @@ record Configuration where
 public export
 solved : Configuration
 solved = MkConfiguration
-  [ (Down, Front), (Down, Right), (Down, Back), (Down, Left)
-  , (Front, Right), (Back, Right), (Back, Left), (Front, Left)
-  , (Up, Front), (Up, Right), (Up, Back), (Up, Left)
+  [ (D, F), (D, R), (D, B), (D, L)
+  , (F, R), (B, R), (B, L), (F, L)
+  , (U, F), (U, R), (U, B), (U, L)
   ]
-  [ (Down, Front, Right), (Down, Right, Back), (Down, Back, Left), (Down, Left, Front)
-  , (Up, Right, Front), (Up, Back, Right), (Up, Left, Back), (Up, Front, Left)
+  [ (D, F, R), (D, R, B), (D, B, L), (D, L, F)
+  , (U, R, F), (U, B, R), (U, L, B), (U, F, L)
   ]
 
 ||| 1 回の操作を、すべてのピースに行う

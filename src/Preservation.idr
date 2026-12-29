@@ -363,7 +363,7 @@ solvedIsEven = Refl
 ||| 6 つの面のすべてで p が成り立つ
 public export
 checkFaces : (Face -> Bool) -> Bool
-checkFaces p = p Up && (p Down && (p Right && (p Left && (p Front && p Back))))
+checkFaces p = p U && (p D && (p R && (p L && (p F && p B))))
 
 ||| p && q が True なら、p は True である
 export
@@ -380,12 +380,12 @@ andRight {p = False} no = absurd no
 ||| checkFaces p が True なら、どの面でも p は True である
 export
 useFaces : (p : Face -> Bool) -> checkFaces p = True -> (face : Face) -> p face = True
-useFaces p all Up    = andLeft all
-useFaces p all Down  = andLeft (andRight {p = p Up} all)
-useFaces p all Right = andLeft (andRight {p = p Down} (andRight {p = p Up} all))
-useFaces p all Left  = andLeft (andRight {p = p Right} (andRight {p = p Down} (andRight {p = p Up} all)))
-useFaces p all Front = andLeft (andRight {p = p Left} (andRight {p = p Right} (andRight {p = p Down} (andRight {p = p Up} all))))
-useFaces p all Back  = andRight {p = p Front} (andRight {p = p Left} (andRight {p = p Right} (andRight {p = p Down} (andRight {p = p Up} all))))
+useFaces p all U    = andLeft all
+useFaces p all D  = andLeft (andRight {p = p U} all)
+useFaces p all R = andLeft (andRight {p = p D} (andRight {p = p U} all))
+useFaces p all L  = andLeft (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all)))
+useFaces p all F = andLeft (andRight {p = p L} (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all))))
+useFaces p all B  = andRight {p = p F} (andRight {p = p L} (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all))))
 
 ||| p が True で、not p || q も True なら、q は True である
 export
@@ -420,12 +420,12 @@ useDifferent m m no Refl = absurd (trans (sym (same m)) no)
 
 ||| 面を 90 度回すと、シールが 1 つずつ進む 4 か所の輪。もう 1 つの輪は、同じピースのもう 1 枚が作る
 listRing : Face -> List EdgeState
-listRing Up    = [(Up, Front), (Up, Left), (Up, Back), (Up, Right)]
-listRing Down  = [(Down, Front), (Down, Right), (Down, Back), (Down, Left)]
-listRing Right = [(Right, Up), (Right, Back), (Right, Down), (Right, Front)]
-listRing Left  = [(Left, Up), (Left, Front), (Left, Down), (Left, Back)]
-listRing Front = [(Front, Up), (Front, Right), (Front, Down), (Front, Left)]
-listRing Back  = [(Back, Up), (Back, Left), (Back, Down), (Back, Right)]
+listRing U    = [(U, F), (U, L), (U, B), (U, R)]
+listRing D  = [(D, F), (D, R), (D, B), (D, L)]
+listRing R = [(R, U), (R, B), (R, D), (R, F)]
+listRing L  = [(L, U), (L, F), (L, D), (L, B)]
+listRing F = [(F, U), (F, R), (F, D), (F, L)]
+listRing B  = [(B, U), (B, L), (B, D), (B, R)]
 
 ||| 輪を 1 つ進めることは、入れ替え 3 回と同じ
 splitRing : List Nat -> List (Nat, Nat)
@@ -561,12 +561,12 @@ usableRing f = useUsable allNumbers (ringSwaps f) (useFaces (\g => areUsable Wel
 
 ||| 面を 90 度回すときの番号の交換は 6 回である
 sixSwaps : (f : Face) -> length (ringSwaps f) = 6
-sixSwaps Up = Refl
-sixSwaps Down = Refl
-sixSwaps Right = Refl
-sixSwaps Left = Refl
-sixSwaps Front = Refl
-sixSwaps Back = Refl
+sixSwaps U = Refl
+sixSwaps D = Refl
+sixSwaps R = Refl
+sixSwaps L = Refl
+sixSwaps F = Refl
+sixSwaps B = Refl
 
 ------------------------------------------------------------
 -- 面を 90 度回しても偶奇は変わらない
@@ -624,38 +624,38 @@ quarterKeepsArranged f es arranged = MkArranged
 getPlace : Nat -> EdgeState
 getPlace n = go n (listStickerPlaces (toList Configuration.solved.edges))
   where
-    ||| 場所の列の n 番目を返す。列が短すぎるときは (Up, Up) を返す
+    ||| 場所の列の n 番目を返す。列が短すぎるときは (U, U) を返す
     go : Nat -> List EdgeState -> EdgeState
-    go _     []        = (Up, Up)
+    go _     []        = (U, U)
     go Z     (p :: _)  = p
     go (S n) (_ :: ps) = go n ps
 
 ||| 面の番号。0 から 5 まで
 numberFace : Face -> Nat
-numberFace Up    = 0
-numberFace Down  = 1
-numberFace Right = 2
-numberFace Left  = 3
-numberFace Front = 4
-numberFace Back  = 5
+numberFace U    = 0
+numberFace D  = 1
+numberFace R = 2
+numberFace L  = 3
+numberFace F = 4
+numberFace B  = 5
 
-||| 番号から面に戻す。5 以上の番号は Back にする
+||| 番号から面に戻す。5 以上の番号は B にする
 getFace : Nat -> Face
-getFace 0 = Up
-getFace 1 = Down
-getFace 2 = Right
-getFace 3 = Left
-getFace 4 = Front
-getFace _ = Back
+getFace 0 = U
+getFace 1 = D
+getFace 2 = R
+getFace 3 = L
+getFace 4 = F
+getFace _ = B
 
 ||| 面を番号にしてから面に戻すと、元の面になる
 getBack : (face : Face) -> getFace (numberFace face) = face
-getBack Up = Refl
-getBack Down = Refl
-getBack Right = Refl
-getBack Left = Refl
-getBack Front = Refl
-getBack Back = Refl
+getBack U = Refl
+getBack D = Refl
+getBack R = Refl
+getBack L = Refl
+getBack F = Refl
+getBack B = Refl
 
 ||| 2 つの面の番号が等しい
 isSameFace : Face -> Face -> Bool
@@ -692,12 +692,12 @@ sameNumberSamePlace d e validD validE same = trans (sym (useBack d validD)) (tra
 
 ||| どの面も、自分自身と等しい
 checkFaceSelf : (a : Face) -> (a == a) = True
-checkFaceSelf Up = Refl
-checkFaceSelf Down = Refl
-checkFaceSelf Right = Refl
-checkFaceSelf Left = Refl
-checkFaceSelf Front = Refl
-checkFaceSelf Back = Refl
+checkFaceSelf U = Refl
+checkFaceSelf D = Refl
+checkFaceSelf R = Refl
+checkFaceSelf L = Refl
+checkFaceSelf F = Refl
+checkFaceSelf B = Refl
 
 ||| エッジピースの場所は、自分自身と等しい
 samePlaceSelf : (e : EdgeState) -> (MkEdgePlace e == MkEdgePlace e) = True
@@ -1016,12 +1016,12 @@ cornerPlaces = map WellFormed.numberCornerPlace (toList Configuration.solved.cor
 
 ||| 面を 90 度回すと、コーナーピースが 1 つずつ進む 4 か所の輪
 listCornerRing : Face -> List CornerState
-listCornerRing Up    = [(Up, Front, Left), (Up, Left, Back), (Up, Back, Right), (Up, Right, Front)]
-listCornerRing Down  = [(Down, Front, Right), (Down, Right, Back), (Down, Back, Left), (Down, Left, Front)]
-listCornerRing Right = [(Right, Up, Back), (Right, Back, Down), (Right, Down, Front), (Right, Front, Up)]
-listCornerRing Left  = [(Left, Up, Front), (Left, Front, Down), (Left, Down, Back), (Left, Back, Up)]
-listCornerRing Front = [(Front, Up, Right), (Front, Right, Down), (Front, Down, Left), (Front, Left, Up)]
-listCornerRing Back  = [(Back, Up, Left), (Back, Left, Down), (Back, Down, Right), (Back, Right, Up)]
+listCornerRing U    = [(U, F, L), (U, L, B), (U, B, R), (U, R, F)]
+listCornerRing D  = [(D, F, R), (D, R, B), (D, B, L), (D, L, F)]
+listCornerRing R = [(R, U, B), (R, B, D), (R, D, F), (R, F, U)]
+listCornerRing L  = [(L, U, F), (L, F, D), (L, D, B), (L, B, U)]
+listCornerRing F = [(F, U, R), (F, R, D), (F, D, L), (F, L, U)]
+listCornerRing B  = [(B, U, L), (B, L, D), (B, D, R), (B, R, U)]
 
 ||| face を 90 度回したときにエッジピースが進む輪を、場所の番号の交換 3 回で表したもの
 edgeRingSwaps : Face -> List (Nat, Nat)
@@ -1081,21 +1081,21 @@ cornerRingUsable f = useUsable cornerPlaces (cornerRingSwaps f) (useFaces (\g =>
 
 ||| どの面でも、エッジピースの輪の交換は 3 回である
 threeEdgeSwaps : (f : Face) -> length (edgeRingSwaps f) = 3
-threeEdgeSwaps Up = Refl
-threeEdgeSwaps Down = Refl
-threeEdgeSwaps Right = Refl
-threeEdgeSwaps Left = Refl
-threeEdgeSwaps Front = Refl
-threeEdgeSwaps Back = Refl
+threeEdgeSwaps U = Refl
+threeEdgeSwaps D = Refl
+threeEdgeSwaps R = Refl
+threeEdgeSwaps L = Refl
+threeEdgeSwaps F = Refl
+threeEdgeSwaps B = Refl
 
 ||| どの面でも、コーナーピースの輪の交換は 3 回である
 threeCornerSwaps : (f : Face) -> length (cornerRingSwaps f) = 3
-threeCornerSwaps Up = Refl
-threeCornerSwaps Down = Refl
-threeCornerSwaps Right = Refl
-threeCornerSwaps Left = Refl
-threeCornerSwaps Front = Refl
-threeCornerSwaps Back = Refl
+threeCornerSwaps U = Refl
+threeCornerSwaps D = Refl
+threeCornerSwaps R = Refl
+threeCornerSwaps L = Refl
+threeCornerSwaps F = Refl
+threeCornerSwaps B = Refl
 
 ||| コーナーピースは、面を回しても時計回りのままである
 checkStaysClockwise : Face -> Face -> Face -> Face -> Bool
@@ -1242,11 +1242,11 @@ findAt other (S n) (_ :: xs) = findAt other n xs
 
 ||| その番号の場所にあるピースの、完成形での状態
 getEdgeAt : Nat -> EdgeState
-getEdgeAt n = findAt (Up, Up) n (toList Configuration.solved.edges)
+getEdgeAt n = findAt (U, U) n (toList Configuration.solved.edges)
 
 ||| その番号の場所にあるコーナーピースの、完成形での状態
 getCornerAt : Nat -> CornerState
-getCornerAt n = findAt (Up, Up, Up) n (toList Configuration.solved.corners)
+getCornerAt n = findAt (U, U, U) n (toList Configuration.solved.corners)
 
 ||| エッジピースの状態が、もう 1 つの状態のままか、2 枚のシールを入れ替えたものである
 data EdgeTurnOf : EdgeState -> EdgeState -> Type where
@@ -1636,12 +1636,12 @@ shiftByPlace f (a, b, c) valid =
 
 ||| 8 つの頂点でのずれを合計すると、3 の倍数になる
 shiftsCancel : (f : Face) -> addUp (map (shiftTwist f) Preservation.cornerPlaces) = 0
-shiftsCancel Up    = Refl
-shiftsCancel Down  = Refl
-shiftsCancel Right = Refl
-shiftsCancel Left  = Refl
-shiftsCancel Front = Refl
-shiftsCancel Back  = Refl
+shiftsCancel U    = Refl
+shiftsCancel D  = Refl
+shiftsCancel R = Refl
+shiftsCancel L  = Refl
+shiftsCancel F = Refl
+shiftsCancel B  = Refl
 
 ||| 時計回りのコーナーピースの列を面 f で 90 度回した後のひねりの数の合計は、
 ||| それぞれの頂点でずれる数の合計に、今のひねりの数の合計を足したものである
