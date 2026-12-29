@@ -16,7 +16,7 @@ joinTurns []              second config = Refl
 joinTurns (move :: first) second config = joinTurns first second (turn move config)
 
 ||| 20 以下のどの n と、どのルービックキューブ cube にも、cube.config から moves の回転を先頭から順に行うと
-||| solvingOrder の先頭から n 個のピースが aligned になる moves がある
+||| 先頭から n 個のピースが aligned になる moves がある
 solveUpTo : (n : Nat) -> (0 atMost20 : LTE n 20) -> (cube : RubiksCube) ->
             (moves : List Move ** AlignedUpTo n (turnAll moves cube.config))
 solveUpTo Z     _        cube = ([] ** Refl)
