@@ -24,12 +24,12 @@ import Decidable.Equality
 ||| 向かい合う面
 public export
 getOpposite : Face -> Face
-getOpposite U    = D
-getOpposite D  = U
+getOpposite U = D
+getOpposite D = U
 getOpposite R = L
-getOpposite L  = R
+getOpposite L = R
 getOpposite F = B
-getOpposite B  = F
+getOpposite B = F
 
 ||| 2 つの面が同じ辺を共有する
 public export
@@ -40,8 +40,8 @@ shareEdge (a, b) = a /= b && a /= getOpposite b
 public export
 vertices : List (Face, Face, Face)
 vertices =
-  [ (U,   R, F), (U,   B,  R), (U,   L,  B), (U,   F, L)
-  , (D, F, R), (D, R, B),  (D, B,  L), (D, L,  F)
+  [ (U, R, F), (U, B, R), (U, L, B), (U, F, L)
+  , (D, F, R), (D, R, B), (D, B, L), (D, L, F)
   ]
 
 ||| 3 つの面が同じ頂点を共有し、時計回りに並んでいる

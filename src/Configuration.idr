@@ -5,6 +5,7 @@
 module Configuration
 
 import public Data.Vect
+import public Data.So
 
 %default total
 
@@ -14,52 +15,56 @@ data Face = U | D | R | L | F | B
 
 public export
 Eq Face where
-  U    == U    = True
-  D  == D  = True
+  U == U = True
+  D == D = True
   R == R = True
-  L  == L  = True
+  L == L = True
   F == F = True
-  B  == B  = True
-  _     == _     = False
+  B == B = True
+  _ == _ = False
 
 ||| 1 つ目の面を時計回りに 90 度回したとき、2 つ目の面にあるシールが移る先の面。
 ||| 時計回りは、回す面を外から見た向き
 public export
-rotate : Face -> Face -> Face
-rotate R F = U
-rotate R U    = B
-rotate R B  = D
-rotate R D  = F
-rotate L  F = D
-rotate L  D  = B
-rotate L  B  = U
-rotate L  U    = F
-rotate U    F = L
-rotate U    L  = B
-rotate U    B  = R
-rotate U    R = F
-rotate D  F = R
-rotate D  R = B
-rotate D  B  = L
-rotate D  L  = F
-rotate F U    = R
-rotate F R = D
-rotate F D  = L
-rotate F L  = U
-rotate B  U    = L
-rotate B  L  = D
-rotate B  D  = R
-rotate B  R = U
-rotate _     face  = face
+rotate : (face : Face) -> (from : Face) -> Face
+rotate R F = D
+rotate R D = B
+rotate R B = U
+rotate R U = F
+rotate L F = U
+rotate L U = B
+rotate L B = D
+rotate L D = F
+rotate U F = R
+rotate U R = B
+rotate U B = L
+rotate U L = F
+rotate D F = L
+rotate D L = B
+rotate D B = R
+rotate D R = F
+rotate F U = L
+rotate F L = D
+rotate F D = R
+rotate F R = U
+rotate B U = R
+rotate B R = D
+rotate B D = L
+rotate B L = U
+rotate _ from = from
 
 ||| 回す量。時計回りに 90 度、180 度、反時計回りに 90 度
 public export
-data Amount = Clockwise | HalfTurn | Counterclockwise
+data Angle = Quarter | Half | ThreeQuarters
+
+public export
+fromInteger : (n : Integer) -> {auto 0 valid : So (n == 90 || n == 180 || n == 270)} -> Angle
+fromInteger n = if n == 90 then Quarter else if n == 180 then Half else ThreeQuarters
 
 ||| 1 回の操作。どの面をどれだけ回すか
 public export
 Move : Type
-Move = (Face, Amount)
+Move = (Face, Angle)
 
 ||| エッジピースの状態。2 枚のシールが今ある面を、決まった順に並べて表す
 public export
@@ -86,9 +91,9 @@ rotateCorner face (a, b, c) =
 ||| 時計回りに 90 度回す関数 quarter を、180 度なら 2 回、反時計回りに 90 度なら 3 回使う
 public export
 turnBy : (quarter : Face -> state -> state) -> Move -> state -> state
-turnBy quarter (face, Clockwise)        state = quarter face state
-turnBy quarter (face, HalfTurn)         state = quarter face (quarter face state)
-turnBy quarter (face, Counterclockwise) state = quarter face (quarter face (quarter face state))
+turnBy quarter (face, Quarter)       piece = quarter face piece
+turnBy quarter (face, Half)          piece = quarter face (quarter face piece)
+turnBy quarter (face, ThreeQuarters) piece = quarter face (quarter face (quarter face piece))
 
 ||| 手順のとおりに回した後の、エッジピースの状態
 public export
@@ -126,8 +131,7 @@ solved = MkConfiguration
 ||| 1 回の操作を、すべてのピースに行う
 public export
 turn : Move -> Configuration -> Configuration
-turn move config =
-  MkConfiguration (map (turnBy rotateEdge move) config.edges) (map (turnBy rotateCorner move) config.corners)
+turn move config = MkConfiguration (map (turnBy rotateEdge move) config.edges) (map (turnBy rotateCorner move) config.corners)
 
 ||| 手順のとおりに、すべてのピースを回す
 public export

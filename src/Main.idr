@@ -23,25 +23,25 @@ readFace _   = Nothing
 ||| "R"、"R2"、"R'" を回転に直す
 readMove : String -> Maybe Move
 readMove word = case unpack word of
-  [f]       => map (\face => (face, Clockwise)) (readFace f)
-  [f, '2']  => map (\face => (face, HalfTurn)) (readFace f)
-  [f, '\''] => map (\face => (face, Counterclockwise)) (readFace f)
+  [f]       => map (\face => (face, ThreeQuarters)) (readFace f)
+  [f, '2']  => map (\face => (face, Half)) (readFace f)
+  [f, '\''] => map (\face => (face, Quarter)) (readFace f)
   _         => Nothing
 
 ||| 面を 1 文字で表す。U 上 D 下 R 右 L 左 F 前 B 後
 showFace : Face -> String
-showFace U    = "U"
-showFace D  = "D"
+showFace U = "U"
+showFace D = "D"
 showFace R = "R"
-showFace L  = "L"
+showFace L = "L"
 showFace F = "F"
-showFace B  = "B"
+showFace B = "B"
 
 ||| 回転を "R"、"R2"、"R'" の形の文字列に直す
 showMove : Move -> String
-showMove (f, Clockwise)        = showFace f
-showMove (f, HalfTurn)         = showFace f ++ "2"
-showMove (f, Counterclockwise) = showFace f ++ "'"
+showMove (f, ThreeQuarters) = showFace f
+showMove (f, Half)          = showFace f ++ "2"
+showMove (f, Quarter)       = showFace f ++ "'"
 
 ||| 完成形を moves で回したキューブ
 scramble : List Move -> RubiksCube -> RubiksCube

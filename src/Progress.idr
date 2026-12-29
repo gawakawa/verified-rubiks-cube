@@ -64,7 +64,7 @@ useSolvedCorner i yes with (Vect.index i config.corners) | (Vect.index i Configu
   _ | (a, b, c) | (x, y, z) = useEqualTriple a b c x y z yes
 
 ------------------------------------------------------------
--- 2. 表の行の手順で回すと、そろっているピースが 1 個増える
+-- 2. 表の行の手を回すと、そろっているピースが 1 個増える
 ------------------------------------------------------------
 
 ||| turnAll で回した後の i 番のエッジピースの状態は、runEdge で求めた状態である
