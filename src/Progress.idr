@@ -69,19 +69,19 @@ useSolvedCorner i yes with (Vect.index i config.corners) | (Vect.index i Configu
 
 ||| turnAll で回した後の i 番のエッジピースの状態は、runEdge で求めた状態である
 turnAllRunsEdge : (moves : List Move) -> (config : Configuration) -> (i : Fin 12) ->
-                  index i (turnAll moves config).edges = runEdge moves (index i config.edges)
+                  index i (turnAll moves config).edges = run moves (index i config.edges)
 turnAllRunsEdge []              config i = Refl
 turnAllRunsEdge (move :: moves) config i =
   trans (turnAllRunsEdge moves (turn move config) i)
-        (cong (runEdge moves) (indexNaturality i (turnBy rotateEdge move) config.edges))
+        (cong (run moves) (indexNaturality i (turnBy move) config.edges))
 
 ||| turnAll で回した後の i 番のコーナーピースの状態は、runCorner で求めた状態である
 turnAllRunsCorner : (moves : List Move) -> (config : Configuration) -> (i : Fin 8) ->
-                    index i (turnAll moves config).corners = runCorner moves (index i config.corners)
+                    index i (turnAll moves config).corners = run moves (index i config.corners)
 turnAllRunsCorner []              config i = Refl
 turnAllRunsCorner (move :: moves) config i =
   trans (turnAllRunsCorner moves (turn move config) i)
-        (cong (runCorner moves) (indexNaturality i (turnBy rotateCorner move) config.corners))
+        (cong (run moves) (indexNaturality i (turnBy move) config.corners))
 
 ||| そろっているピースは、keepsSolved を満たす手順で回しても、そろっている
 staySolved : {moves : List Move} -> {config : Configuration} -> (piece : Piece) ->
@@ -369,7 +369,7 @@ useEdgeTableWith i table extra holds config wellFormed yes =
       0 found    = useImplied possible (useEdges (\state => not (isPossibleEdge n extra state) || hasEdgeRow table state) covers _)
       (row ** same) = pickRow (.state) (==) (\(a, b), (x, y) => useEqualPair a b x y) (Vect.index i config.edges) table found
       0 arrives : (Vect.index i (turnAll row.moves config).edges = Vect.index i Configuration.solved.edges)
-                = trans (turnAllRunsEdge row.moves config i) (trans (cong (runEdge row.moves) (sym same)) row.solves)
+                = trans (turnAllRunsEdge row.moves config i) (trans (cong (run row.moves) (sym same)) row.solves)
   in (row.moves ** irrelevantEq (addSolved {n, config, moves = row.moves, piece = Edge i} isNext yes row.keeps (rewrite arrives in self _)))
   where
     ||| エッジピースのどの状態も、自分自身と == で比べると True になる
@@ -388,7 +388,7 @@ useCornerTableWith i table extra holds config wellFormed yes =
       0 found    = useImplied possible (useCorners (\state => not (isPossibleCorner n extra state) || hasCornerRow table state) covers _)
       (row ** same) = pickRow (.state) (==) (\(a, b, c), (x, y, z) => useEqualTriple a b c x y z) (Vect.index i config.corners) table found
       0 arrives : (Vect.index i (turnAll row.moves config).corners = Vect.index i Configuration.solved.corners)
-                = trans (turnAllRunsCorner row.moves config i) (trans (cong (runCorner row.moves) (sym same)) row.solves)
+                = trans (turnAllRunsCorner row.moves config i) (trans (cong (run row.moves) (sym same)) row.solves)
   in (row.moves ** irrelevantEq (addSolved {n, config, moves = row.moves, piece = Corner i} isNext yes row.keeps (rewrite arrives in self _)))
   where
     ||| コーナーピースのどの状態も、自分自身と == で比べると True になる

@@ -23,8 +23,8 @@ solvingOrder =
 ||| そろっているピースが、moves で回した後もそろっている
 public export
 keepsSolved : (moves : List Move) -> Piece -> Bool
-keepsSolved moves (Edge i)   = runEdge moves (index i solved.edges) == index i solved.edges
-keepsSolved moves (Corner i) = runCorner moves (index i solved.corners) == index i solved.corners
+keepsSolved moves (Edge i)   = run moves (index i solved.edges) == index i solved.edges
+keepsSolved moves (Corner i) = run moves (index i solved.corners) == index i solved.corners
 
 ||| 先頭から n 個のピースがそろっているとき、次のエッジピースを state から goal へ移す手順
 public export
@@ -33,7 +33,7 @@ record EdgeRow (n : Nat) (goal : EdgeState) where
   state : EdgeState
   moves : List Move
   ||| moves で回すと、state のピースが goal になる
-  0 solves : runEdge moves state = goal
+  0 solves : run moves state = goal
   ||| moves で回しても、先にそろえた n 個はそろったままである
   0 keeps : all (keepsSolved moves) (take n MoveTable.solvingOrder) = True
 
@@ -44,7 +44,7 @@ record CornerRow (n : Nat) (goal : CornerState) where
   state : CornerState
   moves : List Move
   ||| moves で回すと、state のピースが goal になる
-  0 solves : runCorner moves state = goal
+  0 solves : run moves state = goal
   ||| moves で回しても、先にそろえた n 個はそろったままである
   0 keeps : all (keepsSolved moves) (take n MoveTable.solvingOrder) = True
 

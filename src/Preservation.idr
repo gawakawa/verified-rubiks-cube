@@ -916,20 +916,20 @@ addSix n even = rewrite even in Refl
 
 ||| 1 手は、90 度の回転を 1 回から 3 回続けたものなので、交換 6 回、12 回、18 回でできる
 moveIsEvenSwaps : (move : Move) -> (es : List EdgeState) -> Arranged es ->
-                  (Arranged (map (turnBy rotateEdge move) es),
-                   EvenSwaps (numberStickers es) (numberStickers (map (turnBy rotateEdge move) es)))
+                  (Arranged (map (turnBy move) es),
+                   EvenSwaps (numberStickers es) (numberStickers (map (turnBy move) es)))
 moveIsEvenSwaps (f, Quarter) es arranged =
-  rewrite mapPointwise (turnBy rotateEdge (f, Quarter)) (rotateEdge f) (\_ => Refl) es in
+  rewrite mapPointwise (turnBy (f, Quarter)) (rotateEdge f) (\_ => Refl) es in
   (quarterKeepsArranged f es arranged, (6 ** (Refl, quarterIsSixSwaps f es arranged)))
 moveIsEvenSwaps (f, Half) es arranged =
   let once = quarterKeepsArranged f es arranged
-  in rewrite mapPointwise (turnBy rotateEdge (f, Half)) (\x => rotateEdge f (rotateEdge f x)) (\_ => Refl) es in
+  in rewrite mapPointwise (turnBy (f, Half)) (\x => rotateEdge f (rotateEdge f x)) (\_ => Refl) es in
      rewrite sym (mapFusion (rotateEdge f) (rotateEdge f) es) in
      (quarterKeepsArranged f _ once, (12 ** (Refl, joinSwaps (quarterIsSixSwaps f es arranged) (quarterIsSixSwaps f _ once))))
 moveIsEvenSwaps (f, ThreeQuarters) es arranged =
   let once  = quarterKeepsArranged f es arranged
       twice = quarterKeepsArranged f _ once
-  in rewrite mapPointwise (turnBy rotateEdge (f, ThreeQuarters)) (\x => rotateEdge f (rotateEdge f (rotateEdge f x))) (\_ => Refl) es in
+  in rewrite mapPointwise (turnBy (f, ThreeQuarters)) (\x => rotateEdge f (rotateEdge f (rotateEdge f x))) (\_ => Refl) es in
      rewrite sym (mapFusion (rotateEdge f) (\x => rotateEdge f (rotateEdge f x)) es) in
      rewrite sym (mapFusion (rotateEdge f) (rotateEdge f) es) in
      (quarterKeepsArranged f _ twice,
@@ -947,8 +947,8 @@ turnsAreEvenSwaps : (moves : List Move) -> (config : Configuration) -> Arranged 
 turnsAreEvenSwaps [] config _ = (0 ** (Refl, Done))
 turnsAreEvenSwaps (move :: moves) (MkConfiguration edges corners) arranged =
   let (next, (m ** (evenM, first))) = moveIsEvenSwaps move (toList edges) arranged
-      listed = toListMap (turnBy rotateEdge move) edges
-      first' : Swaps m (numberStickers (toList edges)) (numberStickers (toList (map (turnBy rotateEdge move) edges)))
+      listed = toListMap (turnBy move) edges
+      first' : Swaps m (numberStickers (toList edges)) (numberStickers (toList (map (turnBy move) edges)))
              = rewrite listed in first
       (n ** (evenN, rest)) = turnsAreEvenSwaps moves (turn move (MkConfiguration edges corners)) (rewrite listed in next)
   in (m + n ** (addEven m n evenM evenN, joinSwaps first' rest))
@@ -995,7 +995,7 @@ matchSwapCount swaps = trans (sym (dropFalse (isOdd times))) (sym (flipBySwaps s
 turnKeepsEven : (move : Move) -> (config : Configuration) -> WellFormed config -> needsOddEdgeSwaps (turn move config) = False
 turnKeepsEven move (MkConfiguration edges corners) wellFormed =
   let (_, swaps) = moveIsEvenSwaps move (toList edges) (arrange edges wellFormed.edgesFit wellFormed.noDuplicateEdgePlaces)
-  in rewrite toListMap (turnBy rotateEdge move) edges in
+  in rewrite toListMap (turnBy move) edges in
      trans (sym (flipNever swaps)) wellFormed.evenEdgeSwaps
 
 ------------------------------------------------------------
@@ -1208,20 +1208,20 @@ joinSteps (_, first) (arranged, second) = (arranged, joinPieceSwaps first second
 
 ||| 1 手は、合わせて偶数回のピースの位置の交換でできる。回した後も、ピースは 1 個ずつある
 moveIsPieceSwaps : (move : Move) -> (es : List EdgeState) -> (cs : List CornerState) -> PiecesArranged es cs ->
-                   PieceStep es (map (turnBy rotateEdge move) es) cs (map (turnBy rotateCorner move) cs)
+                   PieceStep es (map (turnBy move) es) cs (map (turnBy move) cs)
 moveIsPieceSwaps (f, Quarter) es cs arranged =
-  rewrite mapPointwise (turnBy rotateEdge (f, Quarter)) (rotateEdge f) (\_ => Refl) es in
-  rewrite mapPointwise (turnBy rotateCorner (f, Quarter)) (rotateCorner f) (\_ => Refl) cs in
+  rewrite mapPointwise (turnBy (f, Quarter)) (rotateEdge f) (\_ => Refl) es in
+  rewrite mapPointwise (turnBy (f, Quarter)) (rotateCorner f) (\_ => Refl) cs in
   stepQuarter f es cs arranged
 moveIsPieceSwaps (f, Half) es cs arranged =
-  rewrite mapPointwise (turnBy rotateEdge (f, Half)) (\x => rotateEdge f (rotateEdge f x)) (\_ => Refl) es in
-  rewrite mapPointwise (turnBy rotateCorner (f, Half)) (\x => rotateCorner f (rotateCorner f x)) (\_ => Refl) cs in
+  rewrite mapPointwise (turnBy (f, Half)) (\x => rotateEdge f (rotateEdge f x)) (\_ => Refl) es in
+  rewrite mapPointwise (turnBy (f, Half)) (\x => rotateCorner f (rotateCorner f x)) (\_ => Refl) cs in
   rewrite sym (mapFusion (rotateEdge f) (rotateEdge f) es) in
   rewrite sym (mapFusion (rotateCorner f) (rotateCorner f) cs) in
   let once = stepQuarter f es cs arranged in joinSteps once (stepQuarter f _ _ (fst once))
 moveIsPieceSwaps (f, ThreeQuarters) es cs arranged =
-  rewrite mapPointwise (turnBy rotateEdge (f, ThreeQuarters)) (\x => rotateEdge f (rotateEdge f (rotateEdge f x))) (\_ => Refl) es in
-  rewrite mapPointwise (turnBy rotateCorner (f, ThreeQuarters)) (\x => rotateCorner f (rotateCorner f (rotateCorner f x))) (\_ => Refl) cs in
+  rewrite mapPointwise (turnBy (f, ThreeQuarters)) (\x => rotateEdge f (rotateEdge f (rotateEdge f x))) (\_ => Refl) es in
+  rewrite mapPointwise (turnBy (f, ThreeQuarters)) (\x => rotateCorner f (rotateCorner f (rotateCorner f x))) (\_ => Refl) cs in
   rewrite sym (mapFusion (rotateEdge f) (\x => rotateEdge f (rotateEdge f x)) es) in
   rewrite sym (mapFusion (rotateCorner f) (\x => rotateCorner f (rotateCorner f x)) cs) in
   rewrite sym (mapFusion (rotateEdge f) (rotateEdge f) es) in
@@ -1432,12 +1432,12 @@ turnsArePieceSwaps : (moves : List Move) -> (config : Configuration) -> PiecesAr
 turnsArePieceSwaps [] config _ = noPieceSwaps _ _
 turnsArePieceSwaps (move :: moves) (MkConfiguration edges corners) arranged =
   let step = moveIsPieceSwaps move (toList edges) (toList corners) arranged
-      listedE = toListMap (turnBy rotateEdge move) edges
-      listedC = toListMap (turnBy rotateCorner move) corners
-      first : EvenPieceSwaps (map WellFormed.numberEdgePlace (toList edges)) (map WellFormed.numberEdgePlace (toList (map (turnBy rotateEdge move) edges)))
-                             (map WellFormed.numberCornerPlace (toList corners)) (map WellFormed.numberCornerPlace (toList (map (turnBy rotateCorner move) corners)))
+      listedE = toListMap (turnBy move) edges
+      listedC = toListMap (turnBy move) corners
+      first : EvenPieceSwaps (map WellFormed.numberEdgePlace (toList edges)) (map WellFormed.numberEdgePlace (toList (map (turnBy move) edges)))
+                             (map WellFormed.numberCornerPlace (toList corners)) (map WellFormed.numberCornerPlace (toList (map (turnBy move) corners)))
             = rewrite listedE in rewrite listedC in snd step
-      next  : PiecesArranged (toList (map (turnBy rotateEdge move) edges)) (toList (map (turnBy rotateCorner move) corners))
+      next  : PiecesArranged (toList (map (turnBy move) edges)) (toList (map (turnBy move) corners))
             = rewrite listedE in rewrite listedC in fst step
   in joinPieceSwaps first (turnsArePieceSwaps moves (turn move (MkConfiguration edges corners)) next)
 
@@ -1500,8 +1500,8 @@ turnKeepsEvenPieces : (move : Move) -> (config : Configuration) -> WellFormed co
 turnKeepsEvenPieces move (MkConfiguration edges corners) wellFormed =
   let (_, swaps) = moveIsPieceSwaps move (toList edges) (toList corners)
                      (arrangePieces edges corners wellFormed.edgesFit wellFormed.cornersFit wellFormed.noDuplicateEdgePlaces wellFormed.noDuplicateCornerPlaces)
-  in rewrite toListMap (turnBy rotateEdge move) edges in
-     rewrite toListMap (turnBy rotateCorner move) corners in
+  in rewrite toListMap (turnBy move) edges in
+     rewrite toListMap (turnBy move) corners in
      trans (sym (keepPieceParity swaps)) wellFormed.evenPieceSwaps
 
 ------------------------------------------------------------
@@ -1666,18 +1666,18 @@ quarterKeepsTwists f es cs arranged eight =
 ||| 12 か所と 8 か所にピースが 1 個ずつあるなら、コーナーピースの列を 1 手回しても、
 ||| ひねりの数の合計を 3 で割った余りは変わらない
 moveKeepsTwists : (move : Move) -> (es : List EdgeState) -> (cs : List CornerState) -> PiecesArranged es cs -> length cs = 8 ->
-                  addUp (map WellFormed.measureTwist (map (turnBy rotateCorner move) cs)) = addUp (map WellFormed.measureTwist cs)
+                  addUp (map WellFormed.measureTwist (map (turnBy move) cs)) = addUp (map WellFormed.measureTwist cs)
 moveKeepsTwists (f, Quarter) es cs arranged eight =
-  rewrite mapPointwise (turnBy rotateCorner (f, Quarter)) (rotateCorner f) (\_ => Refl) cs in
+  rewrite mapPointwise (turnBy (f, Quarter)) (rotateCorner f) (\_ => Refl) cs in
   quarterKeepsTwists f es cs arranged eight
 moveKeepsTwists (f, Half) es cs arranged eight =
-  rewrite mapPointwise (turnBy rotateCorner (f, Half)) (\x => rotateCorner f (rotateCorner f x)) (\_ => Refl) cs in
+  rewrite mapPointwise (turnBy (f, Half)) (\x => rotateCorner f (rotateCorner f x)) (\_ => Refl) cs in
   rewrite sym (mapFusion (rotateCorner f) (rotateCorner f) cs) in
   let once = quarterKeepsPieces f es cs arranged
       eight1 = trans (Data.List.lengthMap {f = rotateCorner f} cs) eight
   in trans (quarterKeepsTwists f _ _ once eight1) (quarterKeepsTwists f es cs arranged eight)
 moveKeepsTwists (f, ThreeQuarters) es cs arranged eight =
-  rewrite mapPointwise (turnBy rotateCorner (f, ThreeQuarters)) (\x => rotateCorner f (rotateCorner f (rotateCorner f x))) (\_ => Refl) cs in
+  rewrite mapPointwise (turnBy (f, ThreeQuarters)) (\x => rotateCorner f (rotateCorner f (rotateCorner f x))) (\_ => Refl) cs in
   rewrite sym (mapFusion (rotateCorner f) (\x => rotateCorner f (rotateCorner f x)) cs) in
   rewrite sym (mapFusion (rotateCorner f) (rotateCorner f) cs) in
   let once = quarterKeepsPieces f es cs arranged
@@ -1690,14 +1690,14 @@ moveKeepsTwists (f, ThreeQuarters) es cs arranged eight =
 moveKeepsSum : (move : Move) -> (config : Configuration) -> PiecesArranged (toList config.edges) (toList config.corners) ->
                sumTwists (turn move config) = sumTwists config
 moveKeepsSum move (MkConfiguration edges corners) arranged =
-  rewrite toListMap (turnBy rotateCorner move) corners in
+  rewrite toListMap (turnBy move) corners in
   moveKeepsTwists move (toList edges) (toList corners) arranged (toListLength corners)
 
 ||| 12 か所と 8 か所にピースが 1 個ずつある配置は、1 手回しても、ピースが 1 個ずつあるままである
 arrangedAfter : (move : Move) -> (config : Configuration) -> PiecesArranged (toList config.edges) (toList config.corners) ->
                 PiecesArranged (toList (turn move config).edges) (toList (turn move config).corners)
 arrangedAfter move (MkConfiguration edges corners) arranged =
-  rewrite toListMap (turnBy rotateEdge move) edges in rewrite toListMap (turnBy rotateCorner move) corners in
+  rewrite toListMap (turnBy move) edges in rewrite toListMap (turnBy move) corners in
   fst (moveIsPieceSwaps move (toList edges) (toList corners) arranged)
 
 ||| 12 か所と 8 か所にピースが 1 個ずつあるキューブは、手順のとおりに回しても、
@@ -1764,7 +1764,7 @@ quarterStaysShared f (a, b) shared = useImplied shared
   (useFaces (\g => checkFaces (\x => checkFaces (checkStaysShared g x))) Refl f) a) b)
 
 ||| 面を回しても、エッジピースのシールは、同じ辺を共有する 2 つの面にある
-staysShared : (move : Move) -> (e : EdgeState) -> Shares e -> Shares (turnBy rotateEdge move e)
+staysShared : (move : Move) -> (e : EdgeState) -> Shares e -> Shares (turnBy move e)
 staysShared (f, Quarter)       e shared = quarterStaysShared f _ shared
 staysShared (f, Half)          e shared = quarterStaysShared f _ (quarterStaysShared f _ shared)
 staysShared (f, ThreeQuarters) e shared = quarterStaysShared f _ (quarterStaysShared f _ (quarterStaysShared f _ shared))
@@ -1846,9 +1846,9 @@ turnKeepsWellFormed {config = MkConfiguration edges corners} move wellFormed =
   let arranged = arrangePieces edges corners wellFormed.edgesFit wellFormed.cornersFit
                                wellFormed.noDuplicateEdgePlaces wellFormed.noDuplicateCornerPlaces
       after    = arrangedAfter move (MkConfiguration edges corners) arranged
-      shared   : All Shares (toList (map (turnBy rotateEdge move) edges))
-               = rewrite toListMap (turnBy rotateEdge move) edges in
-                 allMapped (turnBy rotateEdge move) (staysShared move) (toList edges) (useAll shareEdge edges wellFormed.edgesFit)
+      shared   : All Shares (toList (map (turnBy move) edges))
+               = rewrite toListMap (turnBy move) edges in
+                 allMapped (turnBy move) (staysShared move) (toList edges) (useAll shareEdge edges wellFormed.edgesFit)
   in MkWellFormed
        (allBack shareEdge _ shared)
        (allBack isClockwise _ after.cornersClockwise)

@@ -90,22 +90,29 @@ rotateCorner face (a, b, c) =
 
 ||| 時計回りに 90 度回す関数 quarter を、180 度なら 2 回、反時計回りに 90 度なら 3 回使う
 public export
-turnBy : (quarter : Face -> state -> state) -> Move -> state -> state
-turnBy quarter (face, Quarter)       piece = quarter face piece
-turnBy quarter (face, Half)          piece = quarter face (quarter face piece)
-turnBy quarter (face, ThreeQuarters) piece = quarter face (quarter face (quarter face piece))
+interface Piece state where
+  quarter : (face : Face) -> state -> state
 
 ||| 手順のとおりに回した後の、エッジピースの状態
 public export
-runEdge : List Move -> EdgeState -> EdgeState
-runEdge []              state = state
-runEdge (move :: moves) state = runEdge moves (turnBy rotateEdge move state)
+Piece EdgeState where
+  quarter = rotateEdge
 
 ||| 手順のとおりに回した後の、コーナーピースの状態
 public export
-runCorner : List Move -> CornerState -> CornerState
-runCorner []              state = state
-runCorner (move :: moves) state = runCorner moves (turnBy rotateCorner move state)
+Piece CornerState where
+  quarter = rotateCorner
+
+public export
+turnBy : Piece state => Move -> state -> state
+turnBy (face, Quarter)       piece = quarter face piece
+turnBy (face, Half)          piece = quarter face (quarter face piece)
+turnBy (face, ThreeQuarters) piece = quarter face (quarter face (quarter face piece))
+
+public export
+run : Piece state => List Move -> state -> state
+run []              piece = piece
+run (move :: moves) piece = run moves (turnBy move piece)
 
 ||| 20 個のピースの配置。どの番号がどの色のピースかは、solved の並び順で決まる
 public export
@@ -131,7 +138,7 @@ solved = MkConfiguration
 ||| 1 回の操作を、すべてのピースに行う
 public export
 turn : Move -> Configuration -> Configuration
-turn move config = MkConfiguration (map (turnBy rotateEdge move) config.edges) (map (turnBy rotateCorner move) config.corners)
+turn move config = MkConfiguration (map (turnBy move) config.edges) (map (turnBy move) config.corners)
 
 ||| 手順のとおりに、すべてのピースを回す
 public export
