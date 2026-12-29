@@ -10,19 +10,13 @@ import System.File
 
 %default covering
 
-||| cube を moves の回転で先頭から順に回したキューブ。WellFormed の証明は turnKeepsWellFormed で作り直す
-scramble : List Move -> RubiksCube -> RubiksCube
-scramble []              cube = cube
-scramble (move :: moves) cube =
-  scramble moves (MkRubiksCube (turn move cube.config) (turnKeepsWellFormed move cube.wellFormed))
-
 ||| 1 行に書いた回転の列で solved のキューブを混ぜ、そのキューブを solved に戻す回転の列を 1 行で返す。
 ||| 読めない回転があれば、その行を添えて知らせる
 answer : String -> String
 answer line = case the (Maybe (List Move)) (traverse cast (words line)) of
   Nothing    => "読めない回転があります: " ++ line
   Just moves =>
-    let (solution ** _) = solve (scramble moves (MkRubiksCube Configuration.solved solvedIsWellFormed))
+    let (solution ** _) = solve (MkRubiksCube (turnAll moves solved) (turnAllKeepsWellFormed moves solvedIsWellFormed))
     in unwords (map show solution)
 
 ||| 標準入力を終わりまで 1 行ずつ読み、行ごとに answer の結果を出力する

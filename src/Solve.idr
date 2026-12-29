@@ -9,7 +9,7 @@ import Data.Nat
 
 %default total
 
-||| config から first ++ second の回転を先頭から順に行った状態は、first の回転、second の回転の順に行った状態と等しい
+||| config から first ++ second の回転を先頭から順に行った Configuration は、first の回転、second の回転の順に行った Configuration と等しい
 joinTurns : (first, second : List Move) -> (config : Configuration) ->
             turnAll (first ++ second) config = turnAll second (turnAll first config)
 joinTurns []              second config = Refl
