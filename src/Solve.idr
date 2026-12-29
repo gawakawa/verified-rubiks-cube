@@ -9,13 +9,13 @@ import Data.Nat
 
 %default total
 
-||| config から first ++ second の手を先頭から順に回した状態は、first の手、second の手の順に回した状態と等しい
+||| config から first ++ second の回転を先頭から順に行った状態は、first の回転、second の回転の順に行った状態と等しい
 joinTurns : (first, second : List Move) -> (config : Configuration) ->
             turnAll (first ++ second) config = turnAll second (turnAll first config)
 joinTurns []              second config = Refl
 joinTurns (move :: first) second config = joinTurns first second (turn move config)
 
-||| 20 以下のどの n と、どのルービックキューブ cube にも、cube.config から moves の手を先頭から順に回すと
+||| 20 以下のどの n と、どのルービックキューブ cube にも、cube.config から moves の回転を先頭から順に行うと
 ||| solvingOrder の先頭から n 個のピースが aligned になる moves がある
 solveUpTo : (n : Nat) -> (0 atMost20 : LTE n 20) -> (cube : RubiksCube) ->
             (moves : List Move ** AlignedUpTo n (turnAll moves cube.config))
@@ -29,7 +29,7 @@ solveUpTo (S n) atMost20 cube =
   in (first ++ next ** rewrite joinTurns first next cube.config in
         replace {p = \k => AlignedUpTo (S k) (turnAll next (turnAll first cube.config))} (irrelevantEq same) more)
 
-||| どのルービックキューブ cube にも、cube.config から moves の手を先頭から順に回すと solved になる moves がある。
+||| どのルービックキューブ cube にも、cube.config から moves の回転を先頭から順に行うと solved になる moves がある。
 ||| このプログラムが証明する命題である
 export
 solve : (cube : RubiksCube) -> (moves : List Move ** turnAll moves cube.config = Configuration.solved)

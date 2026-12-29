@@ -1,11 +1,13 @@
 module Configuration
 
+import Data.List
 import public Data.Vect
-import public Data.So
+import Deriving.Show
 
 %default total
+%language ElabReflection
 
-||| キューブの 6 つの面。面の文字は、キューブを回す手の書き方として広く使われている Singmaster 記法に合わせてある。
+||| キューブの 6 つの面。面の文字は、キューブの回転の書き方として広く使われている Singmaster 記法に合わせてある。
 ||| 中心のシールの色は、U 黄、D 白、F 緑、B 青、R 橙、L 赤である。中心のシールが同じ色の面の文字を、シールの文字と呼ぶ。
 ||| たとえば、白のシールの文字は D である。
 |||
@@ -70,19 +72,51 @@ rotate B D = L
 rotate B L = U
 rotate _ from = from
 
-||| 面を反時計回りに回す角度。90 度、180 度、270 度の 3 通りがある
-public export
-data Angle = Quarter | Half | ThreeQuarters
+namespace Move
+  ||| 面の回転。U、D、R、L、F、B のどれかを X として、次のように表す。
+  |||
+  |||   X    X の面を時計回りに 90 度回す
+  |||   X2   X の面を 180 度回す
+  |||   X'   X の面を反時計回りに 90 度回す
+  |||
+  ||| たとえば、R' は R の面を反時計回りに 90 度回す。
+  public export
+  data Move = U | U2 | U' | D | D2 | D' | R | R2 | R' | L | L2 | L' | F | F2 | F' | B | B2 | B'
 
-||| 角度を 90、180、270 の数字で書けるようにする。ほかの数字を書くと型検査で弾かれる
-public export
-fromInteger : (n : Integer) -> {auto 0 valid : So (n == 90 || n == 180 || n == 270)} -> Angle
-fromInteger n = if n == 90 then Quarter else if n == 180 then Half else ThreeQuarters
+||| 回転を記法のとおりの文字列にする
+export
+%hint
+showMove : Show Move
+showMove = %runElab derive
 
-||| 1 手。回す面と、反時計回りに回す角度の組
+||| 記法で書いた文字列を回転に直す。記法にない文字列なら Nothing を返す
+export
+Cast String (Maybe Move) where
+  cast word = Data.List.find (\move => show move == word)
+    [U, U2, U', D, D2, D', R, R2, R',
+     L, L2, L', F, F2, F', B, B2, B']
+
+||| 回す面と、その面を反時計回りに 90 度ずつ回す回数に直す
 public export
-Move : Type
-Move = (Face, Angle)
+Cast Move (Face, Nat) where
+  cast U  = (U, 3)
+  cast U2 = (U, 2)
+  cast U' = (U, 1)
+  cast D  = (D, 3)
+  cast D2 = (D, 2)
+  cast D' = (D, 1)
+  cast R  = (R, 3)
+  cast R2 = (R, 2)
+  cast R' = (R, 1)
+  cast L  = (L, 3)
+  cast L2 = (L, 2)
+  cast L' = (L, 1)
+  cast F  = (F, 3)
+  cast F2 = (F, 2)
+  cast F' = (F, 1)
+  cast B  = (B, 3)
+  cast B2 = (B, 2)
+  cast B' = (B, 1)
 
 ||| エッジピースの状態。
 |||
@@ -143,14 +177,18 @@ public export
 Piece CornerState where
   quarter = rotateCorner
 
-||| 1 手を回したあとの、ピースの状態
+||| 指定した面を反時計回りに 90 度回すことを、指定した回数だけ繰り返したあとの、ピースの状態
+public export
+repeatTurn : Piece state => Face -> Nat -> state -> state
+repeatTurn face Z     = id
+repeatTurn face (S n) = repeatTurn face n . quarter face
+
+||| 回転を 1 回行ったあとの、ピースの状態
 public export
 turnBy : Piece state => Move -> state -> state
-turnBy (face, Quarter)       piece = quarter face piece
-turnBy (face, Half)          piece = quarter face (quarter face piece)
-turnBy (face, ThreeQuarters) piece = quarter face (quarter face (quarter face piece))
+turnBy move = let turns = the (Face, Nat) (cast move) in repeatTurn (fst turns) (snd turns)
 
-||| moves の手を先頭から順に回したあとの、ピースの状態
+||| 回転の列を先頭から順に行ったあとの、ピースの状態
 public export
 run : Piece state => List Move -> state -> state
 run []              piece = piece
@@ -178,12 +216,12 @@ solved = MkConfiguration
   , (U, R, F), (U, B, R), (U, L, B), (U, F, L)
   ]
 
-||| 1 手を回したあとの、キューブ全体の状態
+||| 回転を 1 回行ったあとの Configuration
 public export
 turn : Move -> Configuration -> Configuration
 turn move config = MkConfiguration (map (turnBy move) config.edges) (map (turnBy move) config.corners)
 
-||| moves の手を先頭から順に回したあとの、キューブ全体の状態
+||| 回転の列を先頭から順に行ったあとの Configuration
 public export
 turnAll : List Move -> Configuration -> Configuration
 turnAll []              config = config

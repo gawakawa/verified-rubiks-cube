@@ -63,10 +63,10 @@ useAlignedCorner corner yes with (Vect.index (cornerIndex corner) config.corners
   _ | (a, b, c) | (x, y, z) = useEqualTriple a b c x y z yes
 
 ------------------------------------------------------------
--- 2. 表の行の手を回すと、aligned なピースが 1 個増える
+-- 2. 表の行の回転を行うと、aligned なピースが 1 個増える
 ------------------------------------------------------------
 
-||| moves の手を先頭から順にキューブ全体に回したあとの i 番目のエッジピースの状態は、そのピースだけを run で回した状態と等しい
+||| moves の回転を先頭から順に行ったあとの i 番目のエッジピースの状態は、そのピースだけを run で回した状態と等しい
 turnAllRunsEdge : (moves : List Move) -> (config : Configuration) -> (i : Fin 12) ->
                   index i (turnAll moves config).edges = run moves (index i config.edges)
 turnAllRunsEdge []              config i = Refl
@@ -74,7 +74,7 @@ turnAllRunsEdge (move :: moves) config i =
   trans (turnAllRunsEdge moves (turn move config) i)
         (cong (run moves) (indexNaturality i (turnBy move) config.edges))
 
-||| moves の手を先頭から順にキューブ全体に回したあとの i 番目のコーナーピースの状態は、そのピースだけを run で回した状態と等しい
+||| moves の回転を先頭から順に行ったあとの i 番目のコーナーピースの状態は、そのピースだけを run で回した状態と等しい
 turnAllRunsCorner : (moves : List Move) -> (config : Configuration) -> (i : Fin 8) ->
                     index i (turnAll moves config).corners = run moves (index i config.corners)
 turnAllRunsCorner []              config i = Refl
@@ -82,13 +82,13 @@ turnAllRunsCorner (move :: moves) config i =
   trans (turnAllRunsCorner moves (turn move config) i)
         (cong (run moves) (indexNaturality i (turnBy move) config.corners))
 
-||| aligned な piece は、keepsAligned moves piece が True なら、moves の手を先頭から順に回したあとも aligned である
+||| aligned な piece は、keepsAligned moves piece が True なら、moves の回転を先頭から順に行ったあとも aligned である
 stayAligned : {moves : List Move} -> {config : Configuration} -> (piece : Piece) ->
               isAligned config piece = True -> keepsAligned moves piece = True -> isAligned (turnAll moves config) piece = True
 stayAligned (Edge edge)     yes keeps = rewrite turnAllRunsEdge moves config (edgeIndex edge)       in rewrite useAlignedEdge {config} edge yes     in keeps
 stayAligned (Corner corner) yes keeps = rewrite turnAllRunsCorner moves config (cornerIndex corner) in rewrite useAlignedCorner {config} corner yes in keeps
 
-||| solvingOrder の n + 1 個目を piece とする。moves の手を先頭から順に回しても先頭から n 個が aligned のままで、
+||| solvingOrder の n + 1 個目を piece とする。moves の回転を先頭から順に行っても先頭から n 個が aligned のままで、
 ||| piece も aligned になるなら、回したあとは先頭から n + 1 個が aligned である
 addAligned : {n : Nat} -> {moves : List Move} -> {config : Configuration} -> {piece : Piece} ->
              take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [piece] ->
@@ -98,7 +98,7 @@ addAligned next before keeps new =
   replace {p = \pieces => all (isAligned (turnAll moves config)) pieces = True} (sym next)
     (toAll _ _ (stay (take n MoveTable.solvingOrder) (fromAll _ _ before) (fromAll _ _ keeps)))
   where
-    ||| pieces のどのピースも aligned で、keepsAligned moves を満たすとする。moves の手を先頭から順に回したあとは、
+    ||| pieces のどのピースも aligned で、keepsAligned moves を満たすとする。moves の回転を先頭から順に行ったあとは、
     ||| pieces の後ろに piece を加えた列のどのピースも aligned である
     stay : (pieces : List Piece) -> All (\p => isAligned config p = True) pieces -> All (\p => keepsAligned moves p = True) pieces ->
            All (\p => isAligned (turnAll moves config) p = True) (pieces ++ [piece])
@@ -350,7 +350,7 @@ rejectTwist wellFormed yes = cong (== 0) (trans
 -- 5. 次の 1 個を aligned にする
 ------------------------------------------------------------
 
-||| WellFormed で、solvingOrder の先頭から n 個が aligned のどのキューブにも、先頭から n + 1 個を aligned にする手の列がある
+||| WellFormed で、solvingOrder の先頭から n 個が aligned のどのキューブにも、先頭から n + 1 個を aligned にする回転の列がある
 public export
 SolvesNext : Nat -> Type
 SolvesNext n = (config : Configuration) -> (0 wellFormed : WellFormed config) -> (0 yes : AlignedUpTo n config) ->
@@ -422,7 +422,7 @@ useCornerTable : {n : Nat} -> (corner : CornerPiece) -> (table : List (CornerRow
                  {auto 0 covers : coversCorners {n} (const True) table = True} -> SolvesNext n
 useCornerTable corner table = useCornerTableWith corner table (const True) (\_, _ => Refl)
 
-||| WellFormed で、solvingOrder の先頭から n 個が aligned のキューブについて、n + 1 個目も aligned にする手の列を、そのピースの表から求める
+||| WellFormed で、solvingOrder の先頭から n 個が aligned のキューブについて、n + 1 個目も aligned にする回転の列を、そのピースの表から求める
 export
 solveNext : (n : Fin 20) -> SolvesNext (finToNat n)
 solveNext 0  = useEdgeTable DF downFrontEdge

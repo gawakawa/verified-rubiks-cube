@@ -58,754 +58,626 @@ solvingOrder =
   , Corner URF, Corner UBR, Corner ULB, Corner UFL
   ]
 
-||| aligned な piece が、moves の手を先頭から順に回したあとも aligned のままかどうか
+||| aligned な piece が、moves の回転を先頭から順に行ったあとも aligned のままかどうか
 public export
 keepsAligned : (moves : List Move) -> Piece -> Bool
 keepsAligned moves (Edge edge)     = run moves (index (edgeIndex edge) solved.edges) == index (edgeIndex edge) solved.edges
 keepsAligned moves (Corner corner) = run moves (index (cornerIndex corner) solved.corners) == index (cornerIndex corner) solved.corners
 
 ||| エッジピースの表の 1 行。solvingOrder の先頭から n 個のピースが aligned で、次のエッジピースの状態が
-||| state のときに使う。moves の手を先頭から順に回すと、そのピースも aligned になり、先頭の n 個は aligned のままである。
+||| state のときに使う。moves の回転を先頭から順に行うと、そのピースも aligned になり、先頭の n 個は aligned のままである。
 public export
 record EdgeRow (n : Nat) (goal : EdgeState) where
   constructor MkEdgeRow
   state : EdgeState
   moves : List Move
-  ||| 状態が state のピースは、moves の手を先頭から順に回すと goal になる
+  ||| 状態が state のピースは、moves の回転を先頭から順に行うと goal になる
   0 solves : run moves state = goal
-  ||| moves の手を先頭から順に回しても、solvingOrder の先頭から n 個のピースは aligned のままである
+  ||| moves の回転を先頭から順に行っても、solvingOrder の先頭から n 個のピースは aligned のままである
   0 keeps : all (keepsAligned moves) (take n MoveTable.solvingOrder) = True
 
 ||| コーナーピースの表の 1 行。solvingOrder の先頭から n 個のピースが aligned で、次のコーナーピースの状態が
-||| state のときに使う。moves の手を先頭から順に回すと、そのピースも aligned になり、先頭の n 個は aligned のままである。
+||| state のときに使う。moves の回転を先頭から順に行うと、そのピースも aligned になり、先頭の n 個は aligned のままである。
 public export
 record CornerRow (n : Nat) (goal : CornerState) where
   constructor MkCornerRow
   state : CornerState
   moves : List Move
-  ||| 状態が state のピースは、moves の手を先頭から順に回すと goal になる
+  ||| 状態が state のピースは、moves の回転を先頭から順に行うと goal になる
   0 solves : run moves state = goal
-  ||| moves の手を先頭から順に回しても、solvingOrder の先頭から n 個のピースは aligned のままである
+  ||| moves の回転を先頭から順に行っても、solvingOrder の先頭から n 個のピースは aligned のままである
   0 keeps : all (keepsAligned moves) (take n MoveTable.solvingOrder) = True
 
-||| 白と緑のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 白と緑のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downFrontEdge : List (EdgeRow 0 (D, F))
 downFrontEdge =
   [ MkEdgeRow (D, F) [] Refl Refl
-  , MkEdgeRow (D, L) [(D, 270)] Refl Refl
-  , MkEdgeRow (D, R) [(D, 90)] Refl Refl
-  , MkEdgeRow (D, B) [(D, 180)] Refl Refl
-  , MkEdgeRow (R, F) [(F, 270)] Refl Refl
-  , MkEdgeRow (L, F) [(F, 90)] Refl Refl
-  , MkEdgeRow (U, F) [(F, 180)] Refl Refl
-  , MkEdgeRow (F, L) [(L, 270), (D, 270)] Refl Refl
-  , MkEdgeRow (B, L) [(L, 90), (D, 270)] Refl Refl
-  , MkEdgeRow (U, L) [(L, 180), (D, 270)] Refl Refl
-  , MkEdgeRow (B, R) [(R, 270), (D, 90)] Refl Refl
-  , MkEdgeRow (F, R) [(R, 90), (D, 90)] Refl Refl
-  , MkEdgeRow (U, R) [(R, 180), (D, 90)] Refl Refl
-  , MkEdgeRow (L, B) [(B, 270), (D, 180)] Refl Refl
-  , MkEdgeRow (R, B) [(B, 90), (D, 180)] Refl Refl
-  , MkEdgeRow (U, B) [(B, 180), (D, 180)] Refl Refl
-  , MkEdgeRow (R, D) [(R, 270), (F, 270)] Refl Refl
-  , MkEdgeRow (R, U) [(R, 90), (F, 270)] Refl Refl
-  , MkEdgeRow (L, U) [(L, 270), (F, 90)] Refl Refl
-  , MkEdgeRow (L, D) [(L, 90), (F, 90)] Refl Refl
-  , MkEdgeRow (F, D) [(F, 270), (L, 270), (D, 270)] Refl Refl
-  , MkEdgeRow (F, U) [(F, 90), (L, 270), (D, 270)] Refl Refl
-  , MkEdgeRow (B, U) [(B, 270), (L, 90), (D, 270)] Refl Refl
-  , MkEdgeRow (B, D) [(B, 90), (L, 90), (D, 270)] Refl Refl
+  , MkEdgeRow (D, L) [D] Refl Refl
+  , MkEdgeRow (D, R) [D'] Refl Refl
+  , MkEdgeRow (D, B) [D2] Refl Refl
+  , MkEdgeRow (R, F) [F] Refl Refl
+  , MkEdgeRow (L, F) [F'] Refl Refl
+  , MkEdgeRow (U, F) [F2] Refl Refl
+  , MkEdgeRow (F, L) [L, D] Refl Refl
+  , MkEdgeRow (B, L) [L', D] Refl Refl
+  , MkEdgeRow (U, L) [L2, D] Refl Refl
+  , MkEdgeRow (B, R) [R, D'] Refl Refl
+  , MkEdgeRow (F, R) [R', D'] Refl Refl
+  , MkEdgeRow (U, R) [R2, D'] Refl Refl
+  , MkEdgeRow (L, B) [B, D2] Refl Refl
+  , MkEdgeRow (R, B) [B', D2] Refl Refl
+  , MkEdgeRow (U, B) [B2, D2] Refl Refl
+  , MkEdgeRow (R, D) [R, F] Refl Refl
+  , MkEdgeRow (R, U) [R', F] Refl Refl
+  , MkEdgeRow (L, U) [L, F'] Refl Refl
+  , MkEdgeRow (L, D) [L', F'] Refl Refl
+  , MkEdgeRow (F, D) [F, L, D] Refl Refl
+  , MkEdgeRow (F, U) [F', L, D] Refl Refl
+  , MkEdgeRow (B, U) [B, L', D] Refl Refl
+  , MkEdgeRow (B, D) [B', L', D] Refl Refl
   ]
 
-||| 白と橙のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 白と橙のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downRightEdge : List (EdgeRow 1 (D, R))
 downRightEdge =
   [ MkEdgeRow (D, R) [] Refl Refl
-  , MkEdgeRow (B, R) [(R, 270)] Refl Refl
-  , MkEdgeRow (F, R) [(R, 90)] Refl Refl
-  , MkEdgeRow (U, R) [(R, 180)] Refl Refl
-  , MkEdgeRow (B, D) [(B, 270), (R, 270)] Refl Refl
-  , MkEdgeRow (B, U) [(B, 90), (R, 270)] Refl Refl
-  , MkEdgeRow (B, L) [(B, 180), (R, 270)] Refl Refl
-  , MkEdgeRow (U, B) [(U, 270), (R, 180)] Refl Refl
-  , MkEdgeRow (U, F) [(U, 90), (R, 180)] Refl Refl
-  , MkEdgeRow (U, L) [(U, 180), (R, 180)] Refl Refl
-  , MkEdgeRow (L, U) [(U, 270), (B, 90), (R, 270)] Refl Refl
-  , MkEdgeRow (R, U) [(U, 90), (B, 90), (R, 270)] Refl Refl
-  , MkEdgeRow (F, U) [(U, 180), (B, 90), (R, 270)] Refl Refl
-  , MkEdgeRow (D, L) [(L, 270), (B, 180), (R, 270)] Refl Refl
-  , MkEdgeRow (F, L) [(L, 180), (B, 180), (R, 270)] Refl Refl
-  , MkEdgeRow (R, B) [(B, 270), (U, 270), (R, 180)] Refl Refl
-  , MkEdgeRow (L, B) [(B, 90), (U, 270), (R, 180)] Refl Refl
-  , MkEdgeRow (D, B) [(B, 180), (U, 270), (R, 180)] Refl Refl
-  , MkEdgeRow (R, F) [(D, 90), (F, 270), (D, 270)] Refl Refl
-  , MkEdgeRow (L, F) [(D, 90), (F, 90), (D, 270)] Refl Refl
-  , MkEdgeRow (L, D) [(D, 90), (B, 270), (D, 270), (R, 270)] Refl Refl
-  , MkEdgeRow (R, D) [(D, 270), (B, 270), (D, 90), (R, 270)] Refl Refl
+  , MkEdgeRow (B, R) [R] Refl Refl
+  , MkEdgeRow (F, R) [R'] Refl Refl
+  , MkEdgeRow (U, R) [R2] Refl Refl
+  , MkEdgeRow (B, D) [B, R] Refl Refl
+  , MkEdgeRow (B, U) [B', R] Refl Refl
+  , MkEdgeRow (B, L) [B2, R] Refl Refl
+  , MkEdgeRow (U, B) [U, R2] Refl Refl
+  , MkEdgeRow (U, F) [U', R2] Refl Refl
+  , MkEdgeRow (U, L) [U2, R2] Refl Refl
+  , MkEdgeRow (L, U) [U, B', R] Refl Refl
+  , MkEdgeRow (R, U) [U', B', R] Refl Refl
+  , MkEdgeRow (F, U) [U2, B', R] Refl Refl
+  , MkEdgeRow (D, L) [L, B2, R] Refl Refl
+  , MkEdgeRow (F, L) [L2, B2, R] Refl Refl
+  , MkEdgeRow (R, B) [B, U, R2] Refl Refl
+  , MkEdgeRow (L, B) [B', U, R2] Refl Refl
+  , MkEdgeRow (D, B) [B2, U, R2] Refl Refl
+  , MkEdgeRow (R, F) [D', F, D] Refl Refl
+  , MkEdgeRow (L, F) [D', F', D] Refl Refl
+  , MkEdgeRow (L, D) [D', B, D, R] Refl Refl
+  , MkEdgeRow (R, D) [D, B, D', R] Refl Refl
   ]
 
-||| 白と青のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 白と青のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downBackEdge : List (EdgeRow 2 (D, B))
 downBackEdge =
   [ MkEdgeRow (D, B) [] Refl Refl
-  , MkEdgeRow (L, B) [(B, 270)] Refl Refl
-  , MkEdgeRow (R, B) [(B, 90)] Refl Refl
-  , MkEdgeRow (U, B) [(B, 180)] Refl Refl
-  , MkEdgeRow (L, D) [(L, 270), (B, 270)] Refl Refl
-  , MkEdgeRow (L, U) [(L, 90), (B, 270)] Refl Refl
-  , MkEdgeRow (L, F) [(L, 180), (B, 270)] Refl Refl
-  , MkEdgeRow (U, L) [(U, 270), (B, 180)] Refl Refl
-  , MkEdgeRow (U, R) [(U, 90), (B, 180)] Refl Refl
-  , MkEdgeRow (U, F) [(U, 180), (B, 180)] Refl Refl
-  , MkEdgeRow (R, U) [(R, 270), (B, 90), (R, 90)] Refl Refl
-  , MkEdgeRow (R, F) [(R, 180), (B, 90), (R, 180)] Refl Refl
-  , MkEdgeRow (B, R) [(D, 90), (R, 270), (D, 270)] Refl Refl
-  , MkEdgeRow (F, R) [(D, 90), (R, 90), (D, 270)] Refl Refl
-  , MkEdgeRow (F, L) [(D, 270), (L, 270), (D, 90)] Refl Refl
-  , MkEdgeRow (B, L) [(D, 270), (L, 90), (D, 90)] Refl Refl
-  , MkEdgeRow (F, U) [(U, 270), (L, 90), (B, 270)] Refl Refl
-  , MkEdgeRow (B, U) [(U, 90), (L, 90), (B, 270)] Refl Refl
-  , MkEdgeRow (D, L) [(L, 180), (U, 270), (B, 180)] Refl Refl
-  , MkEdgeRow (B, D) [(B, 270), (D, 90), (R, 270), (D, 270)] Refl Refl
+  , MkEdgeRow (L, B) [B] Refl Refl
+  , MkEdgeRow (R, B) [B'] Refl Refl
+  , MkEdgeRow (U, B) [B2] Refl Refl
+  , MkEdgeRow (L, D) [L, B] Refl Refl
+  , MkEdgeRow (L, U) [L', B] Refl Refl
+  , MkEdgeRow (L, F) [L2, B] Refl Refl
+  , MkEdgeRow (U, L) [U, B2] Refl Refl
+  , MkEdgeRow (U, R) [U', B2] Refl Refl
+  , MkEdgeRow (U, F) [U2, B2] Refl Refl
+  , MkEdgeRow (R, U) [R, B', R'] Refl Refl
+  , MkEdgeRow (R, F) [R2, B', R2] Refl Refl
+  , MkEdgeRow (B, R) [D', R, D] Refl Refl
+  , MkEdgeRow (F, R) [D', R', D] Refl Refl
+  , MkEdgeRow (F, L) [D, L, D'] Refl Refl
+  , MkEdgeRow (B, L) [D, L', D'] Refl Refl
+  , MkEdgeRow (F, U) [U, L', B] Refl Refl
+  , MkEdgeRow (B, U) [U', L', B] Refl Refl
+  , MkEdgeRow (D, L) [L2, U, B2] Refl Refl
+  , MkEdgeRow (B, D) [B, D', R, D] Refl Refl
   ]
 
-||| 白と赤のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 白と赤のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downLeftEdge : List (EdgeRow 3 (D, L))
 downLeftEdge =
   [ MkEdgeRow (D, L) [] Refl Refl
-  , MkEdgeRow (F, L) [(L, 270)] Refl Refl
-  , MkEdgeRow (B, L) [(L, 90)] Refl Refl
-  , MkEdgeRow (U, L) [(L, 180)] Refl Refl
-  , MkEdgeRow (U, F) [(U, 270), (L, 180)] Refl Refl
-  , MkEdgeRow (U, B) [(U, 90), (L, 180)] Refl Refl
-  , MkEdgeRow (U, R) [(U, 180), (L, 180)] Refl Refl
-  , MkEdgeRow (L, B) [(D, 90), (B, 270), (D, 270)] Refl Refl
-  , MkEdgeRow (R, B) [(D, 90), (B, 90), (D, 270)] Refl Refl
-  , MkEdgeRow (R, F) [(D, 270), (F, 270), (D, 90)] Refl Refl
-  , MkEdgeRow (L, F) [(D, 270), (F, 90), (D, 90)] Refl Refl
-  , MkEdgeRow (B, R) [(D, 180), (R, 270), (D, 180)] Refl Refl
-  , MkEdgeRow (F, R) [(D, 180), (R, 90), (D, 180)] Refl Refl
-  , MkEdgeRow (F, U) [(F, 90), (L, 270), (F, 270)] Refl Refl
-  , MkEdgeRow (B, U) [(B, 270), (L, 90), (B, 90)] Refl Refl
-  , MkEdgeRow (L, D) [(D, 270), (F, 270), (D, 90), (L, 270)] Refl Refl
-  , MkEdgeRow (R, U) [(F, 270), (U, 270), (F, 90), (L, 270)] Refl Refl
-  , MkEdgeRow (L, U) [(F, 270), (U, 90), (F, 90), (L, 270)] Refl Refl
+  , MkEdgeRow (F, L) [L] Refl Refl
+  , MkEdgeRow (B, L) [L'] Refl Refl
+  , MkEdgeRow (U, L) [L2] Refl Refl
+  , MkEdgeRow (U, F) [U, L2] Refl Refl
+  , MkEdgeRow (U, B) [U', L2] Refl Refl
+  , MkEdgeRow (U, R) [U2, L2] Refl Refl
+  , MkEdgeRow (L, B) [D', B, D] Refl Refl
+  , MkEdgeRow (R, B) [D', B', D] Refl Refl
+  , MkEdgeRow (R, F) [D, F, D'] Refl Refl
+  , MkEdgeRow (L, F) [D, F', D'] Refl Refl
+  , MkEdgeRow (B, R) [D2, R, D2] Refl Refl
+  , MkEdgeRow (F, R) [D2, R', D2] Refl Refl
+  , MkEdgeRow (F, U) [F', L, F] Refl Refl
+  , MkEdgeRow (B, U) [B, L', B'] Refl Refl
+  , MkEdgeRow (L, D) [D, F, D', L] Refl Refl
+  , MkEdgeRow (R, U) [F, U, F', L] Refl Refl
+  , MkEdgeRow (L, U) [F, U', F', L] Refl Refl
   ]
 
-||| 白と緑と橙のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 白と緑と橙のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downFrontRightCorner : List (CornerRow 4 (D, F, R))
 downFrontRightCorner =
   [ MkCornerRow (D, F, R) [] Refl Refl
-  , MkCornerRow (R, F, U) [(R, 270), (U, 270), (R, 90)] Refl Refl
-  , MkCornerRow (L, U, F) [(R, 270), (U, 90), (R, 90)] Refl Refl
-  , MkCornerRow (B, R, U) [(F, 90), (U, 270), (F, 270)] Refl Refl
-  , MkCornerRow (F, U, R) [(F, 90), (U, 90), (F, 270)] Refl Refl
-  , MkCornerRow (F, L, U) [(U, 90), (R, 270), (U, 270), (R, 90)] Refl Refl
-  , MkCornerRow (L, B, U) [(U, 180), (R, 270), (U, 270), (R, 90)] Refl Refl
+  , MkCornerRow (R, F, U) [R, U, R'] Refl Refl
+  , MkCornerRow (L, U, F) [R, U', R'] Refl Refl
+  , MkCornerRow (B, R, U) [F', U, F] Refl Refl
+  , MkCornerRow (F, U, R) [F', U', F] Refl Refl
+  , MkCornerRow (F, L, U) [U', R, U, R'] Refl Refl
+  , MkCornerRow (L, B, U) [U2, R, U, R'] Refl Refl
   , MkCornerRow (B, U, L)
-      [ (R, 270), (U, 270), (R, 90), (R, 270)
-      , (U, 270), (R, 90)
+      [ R, U, R', R, U, R'
       ] Refl Refl
   , MkCornerRow (B, D, R)
-      [ (B, 270), (U, 270), (B, 90), (R, 270)
-      , (U, 270), (R, 90)
+      [ B, U, B', R, U, R'
       ] Refl Refl
   , MkCornerRow (U, L, B)
-      [ (L, 270), (U, 90), (L, 90), (R, 270)
-      , (U, 270), (R, 90)
+      [ L, U', L', R, U, R'
       ] Refl Refl
   , MkCornerRow (R, D, F)
-      [ (F, 90), (U, 270), (F, 270), (R, 270)
-      , (U, 270), (R, 90)
+      [ F', U, F, R, U, R'
       ] Refl Refl
   , MkCornerRow (D, L, F)
-      [ (L, 90), (U, 90), (L, 270), (R, 270)
-      , (U, 270), (R, 90)
+      [ L', U', L, R, U, R'
       ] Refl Refl
-  , MkCornerRow (R, U, B) [(U, 180), (R, 270), (U, 90), (R, 90)] Refl Refl
+  , MkCornerRow (R, U, B) [U2, R, U', R'] Refl Refl
   , MkCornerRow (U, B, R)
-      [ (F, 270), (U, 270), (F, 90), (R, 270)
-      , (U, 90), (R, 90)
+      [ F, U, F', R, U', R'
       ] Refl Refl
   , MkCornerRow (L, F, D)
-      [ (F, 270), (U, 90), (F, 90), (R, 270)
-      , (U, 90), (R, 90)
+      [ F, U', F', R, U', R'
       ] Refl Refl
   , MkCornerRow (B, L, D)
-      [ (B, 90), (U, 90), (B, 270), (R, 270)
-      , (U, 90), (R, 90)
+      [ B', U', B, R, U', R'
       ] Refl Refl
   , MkCornerRow (L, D, B)
-      [ (L, 270), (U, 270), (L, 90), (F, 90)
-      , (U, 270), (F, 270)
+      [ L, U, L', F', U, F
       ] Refl Refl
   , MkCornerRow (D, R, B)
-      [ (B, 270), (U, 90), (B, 90), (F, 90)
-      , (U, 270), (F, 270)
+      [ B, U', B', F', U, F
       ] Refl Refl
   , MkCornerRow (U, F, L)
-      [ (F, 270), (U, 90), (F, 90), (F, 90)
-      , (U, 270), (F, 270)
+      [ F, U', F', F', U, F
       ] Refl Refl
   , MkCornerRow (F, R, D)
-      [ (R, 270), (U, 90), (R, 90), (F, 90)
-      , (U, 90), (F, 270)
+      [ R, U', R', F', U', F
       ] Refl Refl
   , MkCornerRow (F, D, L)
-      [ (L, 90), (U, 270), (L, 270), (U, 90)
-      , (R, 270), (U, 270), (R, 90)
+      [ L', U, L, U', R, U, R'
       ] Refl Refl
   , MkCornerRow (D, B, L)
-      [ (B, 90), (U, 90), (B, 270), (U, 90)
-      , (R, 270), (U, 270), (R, 90)
+      [ B', U', B, U', R, U, R'
       ] Refl Refl
   , MkCornerRow (U, R, F)
-      [ (R, 270), (U, 90), (R, 90), (U, 180)
-      , (R, 270), (U, 270), (R, 90)
+      [ R, U', R', U2, R, U, R'
       ] Refl Refl
   , MkCornerRow (R, B, D)
-      [ (R, 90), (U, 90), (R, 270), (R, 270)
-      , (U, 270), (R, 90), (R, 270), (U, 270)
-      , (R, 90)
+      [ R', U', R, R, U, R', R, U
+      , R'
       ] Refl Refl
   ]
 
-||| 白と橙と青のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 白と橙と青のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downRightBackCorner : List (CornerRow 5 (D, R, B))
 downRightBackCorner =
   [ MkCornerRow (D, R, B) [] Refl Refl
-  , MkCornerRow (B, R, U) [(B, 270), (U, 270), (B, 90)] Refl Refl
-  , MkCornerRow (F, U, R) [(B, 270), (U, 90), (B, 90)] Refl Refl
-  , MkCornerRow (L, B, U) [(R, 90), (U, 270), (R, 270)] Refl Refl
-  , MkCornerRow (R, U, B) [(R, 90), (U, 90), (R, 270)] Refl Refl
-  , MkCornerRow (R, F, U) [(U, 90), (B, 270), (U, 270), (B, 90)] Refl Refl
-  , MkCornerRow (F, L, U) [(U, 180), (B, 270), (U, 270), (B, 90)] Refl Refl
+  , MkCornerRow (B, R, U) [B, U, B'] Refl Refl
+  , MkCornerRow (F, U, R) [B, U', B'] Refl Refl
+  , MkCornerRow (L, B, U) [R', U, R] Refl Refl
+  , MkCornerRow (R, U, B) [R', U', R] Refl Refl
+  , MkCornerRow (R, F, U) [U', B, U, B'] Refl Refl
+  , MkCornerRow (F, L, U) [U2, B, U, B'] Refl Refl
   , MkCornerRow (L, U, F)
-      [ (B, 270), (U, 270), (B, 90), (B, 270)
-      , (U, 270), (B, 90)
+      [ B, U, B', B, U, B'
       ] Refl Refl
   , MkCornerRow (L, D, B)
-      [ (L, 270), (U, 270), (L, 90), (B, 270)
-      , (U, 270), (B, 90)
+      [ L, U, L', B, U, B'
       ] Refl Refl
   , MkCornerRow (U, F, L)
-      [ (F, 270), (U, 90), (F, 90), (B, 270)
-      , (U, 270), (B, 90)
+      [ F, U', F', B, U, B'
       ] Refl Refl
   , MkCornerRow (B, D, R)
-      [ (R, 90), (U, 270), (R, 270), (B, 270)
-      , (U, 270), (B, 90)
+      [ R', U, R, B, U, B'
       ] Refl Refl
-  , MkCornerRow (B, U, L) [(U, 180), (B, 270), (U, 90), (B, 90)] Refl Refl
+  , MkCornerRow (B, U, L) [U2, B, U', B'] Refl Refl
   , MkCornerRow (U, L, B)
-      [ (B, 90), (U, 270), (B, 270), (B, 270)
-      , (U, 90), (B, 90)
+      [ B', U, B, B, U', B'
       ] Refl Refl
   , MkCornerRow (L, F, D)
-      [ (L, 90), (U, 90), (L, 270), (B, 270)
-      , (U, 90), (B, 90)
+      [ L', U', L, B, U', B'
       ] Refl Refl
   , MkCornerRow (F, D, L)
-      [ (F, 270), (U, 270), (F, 90), (R, 90)
-      , (U, 270), (R, 270)
+      [ F, U, F', R', U, R
       ] Refl Refl
   , MkCornerRow (D, B, L)
-      [ (L, 270), (U, 90), (L, 90), (R, 90)
-      , (U, 270), (R, 270)
+      [ L, U', L', R', U, R
       ] Refl Refl
   , MkCornerRow (U, R, F)
-      [ (B, 90), (U, 90), (B, 270), (R, 90)
-      , (U, 270), (R, 270)
+      [ B', U', B, R', U, R
       ] Refl Refl
   , MkCornerRow (R, B, D)
-      [ (B, 270), (U, 90), (B, 90), (R, 90)
-      , (U, 90), (R, 270)
+      [ B, U', B', R', U', R
       ] Refl Refl
   , MkCornerRow (D, L, F)
-      [ (L, 90), (U, 90), (L, 270), (U, 90)
-      , (B, 270), (U, 270), (B, 90)
+      [ L', U', L, U', B, U, B'
       ] Refl Refl
   , MkCornerRow (U, B, R)
-      [ (B, 270), (U, 90), (B, 90), (U, 180)
-      , (B, 270), (U, 270), (B, 90)
+      [ B, U', B', U2, B, U, B'
       ] Refl Refl
   , MkCornerRow (B, L, D)
-      [ (B, 90), (U, 90), (B, 270), (B, 270)
-      , (U, 270), (B, 90), (B, 270), (U, 270)
-      , (B, 90)
+      [ B', U', B, B, U, B', B, U
+      , B'
       ] Refl Refl
   ]
 
-||| 白と青と赤のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 白と青と赤のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downBackLeftCorner : List (CornerRow 6 (D, B, L))
 downBackLeftCorner =
   [ MkCornerRow (D, B, L) [] Refl Refl
-  , MkCornerRow (L, B, U) [(L, 270), (U, 270), (L, 90)] Refl Refl
-  , MkCornerRow (R, U, B) [(L, 270), (U, 90), (L, 90)] Refl Refl
-  , MkCornerRow (F, L, U) [(B, 90), (U, 270), (B, 270)] Refl Refl
-  , MkCornerRow (B, U, L) [(B, 90), (U, 90), (B, 270)] Refl Refl
-  , MkCornerRow (B, R, U) [(U, 90), (L, 270), (U, 270), (L, 90)] Refl Refl
-  , MkCornerRow (R, F, U) [(U, 180), (L, 270), (U, 270), (L, 90)] Refl Refl
+  , MkCornerRow (L, B, U) [L, U, L'] Refl Refl
+  , MkCornerRow (R, U, B) [L, U', L'] Refl Refl
+  , MkCornerRow (F, L, U) [B', U, B] Refl Refl
+  , MkCornerRow (B, U, L) [B', U', B] Refl Refl
+  , MkCornerRow (B, R, U) [U', L, U, L'] Refl Refl
+  , MkCornerRow (R, F, U) [U2, L, U, L'] Refl Refl
   , MkCornerRow (F, U, R)
-      [ (L, 270), (U, 270), (L, 90), (L, 270)
-      , (U, 270), (L, 90)
+      [ L, U, L', L, U, L'
       ] Refl Refl
   , MkCornerRow (F, D, L)
-      [ (F, 270), (U, 270), (F, 90), (L, 270)
-      , (U, 270), (L, 90)
+      [ F, U, F', L, U, L'
       ] Refl Refl
   , MkCornerRow (L, D, B)
-      [ (B, 90), (U, 270), (B, 270), (L, 270)
-      , (U, 270), (L, 90)
+      [ B', U, B, L, U, L'
       ] Refl Refl
   , MkCornerRow (U, R, F)
-      [ (B, 90), (U, 90), (B, 270), (L, 270)
-      , (U, 270), (L, 90)
+      [ B', U', B, L, U, L'
       ] Refl Refl
-  , MkCornerRow (L, U, F) [(U, 180), (L, 270), (U, 90), (L, 90)] Refl Refl
+  , MkCornerRow (L, U, F) [U2, L, U', L'] Refl Refl
   , MkCornerRow (U, F, L)
-      [ (L, 90), (U, 270), (L, 270), (L, 270)
-      , (U, 90), (L, 90)
+      [ L', U, L, L, U', L'
       ] Refl Refl
   , MkCornerRow (D, L, F)
-      [ (F, 270), (U, 90), (F, 90), (B, 90)
-      , (U, 270), (B, 270)
+      [ F, U', F', B', U, B
       ] Refl Refl
   , MkCornerRow (U, B, R)
-      [ (L, 90), (U, 90), (L, 270), (B, 90)
-      , (U, 270), (B, 270)
+      [ L', U', L, B', U, B
       ] Refl Refl
   , MkCornerRow (B, L, D)
-      [ (L, 270), (U, 90), (L, 90), (B, 90)
-      , (U, 90), (B, 270)
+      [ L, U', L', B', U', B
       ] Refl Refl
   , MkCornerRow (U, L, B)
-      [ (L, 270), (U, 90), (L, 90), (U, 180)
-      , (L, 270), (U, 270), (L, 90)
+      [ L, U', L', U2, L, U, L'
       ] Refl Refl
   , MkCornerRow (L, F, D)
-      [ (L, 90), (U, 90), (L, 270), (L, 270)
-      , (U, 270), (L, 90), (L, 270), (U, 270)
-      , (L, 90)
+      [ L', U', L, L, U, L', L, U
+      , L'
       ] Refl Refl
   ]
 
-||| 白と赤と緑のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 白と赤と緑のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downLeftFrontCorner : List (CornerRow 7 (D, L, F))
 downLeftFrontCorner =
   [ MkCornerRow (D, L, F) [] Refl Refl
-  , MkCornerRow (F, L, U) [(F, 270), (U, 270), (F, 90)] Refl Refl
-  , MkCornerRow (B, U, L) [(F, 270), (U, 90), (F, 90)] Refl Refl
-  , MkCornerRow (R, F, U) [(L, 90), (U, 270), (L, 270)] Refl Refl
-  , MkCornerRow (L, U, F) [(L, 90), (U, 90), (L, 270)] Refl Refl
-  , MkCornerRow (L, B, U) [(U, 90), (F, 270), (U, 270), (F, 90)] Refl Refl
-  , MkCornerRow (B, R, U) [(U, 180), (F, 270), (U, 270), (F, 90)] Refl Refl
+  , MkCornerRow (F, L, U) [F, U, F'] Refl Refl
+  , MkCornerRow (B, U, L) [F, U', F'] Refl Refl
+  , MkCornerRow (R, F, U) [L', U, L] Refl Refl
+  , MkCornerRow (L, U, F) [L', U', L] Refl Refl
+  , MkCornerRow (L, B, U) [U', F, U, F'] Refl Refl
+  , MkCornerRow (B, R, U) [U2, F, U, F'] Refl Refl
   , MkCornerRow (R, U, B)
-      [ (F, 270), (U, 270), (F, 90), (F, 270)
-      , (U, 270), (F, 90)
+      [ F, U, F', F, U, F'
       ] Refl Refl
   , MkCornerRow (F, D, L)
-      [ (L, 90), (U, 270), (L, 270), (F, 270)
-      , (U, 270), (F, 90)
+      [ L', U, L, F, U, F'
       ] Refl Refl
   , MkCornerRow (U, B, R)
-      [ (L, 90), (U, 90), (L, 270), (F, 270)
-      , (U, 270), (F, 90)
+      [ L', U', L, F, U, F'
       ] Refl Refl
-  , MkCornerRow (F, U, R) [(U, 180), (F, 270), (U, 90), (F, 90)] Refl Refl
+  , MkCornerRow (F, U, R) [U2, F, U', F'] Refl Refl
   , MkCornerRow (L, F, D)
-      [ (F, 270), (U, 90), (F, 90), (L, 90)
-      , (U, 90), (L, 270)
+      [ F, U', F', L', U', L
       ] Refl Refl
   , MkCornerRow (U, L, B)
-      [ (F, 90), (U, 90), (F, 270), (L, 90)
-      , (U, 270), (L, 270), (R, 270), (U, 270)
-      , (R, 90)
+      [ F', U', F, L', U, L, R, U
+      , R'
       ] Refl Refl
   , MkCornerRow (U, F, L)
-      [ (F, 270), (U, 90), (F, 90), (U, 180)
-      , (F, 270), (U, 270), (F, 90)
+      [ F, U', F', U2, F, U, F'
       ] Refl Refl
   , MkCornerRow (U, R, F)
-      [ (L, 90), (U, 270), (L, 270), (L, 90)
-      , (U, 270), (L, 270), (F, 270), (U, 270)
-      , (F, 90)
+      [ L', U, L, L', U, L, F, U
+      , F'
       ] Refl Refl
   ]
 
-||| 緑と橙のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 緑と橙のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 frontRightEdge : List (EdgeRow 8 (F, R))
 frontRightEdge =
   [ MkEdgeRow (F, R) [] Refl Refl
   , MkEdgeRow (F, U)
-      [ (U, 270), (R, 270), (U, 90), (R, 90)
-      , (U, 90), (F, 90), (U, 270), (F, 270)
+      [ U, R, U', R', U', F', U, F
       ] Refl Refl
   , MkEdgeRow (U, R)
-      [ (U, 90), (F, 90), (U, 270), (F, 270)
-      , (U, 270), (R, 270), (U, 90), (R, 90)
+      [ U', F', U, F, U, R, U', R'
       ] Refl Refl
   , MkEdgeRow (R, U)
-      [ (U, 270), (U, 270), (R, 270), (U, 90)
-      , (R, 90), (U, 90), (F, 90), (U, 270)
-      , (F, 270)
+      [ U, U, R, U', R', U', F', U
+      , F
       ] Refl Refl
   , MkEdgeRow (L, U)
-      [ (U, 90), (U, 270), (R, 270), (U, 90)
-      , (R, 90), (U, 90), (F, 90), (U, 270)
-      , (F, 270)
+      [ U', U, R, U', R', U', F', U
+      , F
       ] Refl Refl
   , MkEdgeRow (B, U)
-      [ (U, 180), (U, 270), (R, 270), (U, 90)
-      , (R, 90), (U, 90), (F, 90), (U, 270)
-      , (F, 270)
+      [ U2, U, R, U', R', U', F', U
+      , F
       ] Refl Refl
   , MkEdgeRow (U, B)
-      [ (U, 270), (B, 270), (U, 90), (B, 90)
-      , (U, 90), (R, 90), (U, 270), (R, 270)
-      , (U, 270), (R, 270), (U, 90), (R, 90)
-      , (U, 90), (F, 90), (U, 270), (F, 270)
+      [ U, B, U', B', U', R', U, R
+      , U, R, U', R', U', F', U, F
       ] Refl Refl
   , MkEdgeRow (L, B)
-      [ (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 90), (B, 90), (U, 270), (B, 270)
-      , (U, 270), (R, 270), (U, 90), (R, 90)
-      , (U, 90), (F, 90), (U, 270), (F, 270)
+      [ U, L, U', L', U', B', U, B
+      , U, R, U', R', U', F', U, F
       ] Refl Refl
   , MkEdgeRow (R, B)
-      [ (U, 90), (R, 90), (U, 270), (R, 270)
-      , (U, 270), (B, 270), (U, 90), (B, 90)
-      , (U, 270), (R, 270), (U, 90), (R, 90)
-      , (U, 90), (F, 90), (U, 270), (F, 270)
+      [ U', R', U, R, U, B, U', B'
+      , U, R, U', R', U', F', U, F
       ] Refl Refl
   , MkEdgeRow (U, F)
-      [ (U, 90), (U, 90), (F, 90), (U, 270)
-      , (F, 270), (U, 270), (R, 270), (U, 90)
-      , (R, 90)
+      [ U', U', F', U, F, U, R, U'
+      , R'
       ] Refl Refl
   , MkEdgeRow (U, L)
-      [ (U, 180), (U, 90), (F, 90), (U, 270)
-      , (F, 270), (U, 270), (R, 270), (U, 90)
-      , (R, 90)
+      [ U2, U', F', U, F, U, R, U'
+      , R'
       ] Refl Refl
   , MkEdgeRow (L, F)
-      [ (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 90), (F, 90), (U, 270), (F, 270)
-      , (U, 270), (R, 270), (U, 90), (R, 90)
+      [ U, F, U', F', U', L', U, L
+      , U', F', U, F, U, R, U', R'
       ] Refl Refl
   , MkEdgeRow (F, L)
-      [ (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 270), (U, 270), (R, 270), (U, 90)
-      , (R, 90), (U, 90), (F, 90), (U, 270)
-      , (F, 270)
+      [ U, F, U', F', U', L', U, L
+      , U, U, R, U', R', U', F', U
+      , F
       ] Refl Refl
   , MkEdgeRow (B, L)
-      [ (U, 90), (B, 90), (U, 270), (B, 270)
-      , (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 270), (U, 270), (R, 270), (U, 90)
-      , (R, 90), (U, 90), (F, 90), (U, 270)
-      , (F, 270)
+      [ U', B', U, B, U, L, U', L'
+      , U, U, R, U', R', U', F', U
+      , F
       ] Refl Refl
   , MkEdgeRow (B, R)
-      [ (U, 270), (B, 270), (U, 90), (B, 90)
-      , (U, 90), (R, 90), (U, 270), (R, 270)
-      , (U, 90), (U, 270), (R, 270), (U, 90)
-      , (R, 90), (U, 90), (F, 90), (U, 270)
-      , (F, 270)
+      [ U, B, U', B', U', R', U, R
+      , U', U, R, U', R', U', F', U
+      , F
       ] Refl Refl
   , MkEdgeRow (R, F)
-      [ (U, 270), (R, 270), (U, 90), (R, 90)
-      , (U, 90), (F, 90), (U, 270), (F, 270)
-      , (U, 180), (U, 270), (R, 270), (U, 90)
-      , (R, 90), (U, 90), (F, 90), (U, 270)
-      , (F, 270)
+      [ U, R, U', R', U', F', U, F
+      , U2, U, R, U', R', U', F', U
+      , F
       ] Refl Refl
   ]
 
-||| 青と橙のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 青と橙のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 backRightEdge : List (EdgeRow 9 (B, R))
 backRightEdge =
   [ MkEdgeRow (B, R) [] Refl Refl
   , MkEdgeRow (U, R)
-      [ (U, 270), (B, 270), (U, 90), (B, 90)
-      , (U, 90), (R, 90), (U, 270), (R, 270)
+      [ U, B, U', B', U', R', U, R
       ] Refl Refl
   , MkEdgeRow (B, U)
-      [ (U, 90), (R, 90), (U, 270), (R, 270)
-      , (U, 270), (B, 270), (U, 90), (B, 90)
+      [ U', R', U, R, U, B, U', B'
       ] Refl Refl
   , MkEdgeRow (U, B)
-      [ (U, 270), (U, 270), (B, 270), (U, 90)
-      , (B, 90), (U, 90), (R, 90), (U, 270)
-      , (R, 270)
+      [ U, U, B, U', B', U', R', U
+      , R
       ] Refl Refl
   , MkEdgeRow (U, F)
-      [ (U, 90), (U, 270), (B, 270), (U, 90)
-      , (B, 90), (U, 90), (R, 90), (U, 270)
-      , (R, 270)
+      [ U', U, B, U', B', U', R', U
+      , R
       ] Refl Refl
   , MkEdgeRow (U, L)
-      [ (U, 180), (U, 270), (B, 270), (U, 90)
-      , (B, 90), (U, 90), (R, 90), (U, 270)
-      , (R, 270)
+      [ U2, U, B, U', B', U', R', U
+      , R
       ] Refl Refl
   , MkEdgeRow (L, U)
-      [ (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 90), (B, 90), (U, 270), (B, 270)
-      , (U, 270), (B, 270), (U, 90), (B, 90)
-      , (U, 90), (R, 90), (U, 270), (R, 270)
+      [ U, L, U', L', U', B', U, B
+      , U, B, U', B', U', R', U, R
       ] Refl Refl
   , MkEdgeRow (L, F)
-      [ (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 270), (B, 270), (U, 90), (B, 90)
-      , (U, 90), (R, 90), (U, 270), (R, 270)
+      [ U, F, U', F', U', L', U, L
+      , U, B, U', B', U', R', U, R
       ] Refl Refl
   , MkEdgeRow (L, B)
-      [ (U, 90), (B, 90), (U, 270), (B, 270)
-      , (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 270), (B, 270), (U, 90), (B, 90)
-      , (U, 90), (R, 90), (U, 270), (R, 270)
+      [ U', B', U, B, U, L, U', L'
+      , U, B, U', B', U', R', U, R
       ] Refl Refl
   , MkEdgeRow (R, U)
-      [ (U, 90), (U, 90), (R, 90), (U, 270)
-      , (R, 270), (U, 270), (B, 270), (U, 90)
-      , (B, 90)
+      [ U', U', R', U, R, U, B, U'
+      , B'
       ] Refl Refl
   , MkEdgeRow (F, U)
-      [ (U, 180), (U, 90), (R, 90), (U, 270)
-      , (R, 270), (U, 270), (B, 270), (U, 90)
-      , (B, 90)
+      [ U2, U', R', U, R, U, B, U'
+      , B'
       ] Refl Refl
   , MkEdgeRow (F, L)
-      [ (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 270), (U, 270), (B, 270), (U, 90)
-      , (B, 90), (U, 90), (R, 90), (U, 270)
-      , (R, 270)
+      [ U', L', U, L, U, F, U', F'
+      , U, U, B, U', B', U', R', U
+      , R
       ] Refl Refl
   , MkEdgeRow (B, L)
-      [ (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 90), (B, 90), (U, 270), (B, 270)
-      , (U, 90), (U, 270), (B, 270), (U, 90)
-      , (B, 90), (U, 90), (R, 90), (U, 270)
-      , (R, 270)
+      [ U, L, U', L', U', B', U, B
+      , U', U, B, U', B', U', R', U
+      , R
       ] Refl Refl
   , MkEdgeRow (R, B)
-      [ (U, 270), (B, 270), (U, 90), (B, 90)
-      , (U, 90), (R, 90), (U, 270), (R, 270)
-      , (U, 180), (U, 270), (B, 270), (U, 90)
-      , (B, 90), (U, 90), (R, 90), (U, 270)
-      , (R, 270)
+      [ U, B, U', B', U', R', U, R
+      , U2, U, B, U', B', U', R', U
+      , R
       ] Refl Refl
   ]
 
-||| 青と赤のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 青と赤のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 backLeftEdge : List (EdgeRow 10 (B, L))
 backLeftEdge =
   [ MkEdgeRow (B, L) [] Refl Refl
   , MkEdgeRow (B, U)
-      [ (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 90), (B, 90), (U, 270), (B, 270)
+      [ U, L, U', L', U', B', U, B
       ] Refl Refl
   , MkEdgeRow (U, L)
-      [ (U, 90), (B, 90), (U, 270), (B, 270)
-      , (U, 270), (L, 270), (U, 90), (L, 90)
+      [ U', B', U, B, U, L, U', L'
       ] Refl Refl
   , MkEdgeRow (L, U)
-      [ (U, 270), (U, 270), (L, 270), (U, 90)
-      , (L, 90), (U, 90), (B, 90), (U, 270)
-      , (B, 270)
+      [ U, U, L, U', L', U', B', U
+      , B
       ] Refl Refl
   , MkEdgeRow (R, U)
-      [ (U, 90), (U, 270), (L, 270), (U, 90)
-      , (L, 90), (U, 90), (B, 90), (U, 270)
-      , (B, 270)
+      [ U', U, L, U', L', U', B', U
+      , B
       ] Refl Refl
   , MkEdgeRow (F, U)
-      [ (U, 180), (U, 270), (L, 270), (U, 90)
-      , (L, 90), (U, 90), (B, 90), (U, 270)
-      , (B, 270)
+      [ U2, U, L, U', L', U', B', U
+      , B
       ] Refl Refl
   , MkEdgeRow (U, F)
-      [ (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 90), (B, 90), (U, 270), (B, 270)
+      [ U, F, U', F', U', L', U, L
+      , U, L, U', L', U', B', U, B
       ] Refl Refl
   , MkEdgeRow (L, F)
-      [ (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 90), (B, 90), (U, 270), (B, 270)
+      [ U', L', U, L, U, F, U', F'
+      , U, L, U', L', U', B', U, B
       ] Refl Refl
   , MkEdgeRow (U, B)
-      [ (U, 90), (U, 90), (B, 90), (U, 270)
-      , (B, 270), (U, 270), (L, 270), (U, 90)
-      , (L, 90)
+      [ U', U', B', U, B, U, L, U'
+      , L'
       ] Refl Refl
   , MkEdgeRow (U, R)
-      [ (U, 180), (U, 90), (B, 90), (U, 270)
-      , (B, 270), (U, 270), (L, 270), (U, 90)
-      , (L, 90)
+      [ U2, U', B', U, B, U, L, U'
+      , L'
       ] Refl Refl
   , MkEdgeRow (F, L)
-      [ (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 90), (U, 270), (L, 270), (U, 90)
-      , (L, 90), (U, 90), (B, 90), (U, 270)
-      , (B, 270)
+      [ U, F, U', F', U', L', U, L
+      , U', U, L, U', L', U', B', U
+      , B
       ] Refl Refl
   , MkEdgeRow (L, B)
-      [ (U, 270), (L, 270), (U, 90), (L, 90)
-      , (U, 90), (B, 90), (U, 270), (B, 270)
-      , (U, 180), (U, 270), (L, 270), (U, 90)
-      , (L, 90), (U, 90), (B, 90), (U, 270)
-      , (B, 270)
+      [ U, L, U', L', U', B', U, B
+      , U2, U, L, U', L', U', B', U
+      , B
       ] Refl Refl
   ]
 
-||| 緑と赤のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 緑と赤のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 frontLeftEdge : List (EdgeRow 11 (F, L))
 frontLeftEdge =
   [ MkEdgeRow (F, L) [] Refl Refl
   , MkEdgeRow (U, L)
-      [ (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 90), (L, 90), (U, 270), (L, 270)
+      [ U, F, U', F', U', L', U, L
       ] Refl Refl
   , MkEdgeRow (F, U)
-      [ (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 270), (F, 270), (U, 90), (F, 90)
+      [ U', L', U, L, U, F, U', F'
       ] Refl Refl
   , MkEdgeRow (U, F)
-      [ (U, 270), (U, 270), (F, 270), (U, 90)
-      , (F, 90), (U, 90), (L, 90), (U, 270)
-      , (L, 270)
+      [ U, U, F, U', F', U', L', U
+      , L
       ] Refl Refl
   , MkEdgeRow (U, B)
-      [ (U, 90), (U, 270), (F, 270), (U, 90)
-      , (F, 90), (U, 90), (L, 90), (U, 270)
-      , (L, 270)
+      [ U', U, F, U', F', U', L', U
+      , L
       ] Refl Refl
   , MkEdgeRow (U, R)
-      [ (U, 180), (U, 270), (F, 270), (U, 90)
-      , (F, 90), (U, 90), (L, 90), (U, 270)
-      , (L, 270)
+      [ U2, U, F, U', F', U', L', U
+      , L
       ] Refl Refl
   , MkEdgeRow (R, U)
-      [ (U, 270), (U, 90), (L, 90), (U, 270)
-      , (L, 270), (U, 270), (F, 270), (U, 90)
-      , (F, 90)
+      [ U, U', L', U, L, U, F, U'
+      , F'
       ] Refl Refl
   , MkEdgeRow (L, U)
-      [ (U, 90), (U, 90), (L, 90), (U, 270)
-      , (L, 270), (U, 270), (F, 270), (U, 90)
-      , (F, 90)
+      [ U', U', L', U, L, U, F, U'
+      , F'
       ] Refl Refl
   , MkEdgeRow (B, U)
-      [ (U, 180), (U, 90), (L, 90), (U, 270)
-      , (L, 270), (U, 270), (F, 270), (U, 90)
-      , (F, 90)
+      [ U2, U', L', U, L, U, F, U'
+      , F'
       ] Refl Refl
   , MkEdgeRow (L, F)
-      [ (U, 270), (F, 270), (U, 90), (F, 90)
-      , (U, 90), (L, 90), (U, 270), (L, 270)
-      , (U, 180), (U, 270), (F, 270), (U, 90)
-      , (F, 90), (U, 90), (L, 90), (U, 270)
-      , (L, 270)
+      [ U, F, U', F', U', L', U, L
+      , U2, U, F, U', F', U', L', U
+      , L
       ] Refl Refl
   ]
 
-||| 黄と緑のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 黄と緑のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upFrontEdge : List (EdgeRow 12 (U, F))
 upFrontEdge =
   [ MkEdgeRow (U, F) [] Refl Refl
-  , MkEdgeRow (U, R) [(U, 270)] Refl Refl
-  , MkEdgeRow (U, L) [(U, 90)] Refl Refl
-  , MkEdgeRow (U, B) [(U, 180)] Refl Refl
+  , MkEdgeRow (U, R) [U] Refl Refl
+  , MkEdgeRow (U, L) [U'] Refl Refl
+  , MkEdgeRow (U, B) [U2] Refl Refl
   , MkEdgeRow (B, U)
-      [ (F, 270), (R, 270), (U, 270), (R, 90)
-      , (U, 90), (F, 90)
+      [ F, R, U, R', U', F'
       ] Refl Refl
   , MkEdgeRow (L, U)
-      [ (L, 270), (F, 270), (U, 270), (F, 90)
-      , (U, 90), (L, 90)
+      [ L, F, U, F', U', L'
       ] Refl Refl
   , MkEdgeRow (F, U)
-      [ (F, 270), (R, 270), (U, 270), (R, 90)
-      , (U, 90), (F, 90), (U, 270)
+      [ F, R, U, R', U', F', U
       ] Refl Refl
   , MkEdgeRow (R, U)
-      [ (L, 270), (F, 270), (U, 270), (F, 90)
-      , (U, 90), (L, 90), (U, 90)
+      [ L, F, U, F', U', L', U'
       ] Refl Refl
   ]
 
-||| 黄と橙のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 黄と橙のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upRightEdge : List (EdgeRow 13 (U, R))
 upRightEdge =
   [ MkEdgeRow (U, R) [] Refl Refl
   , MkEdgeRow (L, U)
-      [ (R, 270), (B, 270), (U, 270), (B, 90)
-      , (U, 90), (R, 90)
+      [ R, B, U, B', U', R'
       ] Refl Refl
   , MkEdgeRow (U, L)
-      [ (R, 270), (U, 270), (R, 90), (U, 270)
-      , (R, 270), (U, 180), (R, 90)
+      [ R, U, R', U, R, U2, R'
       ] Refl Refl
   , MkEdgeRow (U, B)
-      [ (L, 270), (F, 270), (U, 270), (F, 90)
-      , (U, 90), (L, 90), (U, 270)
+      [ L, F, U, F', U', L', U
       ] Refl Refl
   , MkEdgeRow (B, U)
-      [ (R, 270), (B, 270), (U, 270), (B, 90)
-      , (U, 90), (R, 90), (R, 270), (B, 270)
-      , (U, 270), (B, 90), (U, 90), (R, 90)
+      [ R, B, U, B', U', R', R, B
+      , U, B', U', R'
       ] Refl Refl
   , MkEdgeRow (R, U)
-      [ (R, 270), (B, 270), (U, 270), (B, 90)
-      , (U, 90), (R, 90), (L, 270), (F, 270)
-      , (U, 270), (F, 90), (U, 90), (L, 90)
-      , (U, 270)
+      [ R, B, U, B', U', R', L, F
+      , U, F', U', L', U
       ] Refl Refl
   ]
 
-||| 黄と青のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 黄と青のエッジピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upBackEdge : List (EdgeRow 14 (U, B))
 upBackEdge =
   [ MkEdgeRow (U, B) [] Refl Refl
   , MkEdgeRow (U, L)
-      [ (F, 270), (U, 270), (F, 90), (U, 270)
-      , (F, 270), (U, 180), (F, 90), (U, 270)
+      [ F, U, F', U, F, U2, F', U
       ] Refl Refl
   , MkEdgeRow (L, U)
-      [ (R, 270), (U, 270), (R, 90), (U, 270)
-      , (R, 270), (U, 180), (R, 90), (L, 270)
-      , (F, 270), (U, 270), (F, 90), (U, 90)
-      , (L, 90), (U, 270)
+      [ R, U, R', U, R, U2, R', L
+      , F, U, F', U', L', U
       ] Refl Refl
   , MkEdgeRow (B, U)
-      [ (L, 270), (U, 270), (L, 90), (U, 270)
-      , (L, 270), (U, 180), (L, 90), (F, 270)
-      , (R, 270), (U, 270), (R, 90), (U, 90)
-      , (F, 90), (U, 180)
+      [ L, U, L', U, L, U2, L', F
+      , R, U, R', U', F', U2
       ] Refl Refl
   ]
 
@@ -817,157 +689,113 @@ upLeftEdge =
   [ MkEdgeRow (U, L) [] Refl Refl
   ]
 
-||| 黄と橙と緑のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 黄と橙と緑のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upRightFrontCorner : List (CornerRow 16 (U, R, F))
 upRightFrontCorner =
   [ MkCornerRow (U, R, F) [] Refl Refl
   , MkCornerRow (L, U, F)
-      [ (U, 270), (B, 270), (U, 90), (F, 90)
-      , (U, 270), (B, 90), (U, 90), (F, 270)
+      [ U, B, U', F', U, B', U', F
       ] Refl Refl
   , MkCornerRow (B, U, L)
-      [ (U, 270), (F, 270), (U, 90), (B, 90)
-      , (U, 270), (F, 90), (U, 90), (B, 270)
+      [ U, F, U', B', U, F', U', B
       ] Refl Refl
   , MkCornerRow (L, B, U)
-      [ (F, 90), (U, 270), (B, 270), (U, 90)
-      , (F, 270), (U, 270), (B, 90), (U, 90)
+      [ F', U, B, U', F, U, B', U'
       ] Refl Refl
   , MkCornerRow (B, R, U)
-      [ (R, 90), (U, 270), (L, 270), (U, 90)
-      , (R, 270), (U, 270), (L, 90), (U, 90)
+      [ R', U, L, U', R, U, L', U'
       ] Refl Refl
   , MkCornerRow (U, B, R)
-      [ (L, 90), (U, 270), (R, 270), (U, 90)
-      , (L, 270), (U, 270), (R, 90), (U, 90)
-      , (U, 270), (B, 270), (U, 90), (F, 90)
-      , (U, 270), (B, 90), (U, 90), (F, 270)
+      [ L', U, R, U', L, U, R', U'
+      , U, B, U', F', U, B', U', F
       ] Refl Refl
   , MkCornerRow (R, F, U)
-      [ (U, 270), (B, 270), (U, 90), (F, 90)
-      , (U, 270), (B, 90), (U, 90), (F, 270)
-      , (U, 270), (F, 270), (U, 90), (B, 90)
-      , (U, 270), (F, 90), (U, 90), (B, 270)
+      [ U, B, U', F', U, B', U', F
+      , U, F, U', B', U, F', U', B
       ] Refl Refl
   , MkCornerRow (U, F, L)
-      [ (L, 90), (U, 270), (R, 270), (U, 90)
-      , (L, 270), (U, 270), (R, 90), (U, 90)
-      , (U, 270), (F, 270), (U, 90), (B, 90)
-      , (U, 270), (F, 90), (U, 90), (B, 270)
+      [ L', U, R, U', L, U, R', U'
+      , U, F, U', B', U, F', U', B
       ] Refl Refl
   , MkCornerRow (F, U, R)
-      [ (B, 90), (U, 270), (F, 270), (U, 90)
-      , (B, 270), (U, 270), (F, 90), (U, 90)
-      , (F, 90), (U, 270), (B, 270), (U, 90)
-      , (F, 270), (U, 270), (B, 90), (U, 90)
+      [ B', U, F, U', B, U, F', U'
+      , F', U, B, U', F, U, B', U'
       ] Refl Refl
   , MkCornerRow (F, L, U)
-      [ (F, 270), (R, 270), (U, 270), (R, 90)
-      , (U, 90), (F, 90), (F, 270), (R, 270)
-      , (U, 270), (R, 90), (U, 90), (F, 90)
-      , (F, 270), (R, 270), (U, 270), (R, 90)
-      , (U, 90), (F, 90)
+      [ F, R, U, R', U', F', F, R
+      , U, R', U', F', F, R, U, R'
+      , U', F'
       ] Refl Refl
   , MkCornerRow (R, U, B)
-      [ (R, 270), (B, 270), (U, 270), (B, 90)
-      , (U, 90), (R, 90), (R, 270), (B, 270)
-      , (U, 270), (B, 90), (U, 90), (R, 90)
-      , (R, 270), (B, 270), (U, 270), (B, 90)
-      , (U, 90), (R, 90)
+      [ R, B, U, B', U', R', R, B
+      , U, B', U', R', R, B, U, B'
+      , U', R'
       ] Refl Refl
   , MkCornerRow (U, L, B)
-      [ (R, 270), (U, 270), (R, 90), (U, 270)
-      , (R, 270), (U, 180), (R, 90), (R, 270)
-      , (U, 270), (R, 90), (U, 270), (R, 270)
-      , (U, 180), (R, 90), (R, 270), (U, 270)
-      , (R, 90), (U, 270), (R, 270), (U, 180)
-      , (R, 90)
+      [ R, U, R', U, R, U2, R', R
+      , U, R', U, R, U2, R', R, U
+      , R', U, R, U2, R'
       ] Refl Refl
   ]
 
-||| 黄と青と橙のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる
+||| 黄と青と橙のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upBackRightCorner : List (CornerRow 17 (U, B, R))
 upBackRightCorner =
   [ MkCornerRow (U, B, R) [] Refl Refl
   , MkCornerRow (L, U, F)
-      [ (U, 270), (R, 270), (U, 90), (L, 90)
-      , (U, 270), (R, 90), (U, 90), (L, 270)
+      [ U, R, U', L', U, R', U', L
       ] Refl Refl
   , MkCornerRow (L, B, U)
-      [ (L, 90), (U, 270), (R, 270), (U, 90)
-      , (L, 270), (U, 270), (R, 90), (U, 90)
+      [ L', U, R, U', L, U, R', U'
       ] Refl Refl
   , MkCornerRow (F, L, U)
-      [ (R, 90), (U, 270), (L, 270), (U, 90)
-      , (R, 270), (U, 270), (L, 90), (U, 90)
-      , (U, 270), (B, 270), (U, 90), (F, 90)
-      , (U, 270), (B, 90), (U, 90), (F, 270)
+      [ R', U, L, U', R, U, L', U'
+      , U, B, U', F', U, B', U', F
       ] Refl Refl
   , MkCornerRow (U, L, B)
-      [ (F, 90), (U, 270), (B, 270), (U, 90)
-      , (F, 270), (U, 270), (B, 90), (U, 90)
-      , (U, 270), (L, 270), (U, 90), (R, 90)
-      , (U, 270), (L, 90), (U, 90), (R, 270)
+      [ F', U, B, U', F, U, B', U'
+      , U, L, U', R', U, L', U', R
       ] Refl Refl
   , MkCornerRow (B, R, U)
-      [ (F, 90), (U, 270), (B, 270), (U, 90)
-      , (F, 270), (U, 270), (B, 90), (U, 90)
-      , (U, 270), (L, 270), (U, 90), (R, 90)
-      , (U, 270), (L, 90), (U, 90), (R, 270)
-      , (U, 270), (R, 270), (U, 90), (L, 90)
-      , (U, 270), (R, 90), (U, 90), (L, 270)
+      [ F', U, B, U', F, U, B', U'
+      , U, L, U', R', U, L', U', R
+      , U, R, U', L', U, R', U', L
       ] Refl Refl
   , MkCornerRow (B, U, L)
-      [ (U, 270), (F, 270), (U, 90), (B, 90)
-      , (U, 270), (F, 90), (U, 90), (B, 270)
-      , (R, 90), (U, 270), (L, 270), (U, 90)
-      , (R, 270), (U, 270), (L, 90), (U, 90)
-      , (U, 270), (R, 270), (U, 90), (L, 90)
-      , (U, 270), (R, 90), (U, 90), (L, 270)
+      [ U, F, U', B', U, F', U', B
+      , R', U, L, U', R, U, L', U'
+      , U, R, U', L', U, R', U', L
       ] Refl Refl
   , MkCornerRow (R, U, B)
-      [ (L, 90), (U, 270), (R, 270), (U, 90)
-      , (L, 270), (U, 270), (R, 90), (U, 90)
-      , (R, 90), (U, 270), (L, 270), (U, 90)
-      , (R, 270), (U, 270), (L, 90), (U, 90)
-      , (U, 270), (B, 270), (U, 90), (F, 90)
-      , (U, 270), (B, 90), (U, 90), (F, 270)
+      [ L', U, R, U', L, U, R', U'
+      , R', U, L, U', R, U, L', U'
+      , U, B, U', F', U, B', U', F
       ] Refl Refl
   , MkCornerRow (U, F, L)
-      [ (B, 270), (U, 270), (B, 90), (U, 270)
-      , (B, 270), (U, 180), (B, 90), (F, 90)
-      , (U, 270), (B, 270), (U, 90), (F, 270)
-      , (U, 270), (B, 90), (U, 90), (B, 270)
-      , (U, 270), (B, 90), (U, 270), (B, 270)
-      , (U, 180), (B, 90), (B, 270), (U, 270)
-      , (B, 90), (U, 270), (B, 270), (U, 180)
-      , (B, 90)
+      [ B, U, B', U, B, U2, B', F'
+      , U, B, U', F, U, B', U', B
+      , U, B', U, B, U2, B', B, U
+      , B', U, B, U2, B'
       ] Refl Refl
   ]
 
-||| 黄と赤と青のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする手を 1 行ずつ載せる。
+||| 黄と赤と青のコーナーピースの表。このピースが取りうる状態ごとに、そのピースを aligned にする回転を 1 行ずつ載せる。
 ||| このピースが黄と緑と赤のコーナーピースの場所にある状態は、WellFormed の evenPieceSwaps により起きないので載せない
 public export
 upLeftBackCorner : List (CornerRow 18 (U, L, B))
 upLeftBackCorner =
   [ MkCornerRow (U, L, B) [] Refl Refl
   , MkCornerRow (L, B, U)
-      [ (R, 90), (U, 270), (L, 270), (U, 90)
-      , (R, 270), (U, 270), (L, 90), (U, 90)
-      , (U, 270), (F, 270), (U, 90), (B, 90)
-      , (U, 270), (F, 90), (U, 90), (B, 270)
-      , (U, 270), (B, 270), (U, 90), (F, 90)
-      , (U, 270), (B, 90), (U, 90), (F, 270)
+      [ R', U, L, U', R, U, L', U'
+      , U, F, U', B', U, F', U', B
+      , U, B, U', F', U, B', U', F
       ] Refl Refl
   , MkCornerRow (B, U, L)
-      [ (F, 90), (U, 270), (B, 270), (U, 90)
-      , (F, 270), (U, 270), (B, 90), (U, 90)
-      , (B, 90), (U, 270), (F, 270), (U, 90)
-      , (B, 270), (U, 270), (F, 90), (U, 90)
-      , (U, 270), (L, 270), (U, 90), (R, 90)
-      , (U, 270), (L, 90), (U, 90), (R, 270)
+      [ F', U, B, U', F, U, B', U'
+      , B', U, F, U', B, U, F', U'
+      , U, L, U', R', U, L', U', R
       ] Refl Refl
   ]
 
