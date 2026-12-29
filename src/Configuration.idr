@@ -257,18 +257,18 @@ orSkip False yes = yes
 
 ||| 6 つの面のどれでも p が True かどうか
 public export
-checkFaces : (Face -> Bool) -> Bool
-checkFaces p = p U && (p D && (p R && (p L && (p F && p B))))
+holdsOnAllFaces : (Face -> Bool) -> Bool
+holdsOnAllFaces p = p U && (p D && (p R && (p L && (p F && p B))))
 
-||| checkFaces p が True なら、どの面でも p は True である
+||| holdsOnAllFaces p が True なら、どの面でも p は True である
 export
-useFaces : (p : Face -> Bool) -> checkFaces p = True -> (face : Face) -> p face = True
-useFaces p all U = andLeft all
-useFaces p all D = andLeft (andRight {p = p U} all)
-useFaces p all R = andLeft (andRight {p = p D} (andRight {p = p U} all))
-useFaces p all L = andLeft (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all)))
-useFaces p all F = andLeft (andRight {p = p L} (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all))))
-useFaces p all B = andRight {p = p F} (andRight {p = p L} (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all))))
+useAllFaces : (p : Face -> Bool) -> holdsOnAllFaces p = True -> (face : Face) -> p face = True
+useAllFaces p all U = andLeft all
+useAllFaces p all D = andLeft (andRight {p = p U} all)
+useAllFaces p all R = andLeft (andRight {p = p D} (andRight {p = p U} all))
+useAllFaces p all L = andLeft (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all)))
+useAllFaces p all F = andLeft (andRight {p = p L} (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all))))
+useAllFaces p all B = andRight {p = p F} (andRight {p = p L} (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all))))
 
 ||| 今の位置にピースがはまるなら、ピースを動かしたあとも、はまるかどうか
 public export
@@ -314,14 +314,14 @@ getBack L = Refl
 getBack F = Refl
 getBack B = Refl
 
-||| a == b が False か、a と b の番号が等しいとき True
-checkSameFace : Face -> Face -> Bool
-checkSameFace a b = not (a == b) || numberFace a == numberFace b
+||| == で等しい 2 つの面は、番号も等しいか
+hasSameFaceNumber : Face -> Face -> Bool
+hasSameFaceNumber a b = not (a == b) || numberFace a == numberFace b
 
 ||| == で比べて等しい 2 つの面は、同じ面である
 useEqual : (a, b : Face) -> (a == b) = True -> a = b
 useEqual a b same = trans (sym (getBack a)) (trans (cong getFace (useSame _ _ (useImplied same
-  (useFaces (checkSameFace a) (useFaces (\x => checkFaces (checkSameFace x)) Refl a) b)))) (getBack b))
+  (useAllFaces (hasSameFaceNumber a) (useAllFaces (\x => holdsOnAllFaces (hasSameFaceNumber x)) Refl a) b)))) (getBack b))
 
 ||| どの面でも、== で自分自身と比べると True になる
 faceSelf : (a : Face) -> (a == a) = True
@@ -415,7 +415,7 @@ Piece EdgePiece where
   isSamePosition (a, b) other = (a, b) == other || (b, a) == other
   isSameFacing = (==)
   allPieces = [DF, DR, DB, DL, FR, BR, BL, FL, UF, UR, UB, UL]
-  holdsOnAllFacings p = checkFaces (\a => checkFaces (\b => p (a, b)))
+  holdsOnAllFacings p = holdsOnAllFaces (\a => holdsOnAllFaces (\b => p (a, b)))
 
   hasPiece DF = %search
   hasPiece DR = %search
@@ -430,10 +430,10 @@ Piece EdgePiece where
   hasPiece UB = %search
   hasPiece UL = %search
   facingAfterTurn face edge config = indexNaturality _ _ _
-  useAllFacings p yes (a, b) = useFaces (\y => p (a, y)) (useFaces (\x => checkFaces (\y => p (x, y))) yes a) b
+  useAllFacings p yes (a, b) = useAllFaces (\y => p (a, y)) (useAllFaces (\x => holdsOnAllFaces (\y => p (x, y))) yes a) b
   staysPlaceable face facing valid = useImplied valid
     (useAllFacings {piece = EdgePiece} (holds face)
-      (useFaces (\f => holdsOnAllFacings {piece = EdgePiece} (holds f)) Refl face) facing)
+      (useAllFaces (\f => holdsOnAllFacings {piece = EdgePiece} (holds f)) Refl face) facing)
     where
       ||| 今の位置にピースがはまるなら、面を反時計回りに 90 度回したあとも、はまるかどうか
       holds : Face -> EdgeFacing -> Bool
@@ -470,7 +470,7 @@ Piece CornerPiece where
   isSamePosition (a, b, c) other = (a, b, c) == other || (b, c, a) == other || (c, a, b) == other
   isSameFacing = (==)
   allPieces = [DFR, DRB, DBL, DLF, URF, UBR, ULB, UFL]
-  holdsOnAllFacings p = checkFaces (\a => checkFaces (\b => checkFaces (\c => p (a, b, c))))
+  holdsOnAllFacings p = holdsOnAllFaces (\a => holdsOnAllFaces (\b => holdsOnAllFaces (\c => p (a, b, c))))
 
   hasPiece DFR = %search
   hasPiece DRB = %search
@@ -482,12 +482,12 @@ Piece CornerPiece where
   hasPiece UFL = %search
   facingAfterTurn face corner config = indexNaturality _ _ _
   useAllFacings p yes (a, b, c) =
-    useFaces (\z => p (a, b, z))
-      (useFaces (\y => checkFaces (\z => p (a, y, z)))
-        (useFaces (\x => checkFaces (\y => checkFaces (\z => p (x, y, z)))) yes a) b) c
+    useAllFaces (\z => p (a, b, z))
+      (useAllFaces (\y => holdsOnAllFaces (\z => p (a, y, z)))
+        (useAllFaces (\x => holdsOnAllFaces (\y => holdsOnAllFaces (\z => p (x, y, z)))) yes a) b) c
   staysPlaceable face facing valid = useImplied valid
     (useAllFacings {piece = CornerPiece} (holds face)
-      (useFaces (\f => holdsOnAllFacings {piece = CornerPiece} (holds f)) Refl face) facing)
+      (useAllFaces (\f => holdsOnAllFacings {piece = CornerPiece} (holds f)) Refl face) facing)
     where
       ||| 今の位置にピースがはまるなら、面を反時計回りに 90 度回したあとも、はまるかどうか
       holds : Face -> CornerFacing -> Bool

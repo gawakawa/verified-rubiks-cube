@@ -136,41 +136,29 @@ edgesWithLast ul = map (\edge => facingOf edge Configuration.solved) (take 11 Mo
 cornersWithLast : (ulb, ufl : CornerFacing) -> List CornerFacing
 cornersWithLast ulb ufl = map (\corner => facingOf corner Configuration.solved) (take 6 MoveTable.cornerOrder) ++ [ulb, ufl]
 
-||| ほかのエッジピースがどれも aligned のとき、UL の Facing が指定したものなら、エッジピースのシール 2 枚の位置の交換を
-||| 偶数回行って solved に戻せる。エッジピース UL の表で、取りうる Facing を絞る条件である
-requireEvenEdge : EdgeFacing -> Bool
-requireEvenEdge ul = not (needsOddSwaps (numberStickers (edgesWithLast ul)))
+||| ほかのエッジピースがどれも aligned のとき、最後のエッジピース UL が裏返っているか
+isFlipped : EdgeFacing -> Bool
+isFlipped ul = needsOddSwaps (numberStickers (edgesWithLast ul))
 
-||| config が WellFormed で、先頭から 11 個が aligned なら、エッジピース UL の Facing は requireEvenEdge を満たす
-rejectFlip : {config : Configuration} -> WellFormed config -> AlignedUpTo 11 config -> requireEvenEdge (facingOf UL config) = True
+||| config が WellFormed で、先頭から 11 個が aligned なら、UL は裏返っていない
+rejectFlip : {config : Configuration} -> WellFormed config -> AlignedUpTo 11 config -> not (isFlipped (facingOf UL config)) = True
 rejectFlip wellFormed yes = cong not (trans
   (cong (\others => needsOddSwaps (numberStickers (others ++ [facingOf UL config]))) (sym (sameFacings {config} (take 11 MoveTable.edgeOrder) (andLeft yes))))
   wellFormed.evenEdgeSwaps)
 
-||| コーナーピース ULB の Facing が ulb のとき、コーナーピース UFL は ufl の Facing を取りうる。
-||| ufl で UFL がルービックキューブにはまり、aligned な 6 個のコーナーピースの位置とも ULB の位置とも重ならず、
-||| ピースの交換を偶数回行って solved に戻せることを言う
-allowsLast : (ulb, ufl : CornerFacing) -> Bool
-allowsLast ulb ufl =
-  isPossible {piece = CornerPiece} (take 6 MoveTable.cornerOrder) (\other => not (isSamePosition {piece = CornerPiece} ulb other)) ufl
-    && not (needsOddSwaps (numberPieces {piece = CornerPiece} (cornersWithLast ulb ufl)))
-
-||| コーナーピース ULB の Facing が指定したもののとき、コーナーピース UFL が取りうる Facing が 1 つ以上ある。
-||| コーナーピース ULB の表で、取りうる Facing を絞る条件である
-leaveCorner : CornerFacing -> Bool
-leaveCorner ulb = not (holdsOnAllFacings {piece = CornerPiece} (\ufl => not (allowsLast ulb ufl)))
+||| ULB と UFL が入れ替わっているか。ULB が UFL の位置にあるかで調べる
+isSwapped : CornerFacing -> Bool
+isSwapped ulb = isSamePosition {piece = CornerPiece} ulb (facingOf UFL Configuration.solved)
 
 ||| p が False で、xor p q も False なら、q は False である
 cancelEven : {p, q : Bool} -> p = False -> xor p q = False -> q = False
 cancelEven Refl even = trans (sym (xorFalseNeutral q)) even
 
-||| config が WellFormed で、先頭から 18 個が aligned なら、コーナーピース ULB の Facing は leaveCorner を満たす
-rejectSwap : {config : Configuration} -> WellFormed config -> AlignedUpTo 18 config -> leaveCorner (facingOf ULB config) = True
-rejectSwap wellFormed yes = go (facingOf ULB config) (facingOf UFL config)
-    (joinAnd (nextIsPossible {piece = CornerPiece, config} wellFormed.cornersFit wellFormed.noDuplicateCorners UFL (take 6 MoveTable.cornerOrder) cornersYes Refl
-               (\other => not (isSamePosition {piece = CornerPiece} (facingOf ULB config) other))
-               (cong not (separatePieces {piece = CornerPiece} wellFormed.noDuplicateCorners ULB UFL Refl)))
-             (cong not cornersEven))
+||| config が WellFormed で、先頭から 18 個が aligned なら、ULB と UFL は入れ替わっていない
+rejectSwap : {config : Configuration} -> WellFormed config -> AlignedUpTo 18 config -> not (isSwapped (facingOf ULB config)) = True
+rejectSwap wellFormed yes with (isSwapped (facingOf ULB config)) proof swapped
+  _ | False = Refl
+  _ | True  = absurd (falseNotTrue odd even)
   where
     ||| ULB と UFL のほかのコーナーピースは、どれも aligned である
     cornersYes : all (isAligned {piece = CornerPiece} config) (take 6 MoveTable.cornerOrder) = True
@@ -178,26 +166,42 @@ rejectSwap wellFormed yes = go (facingOf ULB config) (facingOf UFL config)
     ||| エッジピースはどれも aligned なので、交換は 0 回である
     edgesEven : needsOddSwaps (numberPieces {piece = EdgePiece} (facings {piece = EdgePiece} config)) = False
     edgesEven = cong (needsOddSwaps . numberPieces {piece = EdgePiece}) (sameFacings {config} MoveTable.edgeOrder (andLeft yes))
-    ||| ULB と UFL のほかがどれも aligned の今の Configuration から、コーナーピースの交換を偶数回行って solved に戻せる
-    cornersEven : needsOddSwaps (numberPieces {piece = CornerPiece} (cornersWithLast (facingOf ULB config) (facingOf UFL config))) = False
-    cornersEven = trans
-      (cong (\others => needsOddSwaps (numberPieces {piece = CornerPiece} (others ++ [facingOf ULB config, facingOf UFL config])))
-            (sym (sameFacings {config} (take 6 MoveTable.cornerOrder) cornersYes)))
-      (cancelEven edgesEven wellFormed.evenPieceSwaps)
-    ||| コーナーピース ULB の Facing が ulb のとき、コーナーピース UFL が ufl の Facing を取りうるなら、leaveCorner ulb は True である
-    go : (ulb, ufl : CornerFacing) -> allowsLast ulb ufl = True -> leaveCorner ulb = True
-    go ulb ufl allowed with (holdsOnAllFacings {piece = CornerPiece} (\other => not (allowsLast ulb other))) proof none
-      _ | False = Refl
-      _ | True  = absurd (trans (sym (cong not allowed)) (useAllFacings {piece = CornerPiece} (\other => not (allowsLast ulb other)) none ufl))
+    ||| ULB が UFL の位置にあると見たとき、コーナーピースの交換を偶数回行って solved に戻せる
+    even : needsOddSwaps (numberPieces {piece = CornerPiece} (cornersWithLast (facingOf UFL Configuration.solved) (facingOf UFL config))) = False
+    even = trans
+      (cong (\ulb => needsOddSwaps (numberPieces {piece = CornerPiece} (map (\corner => facingOf corner Configuration.solved) (take 6 MoveTable.cornerOrder))
+                                      ++ [ulb, numberPiece {piece = CornerPiece} (facingOf UFL config)]))
+            (sym (sameNumber {piece = CornerPiece} (facingOf ULB config) (facingOf UFL Configuration.solved) swapped)))
+      (trans
+        (cong (\others => needsOddSwaps (numberPieces {piece = CornerPiece} (others ++ [facingOf ULB config, facingOf UFL config])))
+              (sym (sameFacings {config} (take 6 MoveTable.cornerOrder) cornersYes)))
+        (cancelEven edgesEven wellFormed.evenPieceSwaps))
+    ||| UFL は、ULB のある UFL の位置にはない
+    apart : (same : Bool) -> isSamePosition {piece = CornerPiece} (facingOf UFL Configuration.solved) (facingOf UFL config) = same -> not same = True
+    apart False _    = Refl
+    apart True  same = absurd (falseNotTrue
+      (joinPositions {piece = CornerPiece} (facingOf UFL Configuration.solved) (facingOf ULB config) (facingOf UFL config)
+        (swapPositions {piece = CornerPiece} (facingOf ULB config) (facingOf UFL Configuration.solved) swapped) same)
+      (separatePieces {piece = CornerPiece} wellFormed.noDuplicateCorners ULB UFL Refl))
+    ||| UFL の Facing が指定したもののとき、残った ULB の位置にあるなら、コーナーピースの交換が奇数回必要であるか
+    isOddWhenSwapped : CornerFacing -> Bool
+    isOddWhenSwapped ufl =
+      not (isPossible {piece = CornerPiece} (take 6 MoveTable.cornerOrder) (\other => not (isSamePosition {piece = CornerPiece} (facingOf UFL Configuration.solved) other)) ufl)
+        || needsOddSwaps (numberPieces {piece = CornerPiece} (cornersWithLast (facingOf UFL Configuration.solved) ufl))
+    ||| ULB が UFL の位置にあると見たとき、コーナーピースの交換が奇数回必要である
+    odd : needsOddSwaps (numberPieces {piece = CornerPiece} (cornersWithLast (facingOf UFL Configuration.solved) (facingOf UFL config))) = True
+    odd = useImplied
+      (nextIsPossible {piece = CornerPiece, config} wellFormed.cornersFit wellFormed.noDuplicateCorners UFL (take 6 MoveTable.cornerOrder) cornersYes Refl
+        (\other => not (isSamePosition {piece = CornerPiece} (facingOf UFL Configuration.solved) other)) (apart _ Refl))
+      (useAllFacings {piece = CornerPiece} isOddWhenSwapped Refl (facingOf UFL config))
 
-||| ほかのコーナーピースがどれも aligned のとき、UFL の Facing が指定したものなら、ひねりの数の合計は 3 の倍数である。
-||| コーナーピース UFL の表で、取りうる Facing を絞る条件である
-requireNoTwist : CornerFacing -> Bool
-requireNoTwist ufl = foldr addTwist 0 (map WellFormed.measureTwist (cornersWithLast (facingOf ULB Configuration.solved) ufl)) == 0
+||| ほかのコーナーピースがどれも aligned のとき、最後のコーナーピース UFL がひねられているか
+isTwisted : CornerFacing -> Bool
+isTwisted ufl = foldr addTwist 0 (map WellFormed.measureTwist (cornersWithLast (facingOf ULB Configuration.solved) ufl)) /= 0
 
-||| config が WellFormed で、先頭から 19 個が aligned なら、コーナーピース UFL の Facing は requireNoTwist を満たす
-rejectTwist : {config : Configuration} -> WellFormed config -> AlignedUpTo 19 config -> requireNoTwist (facingOf UFL config) = True
-rejectTwist wellFormed yes = cong (== 0) (trans
+||| config が WellFormed で、先頭から 19 個が aligned なら、UFL はひねられていない
+rejectTwist : {config : Configuration} -> WellFormed config -> AlignedUpTo 19 config -> not (isTwisted (facingOf UFL config)) = True
+rejectTwist wellFormed yes = cong (\twists => not (twists /= 0)) (trans
   (cong (\others => foldr addTwist 0 (map WellFormed.measureTwist (others ++ [facingOf UFL config])))
         (sym (sameFacings {config} (take 7 MoveTable.cornerOrder) (andRight {p = all (isAligned {piece = EdgePiece} config) MoveTable.edgeOrder} yes))))
   wellFormed.twistsDivisible)
@@ -289,15 +293,15 @@ solveNext 7  = useEdgeTable FL frontLeftEdge (const True) (\_, _ => Refl)
 solveNext 8  = useEdgeTable UF upFrontEdge (const True) (\_, _ => Refl)
 solveNext 9  = useEdgeTable UR upRightEdge (const True) (\_, _ => Refl)
 solveNext 10 = useEdgeTable UB upBackEdge (const True) (\_, _ => Refl)
-solveNext 11 = useEdgeTable UL upLeftEdge requireEvenEdge rejectFlip
+solveNext 11 = useEdgeTable UL upLeftEdge (not . isFlipped) rejectFlip
 solveNext 12 = useCornerTable DFR downFrontRightCorner (const True) (\_, _ => Refl)
 solveNext 13 = useCornerTable DRB downRightBackCorner (const True) (\_, _ => Refl)
 solveNext 14 = useCornerTable DBL downBackLeftCorner (const True) (\_, _ => Refl)
 solveNext 15 = useCornerTable DLF downLeftFrontCorner (const True) (\_, _ => Refl)
 solveNext 16 = useCornerTable URF upRightFrontCorner (const True) (\_, _ => Refl)
 solveNext 17 = useCornerTable UBR upBackRightCorner (const True) (\_, _ => Refl)
-solveNext 18 = useCornerTable ULB upLeftBackCorner leaveCorner rejectSwap
-solveNext 19 = useCornerTable UFL upFrontLeftCorner requireNoTwist rejectTwist
+solveNext 18 = useCornerTable ULB upLeftBackCorner (not . isSwapped) rejectSwap
+solveNext 19 = useCornerTable UFL upFrontLeftCorner (not . isTwisted) rejectTwist
 
 ||| 20 個のピースがどれも aligned なら、config は solved である
 export

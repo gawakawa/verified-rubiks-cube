@@ -526,6 +526,7 @@ lookupMapped {xs = _ :: _} f (here :: _) Here          = here
 lookupMapped {xs = _ :: _} f (_ :: rest) (There later) = lookupMapped f rest later
 
 ||| 同じ真偽値が、True と False の両方になることはない
+export
 falseNotTrue : {p : Bool} -> p = True -> p = False -> Void
 falseNotTrue yes no = absurd (trans (sym yes) no)
 
@@ -566,6 +567,7 @@ usePlaceable p yes facing valid =
   useImplied valid (useAllFacings {piece} (\other => not (isPlaceable {piece} other) || p other) yes facing)
 
 ||| d と e が同じ位置にあれば、e と d も同じ位置にある
+export
 swapPositions : Piece piece => (d, e : Facing {piece}) -> isSamePosition {piece} d e = True -> isSamePosition {piece} e d = True
 swapPositions d e same = joinPositions {piece} d e d same (samePositionSelf {piece} d)
 
@@ -610,7 +612,7 @@ isStickerTurnSwap face e = numberSticker (rotateEdge face e) == swapNumbers (sti
 ||| シールの位置 e の番号に stickerSwaps の付け替えを行うと、面を反時計回りに 90 度回したあとの位置の番号になる
 stickerTurned : (face : Face) -> (e : EdgeFacing) -> numberSticker (rotateEdge face e) = swapNumbers (stickerSwaps face) (numberSticker e)
 stickerTurned face e = useSame _ _ (useAllFacings {piece = EdgePiece} (isStickerTurnSwap face)
-  (useFaces (\f => holdsOnAllFacings {piece = EdgePiece} (isStickerTurnSwap f)) Refl face) e)
+  (useAllFaces (\f => holdsOnAllFacings {piece = EdgePiece} (isStickerTurnSwap f)) Refl face) e)
 
 ||| 面を反時計回りに 90 度回す前と後のどちらでシールを書く順を入れ替えても、エッジピースの Facing は同じになる
 turnFlipped : (face : Face) -> (e : EdgeFacing) -> swap (rotateEdge face e) = rotateEdge face (swap e)
@@ -632,11 +634,11 @@ stickersTurned face (e :: es) =
 
 ||| stickerSwaps のどの付け替えも、solved でのシールの番号の中で Usable である
 stickerSwapsUsable : (face : Face) -> All (Usable WellFormed.allStickers) (stickerSwaps face)
-stickerSwapsUsable face = useUsable allStickers (stickerSwaps face) (useFaces (\f => areUsable allStickers (stickerSwaps f)) Refl face)
+stickerSwapsUsable face = useUsable allStickers (stickerSwaps face) (useAllFaces (\f => areUsable allStickers (stickerSwaps f)) Refl face)
 
 ||| stickerSwaps の付け替えは、どの面でも 6 個である
 sixSwaps : (face : Face) -> length (stickerSwaps face) = 6
-sixSwaps face = useSame _ _ (useFaces (\f => length (stickerSwaps f) == 6) Refl face)
+sixSwaps face = useSame _ _ (useAllFaces (\f => length (stickerSwaps f) == 6) Refl face)
 
 ||| はまるエッジピースを裏返しても、はまるか
 isPlaceableWhenFlipped : EdgeFacing -> Bool
@@ -754,15 +756,15 @@ hasPieceNumber facing = elem (numberPiece {piece} facing) (allNumbers piece)
 ||| ピースの番号について、型検査のときにすべての場合を計算して確かめる事実
 interface Piece piece => Numbered piece where
   ||| どの面を回しても、はまるピースの番号は pieceSwaps のとおりに入れ替わる
-  turnsAreSwaps : checkFaces (\face => holdsOnPlaceable {piece} (isPieceTurnSwap {piece} face)) = True
+  turnsAreSwaps : holdsOnAllFaces (\face => holdsOnPlaceable {piece} (isPieceTurnSwap {piece} face)) = True
   ||| はまるピースの番号から位置を求めると、もとの位置に戻る
   numbersFound : holdsOnPlaceable {piece} (isFoundByPieceNumber {piece}) = True
   ||| はまるピースの番号は、solved で使う番号のどれかである
   numbersKnown : holdsOnPlaceable {piece} (hasPieceNumber {piece}) = True
   ||| どの面でも、pieceSwaps の付け替えは、solved で使う番号の中で行う
-  swapsUsable : checkFaces (\face => areUsable (allNumbers piece) (pieceSwaps piece face)) = True
+  swapsUsable : holdsOnAllFaces (\face => areUsable (allNumbers piece) (pieceSwaps piece face)) = True
   ||| どの面でも、pieceSwaps の付け替えは 3 個である
-  threeSwaps : checkFaces (\face => length (pieceSwaps piece face) == 3) = True
+  threeSwaps : holdsOnAllFaces (\face => length (pieceSwaps piece face) == 3) = True
 
 ||| エッジピースの番号についての事実
 Numbered EdgePiece where
@@ -786,13 +788,13 @@ numbersTurned : Numbered piece => (face : Face) -> (xs : List (Facing {piece})) 
 numbersTurned face [] _ = Refl
 numbersTurned face (x :: xs) (valid :: valids) = cong2 (::)
   (useSame _ _ (usePlaceable {piece} (isPieceTurnSwap {piece} face)
-    (useFaces (\f => holdsOnPlaceable {piece} (isPieceTurnSwap {piece} f)) (turnsAreSwaps {piece}) face) x valid))
+    (useAllFaces (\f => holdsOnPlaceable {piece} (isPieceTurnSwap {piece} f)) (turnsAreSwaps {piece}) face) x valid))
   (numbersTurned {piece} face xs valids)
 
 ||| pieceSwaps のどの付け替えも、solved で使う番号の中で Usable である
 pieceSwapsUsable : (0 piece : Type) -> Numbered piece => (face : Face) -> All (Usable (allNumbers piece)) (pieceSwaps piece face)
 pieceSwapsUsable piece face = useUsable (allNumbers piece) (pieceSwaps piece face)
-  (useFaces (\f => areUsable (allNumbers piece) (pieceSwaps piece f)) (swapsUsable {piece}) face)
+  (useAllFaces (\f => areUsable (allNumbers piece) (pieceSwaps piece f)) (swapsUsable {piece}) face)
 
 ||| はまる 2 個のピースが別の位置にあれば、番号も異なる
 piecesApart : Numbered piece => (d, e : Facing {piece}) -> Placeable {piece} d -> Placeable {piece} e ->
@@ -805,6 +807,7 @@ piecesApart d e validD validE different same =
   in falseNotTrue (joinPositions {piece} x d e one other) different
 
 ||| 同じ位置にある 2 個のピースは、番号も同じである
+export
 sameNumber : Piece piece => (d, e : Facing {piece}) -> isSamePosition {piece} d e = True -> numberPiece {piece} d = numberPiece {piece} e
 sameNumber d e same = go (facings {piece} Configuration.solved)
   where
@@ -896,7 +899,7 @@ quarterIsThreeSwaps : (0 piece : Type) -> Numbered piece => (face : Face) -> (co
                       Swaps 3 (numberPieces {piece} (facings {piece} config)) (numberPieces {piece} (facings {piece} (turnFace face config)))
 quarterIsThreeSwaps piece face config filled =
   let arranged = arrange piece config filled
-      three = useSame _ _ (useFaces (\f => length (pieceSwaps piece f) == 3) (threeSwaps {piece}) face)
+      three = useSame _ _ (useAllFaces (\f => length (pieceSwaps piece f) == 3) (threeSwaps {piece}) face)
   in rewrite facingsAfterTurn piece face config in
      rewrite numbersTurned {piece} face (facings {piece} config) arranged.placeable in
      replace {p = \n => Swaps n (numberPieces {piece} (facings {piece} config))
@@ -1026,7 +1029,7 @@ sameTwist a b yes = trans (sym (back a)) (trans (cong fromNumber (useSame _ _ ye
 twistTurned : (face : Face) -> (c : CornerFacing) -> Placeable {piece = CornerPiece} c ->
               measureTwist (rotateCorner face c) = addTwist (shiftTwist face (numberPiece {piece = CornerPiece} c)) (measureTwist c)
 twistTurned face c valid = sameTwist _ _ (usePlaceable {piece = CornerPiece} (isTwistSetByPosition face)
-  (useFaces (\f => holdsOnPlaceable {piece = CornerPiece} (isTwistSetByPosition f)) Refl face) c valid)
+  (useAllFaces (\f => holdsOnPlaceable {piece = CornerPiece} (isTwistSetByPosition f)) Refl face) c valid)
 
 ||| 面を反時計回りに 90 度回したとき、8 か所での shiftTwist の量の合計を 3 で割った余りは 0 である
 shiftsCancel : (face : Face) -> addUp (map (shiftTwist face) (allNumbers CornerPiece)) = 0
