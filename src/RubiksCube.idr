@@ -5,10 +5,12 @@ import WellFormed
 
 %default total
 
-||| ルービックキューブ。ピースの配置と、その配置が WellFormed を満たすことの証明の組
+||| 正しい形のルービックキューブ。キューブ全体の状態と、その状態が WellFormed を満たす証明の組
 public export
 record RubiksCube where
   constructor MkRubiksCube
+  ||| キューブ全体の状態
   config       : Configuration
+  ||| config が WellFormed を満たす証明。0 を付けて持つので、実行時には消える
   0 wellFormed : WellFormed config
 

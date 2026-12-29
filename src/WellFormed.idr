@@ -1,8 +1,3 @@
-||| 正しい形のルービックキューブとは何かを、ここだけで定める。
-||| 並べた性質は、solve に渡されるキューブについての仮定（事前条件）になる。
-|||
-||| エッジピース：シールが 2 枚の部品。コーナーピース：シールが 3 枚の部品。
-||| 辺、頂点：全体を 1 つの立方体と見たときの辺と頂点。部品のことは指さない。
 module WellFormed
 
 import Configuration
@@ -21,7 +16,7 @@ import Decidable.Equality
 -- 1. シールがある面の組み合わせ
 ------------------------------------------------------------
 
-||| 向かい合う面
+||| 反対側の面
 public export
 getOpposite : Face -> Face
 getOpposite U = D
@@ -31,12 +26,13 @@ getOpposite L = R
 getOpposite F = B
 getOpposite B = F
 
-||| 2 つの面が同じ辺を共有する
+||| 2 つの面が隣り合う。同じ面どうしと、反対側の面どうしは隣り合わない
 public export
 shareEdge : EdgeState -> Bool
 shareEdge (a, b) = a /= b && a /= getOpposite b
 
-||| 8 つの頂点。頂点を共有する 3 つの面を時計回りに並べて表す
+||| キューブ全体を 1 つの立方体と見たときの、8 つの頂点。
+||| 頂点ごとに、そこで接する 3 つの面を、外から見て時計回りに並べる
 public export
 vertices : List (Face, Face, Face)
 vertices =
@@ -44,7 +40,7 @@ vertices =
   , (D, F, R), (D, R, B), (D, B, L), (D, L, F)
   ]
 
-||| 3 つの面が同じ頂点を共有し、時計回りに並んでいる
+||| 3 つの面が 1 つの頂点で接し、外から見て時計回りに並んでいる。どの面から読み始めてもよい
 public export
 isClockwise : CornerState -> Bool
 isClockwise (a, b, c) = elem (a, b, c) vertices || elem (b, c, a) vertices || elem (c, a, b) vertices
@@ -53,24 +49,26 @@ isClockwise (a, b, c) = elem (a, b, c) vertices || elem (b, c, a) vertices || el
 -- 2. ピースの場所に重複はない
 ------------------------------------------------------------
 
-||| エッジピースの場所。どちらのシールがどちらの面にあるかは区別しない
+||| エッジピースのある場所。2 枚のシールのどちらがどちらの面を向いているかは区別しない
 public export
 data EdgePlace = MkEdgePlace EdgeState
 
+||| 2 つの組が同じ場所を表す。シールを書く順だけが違う組は、同じ場所とみなす
 public export
 Eq EdgePlace where
   MkEdgePlace (a, b) == MkEdgePlace other = (a, b) == other || (b, a) == other
 
-||| コーナーピースの場所。どのシールがどの面にあるかは区別しない
+||| コーナーピースのある場所。3 枚のシールのどれがどの面を向いているかは区別しない
 public export
 data CornerPlace = MkCornerPlace CornerState
 
+||| 2 つの組が同じ場所を表す。書き始めるシールだけが違う組は、同じ場所とみなす
 public export
 Eq CornerPlace where
   MkCornerPlace (a, b, c) == MkCornerPlace other =
     (a, b, c) == other || (b, c, a) == other || (c, a, b) == other
 
-||| リストに重複がない
+||| リストに、同じ要素が 2 回以上現れない
 public export
 hasNoDuplicates : Eq a => List a -> Bool
 hasNoDuplicates []              = True
@@ -80,48 +78,48 @@ hasNoDuplicates (first :: rest) = not (elem first rest) && hasNoDuplicates rest
 -- 3. エッジピースのシールの位置の交換の回数が偶数
 ------------------------------------------------------------
 
-||| 列の中に、x より小さい番号が奇数個ある
+||| 列の中に、x より小さい数が奇数個ある
 public export
 hasOddSmaller : Nat -> List Nat -> Bool
 hasOddSmaller x []        = False
 hasOddSmaller x (y :: ys) = xor (x > y) (hasOddSmaller x ys)
 
-||| 番号の列を小さい順に戻すのに、2 つの番号の位置の交換が奇数回必要である。
-||| 大きい番号が小さい番号より前にある組を数え、その数が奇数かどうかで調べる
+||| 番号の列を小さい順に並べ替えるのに、2 つの番号の位置の交換が奇数回必要である
 public export
 needsOddSwaps : List Nat -> Bool
 needsOddSwaps []        = False
 needsOddSwaps (x :: xs) = xor (hasOddSmaller x xs) (needsOddSwaps xs)
 
-||| エッジピースのシールがある 24 か所。場所は、シールがある面と、同じピースのもう 1 枚がある面の組で表す
+||| エッジピースの状態の列について、ピースごとに 2 枚のシールの場所を並べた列。
+||| シールの場所は、そのシールが向いている面と、同じピースのもう 1 枚が向いている面の組で表す
 public export
 listStickerPlaces : List EdgeState -> List EdgeState
 listStickerPlaces []        = []
 listStickerPlaces (e :: es) = e :: swap e :: listStickerPlaces es
 
-||| 列の中で place が最初に現れる位置。0 から数え、見つからなければ列の長さ
+||| place が列の何番目に最初に現れるか。0 から数え、現れなければ列の長さになる
 public export
 findNumber : Eq a => a -> List a -> Nat
 findNumber place []              = 0
 findNumber place (first :: rest) = if place == first then 0 else S (findNumber place rest)
 
-||| 場所の番号。完成形でのシールの順番で付ける
+||| エッジピースのシールの場所の番号。完成形の listStickerPlaces に並ぶ順に、0 から付ける
 public export
 numberPlace : EdgeState -> Nat
 numberPlace place = findNumber place (listStickerPlaces (toList Configuration.solved.edges))
 
-||| 24 枚のシールについて、今ある場所の番号を並べた列
+||| エッジピースの状態の列について、各シールの今の場所の番号を listStickerPlaces と同じ順に並べた列
 public export
 numberStickers : List EdgeState -> List Nat
 numberStickers []        = []
 numberStickers (e :: es) = numberPlace e :: numberPlace (swap e) :: numberStickers es
 
-||| 完成形での番号の列
+||| 完成形での numberStickers の値
 public export
 allNumbers : List Nat
 allNumbers = numberStickers (toList Configuration.solved.edges)
 
-||| 完成形に戻すのに、エッジピースのシール 2 枚の位置の交換が奇数回必要である
+||| エッジピースのシール 2 枚の位置の交換を繰り返して完成形に戻すとき、交換が奇数回必要である
 public export
 needsOddEdgeSwaps : Configuration -> Bool
 needsOddEdgeSwaps config = needsOddSwaps (numberStickers (toList config.edges))
@@ -130,18 +128,18 @@ needsOddEdgeSwaps config = needsOddSwaps (numberStickers (toList config.edges))
 -- 4. コーナーピースのひねりの数の合計が 3 の倍数
 ------------------------------------------------------------
 
-||| コーナーピースのひねりの数。黄か白のシールが、上か下の面にあれば 0、
-||| そこから時計回りに 1 つ隣の面にあれば 1、2 つ隣の面にあれば 2
+||| コーナーピースのひねりの数。黄か白のシールが U か D を向いていれば 0、
+||| U か D を向くシールの時計回りに 1 つ先にあれば 1、2 つ先にあれば 2
 public export
 measureTwist : CornerState -> Fin 3
 measureTwist (marked, next, last) =
   if isUpOrDown marked then 0 else if isUpOrDown last then 1 else 2
   where
-    ||| 面が上か下である
+    ||| 面が U か D である
     isUpOrDown : Face -> Bool
     isUpOrDown face = face == U || face == D
 
-||| 3 で割った余りに 1 を足す
+||| 3 で割った余りに 1 を足し、3 で割った余りにする
 public export
 addOne : Fin 3 -> Fin 3
 addOne FZ           = 1
@@ -155,7 +153,7 @@ addTwist FZ           b = b
 addTwist (FS FZ)      b = addOne b
 addTwist (FS (FS FZ)) b = addOne (addOne b)
 
-||| 8 個のコーナーピースのひねりの数の合計を 3 で割った余り
+||| 8 個のコーナーピースのひねりの数の合計を、3 で割った余り
 public export
 sumTwists : Configuration -> Fin 3
 sumTwists config = foldr addTwist 0 (map measureTwist (toList config.corners))
@@ -164,17 +162,18 @@ sumTwists config = foldr addTwist 0 (map measureTwist (toList config.corners))
 -- 5. ピースの位置の交換の回数が偶数
 ------------------------------------------------------------
 
-||| エッジピースの場所の番号。完成形での順番で付ける
+||| エッジピースのある場所の番号。完成形の edges に並ぶ順に、0 から付ける
 public export
 numberEdgePlace : EdgeState -> Nat
 numberEdgePlace edge = findNumber (MkEdgePlace edge) (map MkEdgePlace (toList Configuration.solved.edges))
 
-||| コーナーピースの場所の番号。完成形での順番で付ける
+||| コーナーピースのある場所の番号。完成形の corners に並ぶ順に、0 から付ける
 public export
 numberCornerPlace : CornerState -> Nat
 numberCornerPlace corner = findNumber (MkCornerPlace corner) (map MkCornerPlace (toList Configuration.solved.corners))
 
-||| 完成形に戻すのに、ピース 2 個の位置の交換が奇数回必要である
+||| ピース 2 個の位置の交換を繰り返して、どのピースも完成形の場所に戻すとき、交換が奇数回必要である。
+||| エッジピースどうしの交換と、コーナーピースどうしの交換を合わせて数える
 public export
 needsOddPieceSwaps : Configuration -> Bool
 needsOddPieceSwaps config = xor (needsOddSwaps (map numberEdgePlace (toList config.edges)))
@@ -184,35 +183,35 @@ needsOddPieceSwaps config = xor (needsOddSwaps (map numberEdgePlace (toList conf
 -- まとめ
 ------------------------------------------------------------
 
-||| 正しい形のルービックキューブ。
-||| 色の枚数は書かない。どのピースが何色かは Configuration の並び順で決まっていて、変えようがないからである。
+||| config が正しい形のキューブの状態であるという命題。下の 7 つの条件をどれも満たすことをいう。
+||| 各色のシールの枚数は条件にしない。どのピースが何色かは、edges と corners の並び順で決まっているからである
 public export
 record WellFormed (config : Configuration) where
   constructor MkWellFormed
 
-  ||| エッジピースの 2 枚のシールは、同じ辺を共有する 2 つの面に 1 枚ずつある。
+  ||| どのエッジピースも、2 枚のシールが隣り合う 2 つの面を向いている
   edgesFit : all WellFormed.shareEdge config.edges = True
 
-  ||| コーナーピースの 3 枚のシールは、同じ頂点を共有する 3 つの面に 1 枚ずつある。
-  ||| コーナーピースの 3 色を黄か白から時計回りに読むと、完成形と同じ順番になる。
+  ||| どのコーナーピースも、3 枚のシールが 1 つの頂点で接する 3 つの面を向いている。
+  ||| その 3 つの面は、シールを solved に書いた順に読むと、外から見て時計回りに並ぶ
   cornersFit : all WellFormed.isClockwise config.corners = True
 
-  ||| 12 個のエッジピースの場所に重複はない。
+  ||| 12 個のエッジピースのうち、同じ場所にある 2 個はない
   noDuplicateEdgePlaces : hasNoDuplicates (map MkEdgePlace (toList config.edges)) = True
 
-  ||| 8 個のコーナーピースの場所に重複はない。
+  ||| 8 個のコーナーピースのうち、同じ場所にある 2 個はない
   noDuplicateCornerPlaces : hasNoDuplicates (map MkCornerPlace (toList config.corners)) = True
 
-  ||| エッジピースのシールの位置を 2 枚ずつ交換して完成形に戻すとき、交換の回数は偶数である。
+  ||| エッジピースのシール 2 枚の位置の交換を繰り返して完成形に戻すとき、交換の回数は偶数である
   evenEdgeSwaps : needsOddEdgeSwaps config = False
 
-  ||| 8 個のコーナーピースのひねりの数の合計は、3 の倍数である。
+  ||| 8 個のコーナーピースのひねりの数の合計は、3 の倍数である
   twistsDivisible : sumTwists config = 0
 
-  ||| ピースの位置を 2 個ずつ交換して、すべてのピースを完成形の場所に戻すとき、交換の回数は偶数である。
+  ||| ピース 2 個の位置の交換を繰り返して、どのピースも完成形の場所に戻すとき、交換の回数は偶数である
   evenPieceSwaps : needsOddPieceSwaps config = False
 
-||| 完成形はすべての条件を満たす
+||| 完成形は、正しい形のキューブの状態である
 export
 solvedIsWellFormed : WellFormed Configuration.solved
 solvedIsWellFormed = MkWellFormed Refl Refl Refl Refl Refl Refl Refl

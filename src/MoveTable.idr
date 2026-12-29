@@ -5,11 +5,12 @@ import Data.List
 
 %default total
 
-||| 20 個のピース。番号は Configuration での順番
+||| 20 個のピース。Edge i は Configuration の edges の i 番目のエッジピースを、Corner i は corners の i 番目のコーナーピースを指す
 public export
 data Piece = Edge (Fin 12) | Corner (Fin 8)
 
-||| そろえる順番。下のエッジ、下のコーナー、中段のエッジ、上のエッジ、上のコーナー
+||| ピースをそろえる順番。ピースがそろうとは、完成形での状態にあることを言う。
+||| 下段のエッジピース、下段のコーナーピース、中段のエッジピース、上段のエッジピース、上段のコーナーピースの順である
 public export
 solvingOrder : List Piece
 solvingOrder =
@@ -20,35 +21,35 @@ solvingOrder =
   , Corner 4, Corner 5, Corner 6, Corner 7
   ]
 
-||| そろっているピースが、moves で回した後もそろっている
+||| そろっている piece は、moves の手を先頭から順に回したあともそろっている
 public export
 keepsSolved : (moves : List Move) -> Piece -> Bool
 keepsSolved moves (Edge i)   = run moves (index i solved.edges) == index i solved.edges
 keepsSolved moves (Corner i) = run moves (index i solved.corners) == index i solved.corners
 
-||| 先頭から n 個のピースがそろっているとき、次のエッジピースを state から goal へ移す手順
+||| エッジピースの表の 1 行。solvingOrder の先頭から n 個がそろっているとき、次のエッジピースを状態 state から goal へ移す手 moves を持つ
 public export
 record EdgeRow (n : Nat) (goal : EdgeState) where
   constructor MkEdgeRow
   state : EdgeState
   moves : List Move
-  ||| moves で回すと、state のピースが goal になる
+  ||| 状態が state のピースは、moves の手を先頭から順に回すと goal になる
   0 solves : run moves state = goal
-  ||| moves で回しても、先にそろえた n 個はそろったままである
+  ||| moves の手を先頭から順に回しても、solvingOrder の先頭から n 個のピースはそろったままである
   0 keeps : all (keepsSolved moves) (take n MoveTable.solvingOrder) = True
 
-||| 先頭から n 個のピースがそろっているとき、次のコーナーピースを state から goal へ移す手順
+||| コーナーピースの表の 1 行。solvingOrder の先頭から n 個がそろっているとき、次のコーナーピースを状態 state から goal へ移す手 moves を持つ
 public export
 record CornerRow (n : Nat) (goal : CornerState) where
   constructor MkCornerRow
   state : CornerState
   moves : List Move
-  ||| moves で回すと、state のピースが goal になる
+  ||| 状態が state のピースは、moves の手を先頭から順に回すと goal になる
   0 solves : run moves state = goal
-  ||| moves で回しても、先にそろえた n 個はそろったままである
+  ||| moves の手を先頭から順に回しても、solvingOrder の先頭から n 個のピースはそろったままである
   0 keeps : all (keepsSolved moves) (take n MoveTable.solvingOrder) = True
 
-||| 白と緑のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 白と緑のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 downFrontEdge : List (EdgeRow 0 (D, F))
 downFrontEdge =
@@ -78,7 +79,7 @@ downFrontEdge =
   , MkEdgeRow (B, D) [(B, 90), (L, 90), (D, 270)] Refl Refl
   ]
 
-||| 白と橙のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 白と橙のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 downRightEdge : List (EdgeRow 1 (D, R))
 downRightEdge =
@@ -106,7 +107,7 @@ downRightEdge =
   , MkEdgeRow (R, D) [(D, 270), (B, 270), (D, 90), (R, 270)] Refl Refl
   ]
 
-||| 白と青のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 白と青のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 downBackEdge : List (EdgeRow 2 (D, B))
 downBackEdge =
@@ -132,7 +133,7 @@ downBackEdge =
   , MkEdgeRow (B, D) [(B, 270), (D, 90), (R, 270), (D, 270)] Refl Refl
   ]
 
-||| 白と赤のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 白と赤のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 downLeftEdge : List (EdgeRow 3 (D, L))
 downLeftEdge =
@@ -156,7 +157,7 @@ downLeftEdge =
   , MkEdgeRow (L, U) [(F, 270), (U, 90), (F, 90), (L, 270)] Refl Refl
   ]
 
-||| 白と緑と橙のコーナーピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 白と緑と橙のコーナーピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 downFrontRightCorner : List (CornerRow 4 (D, F, R))
 downFrontRightCorner =
@@ -235,7 +236,7 @@ downFrontRightCorner =
       ] Refl Refl
   ]
 
-||| 白と橙と青のコーナーピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 白と橙と青のコーナーピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 downRightBackCorner : List (CornerRow 5 (D, R, B))
 downRightBackCorner =
@@ -302,7 +303,7 @@ downRightBackCorner =
       ] Refl Refl
   ]
 
-||| 白と青と赤のコーナーピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 白と青と赤のコーナーピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 downBackLeftCorner : List (CornerRow 6 (D, B, L))
 downBackLeftCorner =
@@ -357,7 +358,7 @@ downBackLeftCorner =
       ] Refl Refl
   ]
 
-||| 白と赤と緑のコーナーピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 白と赤と緑のコーナーピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 downLeftFrontCorner : List (CornerRow 7 (D, L, F))
 downLeftFrontCorner =
@@ -401,7 +402,7 @@ downLeftFrontCorner =
       ] Refl Refl
   ]
 
-||| 緑と橙のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 緑と橙のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 frontRightEdge : List (EdgeRow 8 (F, R))
 frontRightEdge =
@@ -493,7 +494,7 @@ frontRightEdge =
       ] Refl Refl
   ]
 
-||| 青と橙のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 青と橙のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 backRightEdge : List (EdgeRow 9 (B, R))
 backRightEdge =
@@ -572,7 +573,7 @@ backRightEdge =
       ] Refl Refl
   ]
 
-||| 青と赤のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 青と赤のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 backLeftEdge : List (EdgeRow 10 (B, L))
 backLeftEdge =
@@ -638,7 +639,7 @@ backLeftEdge =
       ] Refl Refl
   ]
 
-||| 緑と赤のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 緑と赤のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 frontLeftEdge : List (EdgeRow 11 (F, L))
 frontLeftEdge =
@@ -690,7 +691,7 @@ frontLeftEdge =
       ] Refl Refl
   ]
 
-||| 黄と緑のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 黄と緑のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 upFrontEdge : List (EdgeRow 12 (U, F))
 upFrontEdge =
@@ -716,7 +717,7 @@ upFrontEdge =
       ] Refl Refl
   ]
 
-||| 黄と橙のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 黄と橙のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 upRightEdge : List (EdgeRow 13 (U, R))
 upRightEdge =
@@ -746,7 +747,7 @@ upRightEdge =
       ] Refl Refl
   ]
 
-||| 黄と青のエッジピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 黄と青のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 upBackEdge : List (EdgeRow 14 (U, B))
 upBackEdge =
@@ -769,14 +770,15 @@ upBackEdge =
       ] Refl Refl
   ]
 
-||| 裏返った状態は WellFormed の evenEdgeSwaps により起きないので、載せない
+||| 黄と赤のエッジピースの表。(L, U) の状態は WellFormed の evenEdgeSwaps により起きないので、
+||| 完成形での状態の 1 行だけを載せる
 public export
 upLeftEdge : List (EdgeRow 15 (U, L))
 upLeftEdge =
   [ MkEdgeRow (U, L) [] Refl Refl
   ]
 
-||| 黄と橙と緑のコーナーピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 黄と橙と緑のコーナーピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 upRightFrontCorner : List (CornerRow 16 (U, R, F))
 upRightFrontCorner =
@@ -845,7 +847,7 @@ upRightFrontCorner =
       ] Refl Refl
   ]
 
-||| 黄と青と橙のコーナーピースを完成形の状態へ移す手順を、取りうる状態ごとに並べた表
+||| 黄と青と橙のコーナーピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
 upBackRightCorner : List (CornerRow 17 (U, B, R))
 upBackRightCorner =
@@ -906,7 +908,8 @@ upBackRightCorner =
       ] Refl Refl
   ]
 
-||| 最後の 1 個と場所だけが入れ替わった状態は WellFormed の evenPieceSwaps により起きないので、載せない
+||| 黄と赤と青のコーナーピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる。
+||| このピースが黄と緑と赤のコーナーピースの場所にある状態は、WellFormed の evenPieceSwaps により起きないので載せない
 public export
 upLeftBackCorner : List (CornerRow 18 (U, L, B))
 upLeftBackCorner =
@@ -929,7 +932,8 @@ upLeftBackCorner =
       ] Refl Refl
   ]
 
-||| ひねられた状態は WellFormed の twistsDivisible により起きないので、載せない
+||| 黄と緑と赤のコーナーピースの表。(F, L, U) と (L, U, F) の状態は WellFormed の twistsDivisible により起きないので、
+||| 完成形での状態の 1 行だけを載せる
 public export
 upFrontLeftCorner : List (CornerRow 19 (U, F, L))
 upFrontLeftCorner =

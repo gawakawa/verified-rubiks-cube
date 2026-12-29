@@ -1,7 +1,3 @@
-||| ルービックキューブのピースの配置と、面を回す操作。
-|||
-||| 色は、完成形でその色がある面の名前で表す。実物では次の色に当たる。
-|||   U 黄、D 白、F 緑、B 青、R 橙、L 赤
 module Configuration
 
 import public Data.Vect
@@ -9,10 +5,20 @@ import public Data.So
 
 %default total
 
-||| 6 つの面
+||| キューブの 6 つの面。完成形での色は、U 黄、D 白、F 緑、B 青、R 橙、L 赤である。
+|||
+|||     +-----+
+|||    /  U  /|
+|||   +-----+R|
+|||   |     | +
+|||   |  F  |/
+|||   +-----+
+|||
+||| D、L、B は、それぞれ U、R、F の反対側の面である。
 public export
 data Face = U | D | R | L | F | B
 
+||| 2 つの面が同じ面かどうか
 public export
 Eq Face where
   U == U = True
@@ -23,8 +29,17 @@ Eq Face where
   B == B = True
   _ == _ = False
 
-||| 1 つ目の面を時計回りに 90 度回したとき、2 つ目の面にあるシールが移る先の面。
-||| 時計回りは、回す面を外から見た向き
+||| face を反時計回りに 90 度回したとき、from を向いていたシールが次に向く面。
+||| 回す向きは、face を外から見て決める。たとえば R を回すと、F を向いていたシールは D へ、
+||| D は B へ、B は U へ、U は F へ移る。
+|||
+|||         U
+|||       +---+
+|||     F | R | B      R を外から見た向き
+|||       +---+
+|||         D
+|||
+||| face 自身と、その反対側の面を向いていたシールは、同じ面を向いたままである。
 public export
 rotate : (face : Face) -> (from : Face) -> Face
 rotate R F = D
@@ -53,77 +68,102 @@ rotate B D = L
 rotate B L = U
 rotate _ from = from
 
-||| 回す量。時計回りに 90 度、180 度、反時計回りに 90 度
+||| 面を反時計回りに回す角度。90 度、180 度、270 度の 3 通りがある
 public export
 data Angle = Quarter | Half | ThreeQuarters
 
+||| 角度を 90、180、270 の数字で書けるようにする。ほかの数字を書くと型検査で弾かれる
 public export
 fromInteger : (n : Integer) -> {auto 0 valid : So (n == 90 || n == 180 || n == 270)} -> Angle
 fromInteger n = if n == 90 then Quarter else if n == 180 then Half else ThreeQuarters
 
-||| 1 回の操作。どの面をどれだけ回すか
+||| 1 手。回す面と、反時計回りに回す角度の組
 public export
 Move : Type
 Move = (Face, Angle)
 
-||| エッジピースの状態。2 枚のシールが今ある面を、決まった順に並べて表す
+||| エッジピースの状態。
+|||
+||| キューブは小さな立方体（ピース）が集まってできていて、どの面を見てもピースは次のように並ぶ。
+|||
+|||   +---+---+---+
+|||   | C | E | C |
+|||   +---+---+---+
+|||   | E |   | E |
+|||   +---+---+---+
+|||   | C | E | C |
+|||   +---+---+---+
+|||
+||| 辺の真ん中にあってシールが 2 枚のピース（E）をエッジピース、角にあってシールが 3 枚のピース（C）を
+||| コーナーピースと呼ぶ。面の中心のピースは、回しても場所が変わらないので扱わない。
+|||
+||| エッジピースの状態は、2 枚のシールがそれぞれ今向いている面の組で表す。たとえば白と緑のエッジピースは、
+||| 完成形では白が D、緑が F を向くので (D, F) である。F を 90 度回すと白が R を向き、(R, F) になる。
+||| どちらのシールを先に書くかは、solved に書いた順で決まる。
 public export
 EdgeState : Type
 EdgeState = (Face, Face)
 
-||| コーナーピースの状態。3 枚のシールが今ある面を、決まった順に並べて表す
+||| コーナーピースの状態。3 枚のシールがそれぞれ今向いている面の組で表す。
+||| どのシールから書くかは、エッジピースと同じく solved に書いた順で決まる。
 public export
 CornerState : Type
 CornerState = (Face, Face, Face)
 
-||| face を時計回りに 90 度回した後の、エッジピースの状態。face にないピースは動かない
+||| face を反時計回りに 90 度回したあとの、エッジピースの状態。
+||| シールのどちらも face を向いていなければ、ピースは動かない。
 public export
 rotateEdge : (face : Face) -> EdgeState -> EdgeState
 rotateEdge face (a, b) =
   if face == a || face == b then (rotate face a, rotate face b) else (a, b)
 
-||| face を時計回りに 90 度回した後の、コーナーピースの状態。face にないピースは動かない
+||| face を反時計回りに 90 度回したあとの、コーナーピースの状態。
+||| シールのどれも face を向いていなければ、ピースは動かない。
 public export
 rotateCorner : (face : Face) -> CornerState -> CornerState
 rotateCorner face (a, b, c) =
   if face == a || face == b || face == c then (rotate face a, rotate face b, rotate face c) else (a, b, c)
 
-||| 時計回りに 90 度回す関数 quarter を、180 度なら 2 回、反時計回りに 90 度なら 3 回使う
+||| エッジピースとコーナーピースに共通する性質。面を回すと、状態がどう変わるかが決まっている
 public export
 interface Piece state where
+  ||| face を反時計回りに 90 度回したあとの状態
   quarter : (face : Face) -> state -> state
 
-||| 手順のとおりに回した後の、エッジピースの状態
+||| エッジピースは rotateEdge のとおりに動く
 public export
 Piece EdgeState where
   quarter = rotateEdge
 
-||| 手順のとおりに回した後の、コーナーピースの状態
+||| コーナーピースは rotateCorner のとおりに動く
 public export
 Piece CornerState where
   quarter = rotateCorner
 
+||| 1 手を回したあとの、ピースの状態
 public export
 turnBy : Piece state => Move -> state -> state
 turnBy (face, Quarter)       piece = quarter face piece
 turnBy (face, Half)          piece = quarter face (quarter face piece)
 turnBy (face, ThreeQuarters) piece = quarter face (quarter face (quarter face piece))
 
+||| moves の手を先頭から順に回したあとの、ピースの状態
 public export
 run : Piece state => List Move -> state -> state
 run []              piece = piece
 run (move :: moves) piece = run moves (turnBy move piece)
 
-||| 20 個のピースの配置。どの番号がどの色のピースかは、solved の並び順で決まる
+||| キューブ全体の状態。edges の i 番目は、完成形で solved.edges の i 番目にあるエッジピースの今の状態である。
+||| corners も同じように並べる。
 public export
 record Configuration where
   constructor MkConfiguration
   edges   : Vect 12 EdgeState
   corners : Vect 8 CornerState
 
-||| 完成形。どのシールも、その色の面にある。
-||| シールを並べる順は、エッジピースでは黄か白が先で、どちらもなければ緑か青が先。
-||| コーナーピースでは、黄か白から始めて時計回り
+||| 完成形。どのピースも、シールが自分の色の面を向いている。
+||| シールを書く順は、エッジピースでは黄か白のシールが先で、どちらもなければ緑か青のシールが先である。
+||| コーナーピースでは黄か白のシールから始め、ピースを外から見て時計回りに書く。
 public export
 solved : Configuration
 solved = MkConfiguration
@@ -135,12 +175,12 @@ solved = MkConfiguration
   , (U, R, F), (U, B, R), (U, L, B), (U, F, L)
   ]
 
-||| 1 回の操作を、すべてのピースに行う
+||| 1 手を回したあとの、キューブ全体の状態
 public export
 turn : Move -> Configuration -> Configuration
 turn move config = MkConfiguration (map (turnBy move) config.edges) (map (turnBy move) config.corners)
 
-||| 手順のとおりに、すべてのピースを回す
+||| moves の手を先頭から順に回したあとの、キューブ全体の状態
 public export
 turnAll : List Move -> Configuration -> Configuration
 turnAll []              config = config

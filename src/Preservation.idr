@@ -1,4 +1,3 @@
-||| WellFormed の条件が、面を回しても保たれることの証明。
 module Preservation
 
 import Configuration
@@ -14,7 +13,7 @@ import Decidable.Equality
 
 %default total
 
-||| 偶数である
+||| 自然数が偶数かどうか
 isEven : Nat -> Bool
 isEven Z     = True
 isEven (S n) = not (isEven n)
@@ -23,23 +22,23 @@ isEven (S n) = not (isEven n)
 -- 3 の条件についての証明
 ------------------------------------------------------------
 
-||| 異なる 2 つの数では、a が b より大きいことは、b が a より大きくないことと同じである
+||| 異なる 2 つの自然数 a と b では、a > b であることと、b > a でないことは同じである
 compareBothWays : (a, b : Nat) -> Not (a = b) -> (a > b) = not ((b > a))
 compareBothWays Z     Z     different = absurd (different Refl)
 compareBothWays Z     (S _) different = Refl
 compareBothWays (S _) Z     different = Refl
 compareBothWays (S a) (S b) different = compareBothWays a b (\same => different (cong S same))
 
-||| 3 つの真偽値の xor で、前の 2 つを入れ替えても結果は同じである
+||| xor p (xor q r) は、p と q を入れ替えても値が変わらない
 swapXor : (p, q, r : Bool) -> xor p (xor q r) = xor q (xor p r)
 swapXor p q r =
   rewrite xorAssociative p q r in rewrite xorCommutative p q in sym (xorAssociative q p r)
 
-||| xor の片方を否定することは、xor の結果を否定することと同じである
+||| xor p (not q) は not (xor p q) と等しい
 pullNot : (p, q : Bool) -> xor p (not q) = not (xor p q)
 pullNot p q = rewrite xorCommutative p (not q) in rewrite xorCommutative p q in sym (notXor q p)
 
-||| 4 つの真偽値の xor で、p と q を入れ替え、g の否定を外に出しても結果は同じである
+||| 4 つの真偽値の xor で、p と q を入れ替え、g の否定を外に出しても、値は変わらない
 rearrange : (g, p, q, r : Bool) -> xor (xor (not g) p) (xor q r) = not (xor (xor g q) (xor p r))
 rearrange False False False False = Refl
 rearrange False False False True  = Refl
@@ -58,13 +57,13 @@ rearrange True  True  False True  = Refl
 rearrange True  True  True  False = Refl
 rearrange True  True  True  True  = Refl
 
-||| 隣どうしの 2 つを入れ替えても、x より小さい番号の個数の偶奇は変わらない
+||| 列の中で隣り合う 2 つの番号の位置を交換しても、x より小さい番号が奇数個あるかどうかは変わらない
 keepOthers : (x : Nat) -> (front : List Nat) -> (a, b : Nat) -> (back : List Nat) ->
              hasOddSmaller x (front ++ a :: b :: back) = hasOddSmaller x (front ++ b :: a :: back)
 keepOthers x []            a b back = swapXor ((x > a)) ((x > b)) (hasOddSmaller x back)
 keepOthers x (y :: front)  a b back = cong (xor ((x > y))) (keepOthers x front a b back)
 
-||| 補題 1：隣どうしの 2 つを入れ替えると、needsOddSwaps の結果は変わる
+||| 列の中で隣り合う異なる 2 つの番号の位置を交換すると、needsOddSwaps の値が逆になる
 swapAdjacent : (front : List Nat) -> (a, b : Nat) -> (back : List Nat) -> Not (a = b) ->
                needsOddSwaps (front ++ a :: b :: back) = not (needsOddSwaps (front ++ b :: a :: back))
 swapAdjacent [] a b back different =
@@ -75,7 +74,8 @@ swapAdjacent (x :: front) a b back different =
   rewrite swapAdjacent front a b back different in
   pullNot (hasOddSmaller x (front ++ b :: a :: back)) (needsOddSwaps (front ++ b :: a :: back))
 
-||| 補題 2：間にいくつあっても、2 つを入れ替えると、needsOddSwaps の結果は変わる
+||| 列の中の異なる 2 つの番号 a と b の位置を交換すると、needsOddSwaps の値が逆になる。
+||| 間にある番号は、どれも a とも b とも異なるものとする
 swapAny : (front : List Nat) -> (a : Nat) -> (between : List Nat) -> (b : Nat) -> (back : List Nat) ->
           Not (a = b) -> All (\m => Not (a = m)) between -> All (\m => Not (m = b)) between ->
           needsOddSwaps (front ++ a :: between ++ b :: back)
@@ -90,63 +90,63 @@ swapAny front a (m :: ms) b back different (am :: ams) (mb :: mbs) =
       final  = swapAdjacent front m b (ms ++ a :: back) mb
   in rewrite first in rewrite middle' in rewrite final in notInvolutive (not (needsOddSwaps (front ++ b :: m :: ms ++ a :: back)))
 
-||| 奇数である
+||| 自然数が奇数かどうか
 isOdd : Nat -> Bool
 isOdd Z     = False
 isOdd (S n) = not (isOdd n)
 
-||| False との xor は、もとの値と同じである
+||| xor p False は p と等しい
 dropFalse : (p : Bool) -> xor p False = p
 dropFalse p = trans (xorCommutative p False) (xorFalseNeutral p)
 
-||| 列の中の 2 つの番号の位置を 1 回交換する
+||| 列 start の中の異なる 2 つの番号の位置を交換すると、列 next になる
 data Swap : List Nat -> List Nat -> Type where
   MkSwap : (front : List Nat) -> (a : Nat) -> (between : List Nat) -> (b : Nat) -> (back : List Nat) ->
            Not (a = b) -> All (\m => Not (a = m)) between -> All (\m => Not (m = b)) between ->
            Swap (front ++ a :: between ++ b :: back) (front ++ b :: between ++ a :: back)
 
-||| times 回の交換で、列 start を列 goal にする
+||| 位置の交換を times 回続けると、列 start が列 goal になる
 data Swaps : (times : Nat) -> (start, goal : List Nat) -> Type where
   Done : Swaps Z goal goal
   Next : Swap start next -> Swaps times next goal -> Swaps (S times) start goal
 
-||| 位置の交換を 1 回すると、needsOddSwaps の結果は変わる
+||| 位置の交換を 1 回すると、needsOddSwaps の値が逆になる
 flipBySwap : Swap start next -> needsOddSwaps start = not (needsOddSwaps next)
 flipBySwap (MkSwap front a between b back different fromA fromB) = swapAny front a between b back different fromA fromB
 
-||| times 回の交換で列 start を列 goal にできるなら、needsOddSwaps の結果は、
-||| times が奇数のときだけ start と goal で異なる
+||| 位置の交換を times 回続けて列 start を列 goal にできるなら、
+||| needsOddSwaps の値は、times が奇数のときだけ start と goal で異なる
 flipBySwaps : {times : Nat} -> {goal : List Nat} -> Swaps times start goal ->
               needsOddSwaps start = xor (isOdd times) (needsOddSwaps goal)
 flipBySwaps Done = sym (xorFalseNeutral (needsOddSwaps goal))
 flipBySwaps {times = S n} (Next swap rest) =
   trans (flipBySwap swap) (trans (cong not (flipBySwaps rest)) (notXor (isOdd n) (needsOddSwaps goal)))
 
-||| p と r の xor が q と r の xor と等しいなら、p と q は等しい
+||| xor p r と xor q r が等しいなら、p と q は等しい
 cancelRight : (p, q, r : Bool) -> xor p r = xor q r -> p = q
 cancelRight p q r same = trans (sym (undo p)) (trans (cong (\x => xor x r) same) (undo q))
   where
-    ||| x と r の xor に、もう一度 r を xor すると、x に戻る
+    ||| xor (xor x r) r は x と等しい
     undo : (x : Bool) -> xor (xor x r) r = x
     undo x = rewrite sym (xorAssociative x r r) in rewrite xorSameFalse r in
              rewrite xorCommutative x False in xorFalseNeutral x
 
-||| 同じ列を同じ列に戻す交換の回数は、どのやり方でも、偶数か奇数かが同じである
+||| 列 start を列 goal にする位置の交換の回数は、どの交換の仕方でも偶奇が同じである
 keepParity : {m, n : Nat} -> {goal : List Nat} -> Swaps m start goal -> Swaps n start goal -> isOdd m = isOdd n
 keepParity one other =
   cancelRight (isOdd m) (isOdd n) (needsOddSwaps goal) (trans (sym (flipBySwaps one)) (flipBySwaps other))
 
-||| m 回の交換と n 回の交換をつなげると、m + n 回の交換になる
+||| 位置の交換 m 回で start を middle に、n 回で middle を goal にできるなら、m + n 回で start を goal にできる
 joinSwaps : Swaps m start middle -> Swaps n middle goal -> Swaps (m + n) start goal
 joinSwaps Done rest = rest
 joinSwaps (Next swap swaps) rest = Next swap (joinSwaps swaps rest)
 
-||| 重複のない列
+||| 番号に重複のない列
 data Distinct : List Nat -> Type where
   Nil  : Distinct []
   (::) : All (\y => Not (x = y)) xs -> Distinct xs -> Distinct (x :: xs)
 
-||| 番号 u と w を入れ替え、ほかの番号は変えない
+||| 番号 v に、u と w の付け替えを行った結果。u は w に、w は u になり、ほかの番号は変わらない
 swapNumber : (u, w, v : Nat) -> Nat
 swapNumber u w v = case decEq v u of
   Yes _ => w
@@ -154,13 +154,13 @@ swapNumber u w v = case decEq v u of
     Yes _ => u
     No _  => v
 
-||| 番号 u と w を入れ替えると、u は w になる
+||| u と w の付け替えで、u は w になる
 swapFirst : (u, w : Nat) -> swapNumber u w u = w
 swapFirst u w with (decEq u u)
   _ | Yes _ = Refl
   _ | No no = absurd (no Refl)
 
-||| 番号 u と w を入れ替えると、w は u になる
+||| u と w の付け替えで、w は u になる
 swapSecond : (u, w : Nat) -> swapNumber u w w = u
 swapSecond u w with (decEq w u)
   _ | Yes same = same
@@ -168,7 +168,7 @@ swapSecond u w with (decEq w u)
     _ | Yes _ = Refl
     _ | No no = absurd (no Refl)
 
-||| u でも w でもない番号は、u と w を入れ替えても変わらない
+||| u でも w でもない番号は、u と w の付け替えで変わらない
 swapOther : (u, w, v : Nat) -> Not (v = u) -> Not (v = w) -> swapNumber u w v = v
 swapOther u w v notU notW with (decEq v u)
   _ | Yes same = absurd (notU same)
@@ -176,7 +176,7 @@ swapOther u w v notU notW with (decEq v u)
     _ | Yes same = absurd (notW same)
     _ | No _ = Refl
 
-||| 同じ 2 つの番号の入れ替えを 2 回すると、もとの番号に戻る
+||| u と w の付け替えを 2 回行うと、もとの番号に戻る
 swapTwice : (u, w, v : Nat) -> swapNumber u w (swapNumber u w v) = v
 swapTwice u w v with (decEq v u)
   _ | Yes same = rewrite same in swapSecond u w
@@ -184,32 +184,32 @@ swapTwice u w v with (decEq v u)
     _ | Yes same = rewrite same in swapFirst u w
     _ | No notW = swapOther u w v notU notW
 
-||| 入れ替えた結果が等しい 2 つの番号は、もとから等しい
+||| u と w の付け替えの結果が等しい 2 つの番号は、もとから等しい
 swapInjective : (u, w, x, y : Nat) -> swapNumber u w x = swapNumber u w y -> x = y
 swapInjective u w x y same =
   trans (sym (swapTwice u w x)) (trans (cong (swapNumber u w) same) (swapTwice u w y))
 
-||| 重複のない列で番号 u と w を入れ替えても、重複のないままである
+||| 重複のない列のどの番号に u と w の付け替えを行っても、重複のないままである
 mapKeepsDistinct : (u, w : Nat) -> {numbers : List Nat} -> Distinct numbers -> Distinct (map (swapNumber u w) numbers)
 mapKeepsDistinct u w [] = []
 mapKeepsDistinct u w {numbers = x :: xs} (new :: rest) = go new :: mapKeepsDistinct u w rest
   where
-    ||| x が ys のどの番号とも異なるなら、u と w を入れ替えた後も、x の移り先は ys の移り先のどれとも異なる
+    ||| x が ys のどの番号とも異なるなら、付け替えのあとも、x の結果は ys の番号の結果のどれとも異なる
     go : {ys : List Nat} -> All (\y => Not (x = y)) ys -> All (\y => Not (swapNumber u w x = y)) (map (swapNumber u w) ys)
     go [] = []
     go {ys = y :: _} (no :: nos) = (\same => no (swapInjective u w x y same)) :: go nos
 
-||| 列の中に、異なる 2 つの番号 a と b がこの順にある
+||| 列に a と b があり、a が b より前にある
 data HasPair : (a, b : Nat) -> List Nat -> Type where
   MkHasPair : (front, between, back : List Nat) -> HasPair a b (front ++ a :: between ++ b :: back)
 
-||| 列に b があるなら、列を b より前の部分と後ろの部分に分けられる
+||| 列に b があれば、その列は、b より前の部分、b、b より後ろの部分に分けられる
 splitAt : {b : Nat} -> {xs : List Nat} -> Elem b xs -> (between : List Nat ** back : List Nat ** xs = between ++ b :: back)
 splitAt {xs = b :: back} Here = ([] ** back ** Refl)
 splitAt {xs = x :: _} (There later) =
   let (between ** back ** same) = splitAt later in (x :: between ** back ** cong (x ::) same)
 
-||| 異なる 2 つの番号 a と b が列にあるなら、a が b より前にあるか、b が a より前にある
+||| 異なる 2 つの番号 a と b がどちらも列にあれば、a が b より前にあるか、b が a より前にある
 findPair : {a, b : Nat} -> {xs : List Nat} -> Not (a = b) -> Elem a xs -> Elem b xs -> Either (HasPair a b xs) (HasPair b a xs)
 findPair different Here Here = absurd (different Refl)
 findPair different Here (There inRest) =
@@ -220,17 +220,17 @@ findPair {xs = x :: _} different (There one) (There other) = case findPair diffe
   Left  (MkHasPair front between back) => Left  (MkHasPair (x :: front) between back)
   Right (MkHasPair front between back) => Right (MkHasPair (x :: front) between back)
 
-||| 列の番号がすべて p を満たすなら、その中の a も p を満たす
+||| 列のどの番号も p を満たすなら、その列にある a も p を満たす
 lookupAll : {0 p : Nat -> Type} -> (front : List Nat) -> All p (front ++ a :: back) -> p a
 lookupAll []            (here :: _) = here
 lookupAll (_ :: front)  (_ :: rest) = lookupAll front rest
 
-||| 重複のない列では、a より前にある番号は a と異なる
+||| 重複のない列では、a より前にある番号はどれも a と異なる
 beforeDiffers : (front : List Nat) -> Distinct (front ++ a :: back) -> All (\x => Not (x = a)) front
 beforeDiffers [] _ = []
 beforeDiffers (x :: front) (new :: rest) = lookupAll front new :: beforeDiffers front rest
 
-||| 重複のない列では、a より後ろにある番号は a と異なる
+||| 重複のない列では、a より後ろにある番号はどれも a と異なる
 afterDiffers : (front : List Nat) -> Distinct (front ++ a :: back) -> All (\y => Not (a = y)) back
 afterDiffers [] (new :: _) = new
 afterDiffers (_ :: front) (_ :: rest) = afterDiffers front rest
@@ -240,33 +240,33 @@ dropFront : (front : List Nat) -> Distinct (front ++ back) -> Distinct back
 dropFront [] distinct = distinct
 dropFront (_ :: front) (_ :: rest) = dropFront front rest
 
-||| 2 つの列をつないだ列の番号がすべて p を満たすなら、前の列の番号もすべて p を満たす
+||| 2 つの列をつないだ列のどの番号も p を満たすなら、前の列のどの番号も p を満たす
 takeAll : {0 p : Nat -> Type} -> (front : List Nat) -> All p (front ++ back) -> All p front
 takeAll [] _ = []
 takeAll (_ :: front) (one :: rest) = one :: takeAll front rest
 
-||| 2 つの列をつないだ列の番号がすべて p を満たすなら、後ろの列の番号もすべて p を満たす
+||| 2 つの列をつないだ列のどの番号も p を満たすなら、後ろの列のどの番号も p を満たす
 dropAll : {0 p : Nat -> Type} -> (front : List Nat) -> All p (front ++ back) -> All p back
 dropAll [] all = all
 dropAll (_ :: front) (_ :: rest) = dropAll front rest
 
-||| 列の番号がすべて p を満たすなら、先頭を除いた列の番号もすべて p を満たす
+||| 列のどの番号も p を満たすなら、先頭を除いた列のどの番号も p を満たす
 dropFirst : {0 p : Nat -> Type} -> All p (x :: xs) -> All p xs
 dropFirst (_ :: rest) = rest
 
-||| a でも b でもない番号だけの列は、a と b を入れ替えても変わらない
+||| a も b も含まない列は、どの番号に a と b の付け替えを行っても変わらない
 keepUnaffected : (a, b : Nat) -> (xs : List Nat) -> All (\x => Not (x = a)) xs -> All (\x => Not (x = b)) xs ->
                  map (swapNumber a b) xs = xs
 keepUnaffected a b [] _ _ = Refl
 keepUnaffected a b (x :: xs) (notA :: notAs) (notB :: notBs) =
   rewrite swapOther a b x notA notB in cong (x ::) (keepUnaffected a b xs notAs notBs)
 
-||| 列のどの番号も a と異なることを、等式の左右を逆にした形で表し直す
+||| 列のどの番号 y も a と異なるという事実を、Not (a = y) の形から Not (y = a) の形に直す
 flipAll : {xs : List Nat} -> All (\y => Not (a = y)) xs -> All (\y => Not (y = a)) xs
 flipAll [] = []
 flipAll (no :: nos) = (\same => no (sym same)) :: flipAll nos
 
-||| 重複のない列で番号 a と b を入れ替えると、列の中の a と b の位置を交換した列になる
+||| 重複のない列のどの番号にも a と b の付け替えを行うと、列の中の a と b の位置を交換した列になる
 swapPair : (a, b : Nat) -> (front, between, back : List Nat) -> Distinct (front ++ a :: between ++ b :: back) ->
            map (swapNumber a b) (front ++ a :: between ++ b :: back) = front ++ b :: between ++ a :: back
 swapPair a b front between back distinct =
@@ -288,7 +288,7 @@ swapPair a b front between back distinct =
      rewrite keepUnaffected a b between notAbetween notBetween in
      rewrite keepUnaffected a b back notAback (flipAll afterB) in Refl
 
-||| u と w を入れ替えることと、w と u を入れ替えることは同じである
+||| u と w の付け替えと、w と u の付け替えは同じである
 swapSymmetric : (u, w, v : Nat) -> swapNumber u w v = swapNumber w u v
 swapSymmetric u w v with (decEq v u) proof isU
   _ | Yes one with (decEq v w) proof isW
@@ -298,12 +298,12 @@ swapSymmetric u w v with (decEq v u) proof isU
     _ | Yes _ = Refl
     _ | No _  = rewrite isU in Refl
 
-||| どの番号でも f と g の結果が等しいなら、列の各番号に f を使っても g を使っても結果は同じである
+||| どの番号でも f と g の値が等しいなら、列のどの番号に f を使っても g を使っても、結果の列は同じである
 mapSame : (f, g : Nat -> Nat) -> ((v : Nat) -> f v = g v) -> (xs : List Nat) -> map f xs = map g xs
 mapSame f g same [] = Refl
 mapSame f g same (x :: xs) = rewrite same x in cong (g x ::) (mapSame f g same xs)
 
-||| 重複のない列に異なる番号 a と b がこの順にあるなら、列の a と b を入れ替えることは交換 1 回である
+||| 重複のない列で a が b より前にあるなら、列のどの番号にも a と b の付け替えを行うことは、位置の交換 1 回である
 swapFound : {a, b : Nat} -> {xs : List Nat} -> Not (a = b) -> Distinct xs -> HasPair a b xs -> Swap xs (map (swapNumber a b) xs)
 swapFound different distinct (MkHasPair front between back) =
   let distinct' : Distinct ((front ++ a :: between) ++ b :: back)
@@ -313,7 +313,7 @@ swapFound different distinct (MkHasPair front between back) =
        (takeAll between (afterDiffers front distinct))
        (dropFirst (dropAll front (beforeDiffers (front ++ a :: between) distinct')))
 
-||| 列の中の番号 u と w を入れ替えることは、交換 1 回である
+||| 重複のない列に異なる番号 u と w があるなら、列のどの番号にも u と w の付け替えを行うことは、位置の交換 1 回である
 swapByNumbers : (u, w : Nat) -> {xs : List Nat} -> Not (u = w) -> Distinct xs -> Elem u xs -> Elem w xs -> Swap xs (map (swapNumber u w) xs)
 swapByNumbers u w different distinct hasU hasW = case findPair different hasU hasW of
   Left pair  => swapFound different distinct pair
@@ -336,7 +336,7 @@ dropLength : {xs : List Nat} -> (at : Elem v xs) -> length xs = S (length (dropE
 dropLength Here = Refl
 dropLength {xs = _ :: _ :: _} (There at) = cong S (dropLength at)
 
-||| 重複のない列の番号がすべて universe にあり、長さが同じなら、universe の番号はすべて列にある
+||| 重複のない列 xs のどの番号も universe にあり、xs と universe の長さが同じなら、universe のどの番号も xs にある
 coverAll : (xs, universe : List Nat) -> Distinct xs -> All (\x => Elem x universe) xs ->
            length xs = length universe -> {u : Nat} -> Elem u universe -> Elem u xs
 coverAll [] [] _ _ _ found = absurd found
@@ -347,12 +347,12 @@ coverAll (x :: xs) universe (new :: distinct) (at :: inside) same {u} found with
     There (coverAll xs (dropElem universe at) distinct (go new inside)
              (injective (trans same (dropLength at))) (keepElem differs at found))
   where
-    ||| x と異なる番号が universe にあるなら、その番号は universe から x を除いた列にもある
+    ||| x と異なり universe にある番号は、universe から x を 1 つ除いた列にもある
     go : {ys : List Nat} -> All (\y => Not (x = y)) ys -> All (\y => Elem y universe) ys -> All (\y => Elem y (dropElem universe at)) ys
     go [] [] = []
     go (no :: nos) (e :: es) = keepElem (\equal => no (sym equal)) at e :: go nos es
 
-||| 完成形では、シールの番号の列を小さい順に戻すのに必要な交換の回数は偶数である
+||| 完成形でのシールの場所の番号の列では、needsOddSwaps が False である
 solvedIsEven : needsOddSwaps (numberStickers (toList Configuration.solved.edges)) = False
 solvedIsEven = Refl
 
@@ -360,7 +360,7 @@ solvedIsEven = Refl
 -- 有限個の面についての総当たり
 ------------------------------------------------------------
 
-||| 6 つの面のすべてで p が成り立つ
+||| 6 つの面のどれでも p が True かどうか
 public export
 checkFaces : (Face -> Bool) -> Bool
 checkFaces p = p U && (p D && (p R && (p L && (p F && p B))))
@@ -409,7 +409,7 @@ useSame (S _) Z     no  = absurd no
 useDifferent : (m, n : Nat) -> (m == n) = False -> Not (m = n)
 useDifferent m m no Refl = absurd (trans (sym (same m)) no)
   where
-    ||| どの自然数も、自分自身と == で比べると True になる
+    ||| どの自然数 k でも、k == k は True である
     same : (k : Nat) -> (k == k) = True
     same Z     = Refl
     same (S k) = same k
@@ -418,7 +418,8 @@ useDifferent m m no Refl = absurd (trans (sym (same m)) no)
 -- 面を 90 度回すことは、番号の入れ替え 6 回と同じ
 ------------------------------------------------------------
 
-||| 面を 90 度回すと、シールが 1 つずつ進む 4 か所の輪。もう 1 つの輪は、同じピースのもう 1 枚が作る
+||| face を反時計回りに 90 度回したとき、face を向くシールが順に移っていく 4 か所のシールの場所。
+||| 最後の場所のシールは先頭の場所へ移る
 listRing : Face -> List EdgeState
 listRing U = [(U, F), (U, R), (U, B), (U, L)]
 listRing D = [(D, F), (D, L), (D, B), (D, R)]
@@ -427,25 +428,27 @@ listRing L = [(L, U), (L, B), (L, D), (L, F)]
 listRing F = [(F, U), (F, L), (F, D), (F, R)]
 listRing B = [(B, U), (B, R), (B, D), (B, L)]
 
-||| 輪を 1 つ進めることは、入れ替え 3 回と同じ
+||| 4 つの番号 p、q、r、s について、p を q に、q を r に、r を s に、s を p に付け替えることを、
+||| 2 つの番号の付け替えの列で表したもの
 splitRing : List Nat -> List (Nat, Nat)
 splitRing [p, q, r, s] = [(r, s), (q, r), (p, q)]
 splitRing _            = []
 
-||| 面を 90 度回すことに当たる、番号の入れ替え 6 回の列。2 つの輪をそれぞれ入れ替え 3 回に分ける
+||| face を反時計回りに 90 度回したときの、シールの場所の番号の変わり方を、2 つの番号の付け替えの列で表したもの
 ringSwaps : Face -> List (Nat, Nat)
 ringSwaps face = splitRing (map numberPlace (listRing face)) ++ splitRing (map (numberPlace . swap) (listRing face))
 
-||| 入れ替えの列を、先頭から順に番号に行う
+||| 番号 v に、付け替えの列を先頭から順に行った結果
 swapNumbers : List (Nat, Nat) -> Nat -> Nat
 swapNumbers []              v = v
 swapNumbers ((u, w) :: ss) v = swapNumbers ss (swapNumber u w v)
 
-||| 面 f を 90 度回した後の場所 (a, b) の番号が、もとの番号に ringSwaps f の入れ替えを行った結果と等しい
+||| シールの場所 (a, b) の番号に ringSwaps f の付け替えを行った結果が、
+||| f を反時計回りに 90 度回したあとの場所の番号と等しいとき True
 checkTurn : Face -> Face -> Face -> Bool
 checkTurn f a b = ((numberPlace (rotateEdge f (a, b))) == (swapNumbers (ringSwaps f) (numberPlace (a, b))))
 
-||| どの面を 90 度回しても、どの場所の番号も、ringSwaps の入れ替えを行ったときと同じように変わる
+||| どの面 f と、どの面の組 (a, b) についても、checkTurn f a b が True である
 turnIsSwaps : checkFaces (\f => checkFaces (\a => checkFaces (\b => Preservation.checkTurn f a b))) = True
 turnIsSwaps = Refl
 
@@ -453,11 +456,11 @@ turnIsSwaps = Refl
 -- 番号の入れ替えを続けて行う
 ------------------------------------------------------------
 
-||| universe の番号がすべて列 xs にある
+||| universe のどの番号も列 xs にある
 Full : (universe, xs : List Nat) -> Type
 Full universe xs = {u : Nat} -> Elem u universe -> Elem u xs
 
-||| u、w、v がすべて列にあるなら、u と w を入れ替えたときの v の移り先も列にある
+||| u、w、v がどれも列にあるなら、v に u と w の付け替えを行った結果も列にある
 swapStays : (u, w, v : Nat) -> {numbers : List Nat} -> Elem u numbers -> Elem w numbers -> Elem v numbers -> Elem (swapNumber u w v) numbers
 swapStays u w v hasU hasW hasV with (decEq v u)
   _ | Yes _ = hasW
@@ -465,23 +468,23 @@ swapStays u w v hasU hasW hasV with (decEq v u)
     _ | Yes _ = hasU
     _ | No _  = hasV
 
-||| u と w が universe にあるなら、列で u と w を入れ替えても、universe の番号はすべて列にあるままである
+||| u と w が universe にあるなら、列のどの番号に u と w の付け替えを行っても、universe のどの番号も列にあるままである
 mapKeepsFull : (u, w : Nat) -> {universe : List Nat} -> Elem u universe -> Elem w universe -> {xs : List Nat} -> Full universe xs -> Full universe (map (swapNumber u w) xs)
 mapKeepsFull u w hasU hasW full {u = v} hasV =
   replace {p = \n => Elem n (map (swapNumber u w) xs)} (swapTwice u w v)
     (elemMap (swapNumber u w) (full (swapStays u w v hasU hasW hasV)))
 
-||| 入れ替え (u, w) が使える。u と w は異なり、どちらも universe にある
+||| 付け替え (u, w) の u と w が異なり、どちらも universe にある
 data Usable : (universe : List Nat) -> (Nat, Nat) -> Type where
   MkUsable : Not (u = w) -> Elem u universe -> Elem w universe -> Usable universe (u, w)
 
-||| 重複がなく universe の番号をすべて含む列に、使える入れ替えの列を行うことは、
-||| 入れ替えと同じ回数の交換である
+||| 重複がなく universe のどの番号も含む列について、列のどの番号にも Usable な付け替えの列 ss を行うことは、
+||| ss の長さと同じ回数の位置の交換である
 doSwaps : {universe : List Nat} -> (ss : List (Nat, Nat)) -> All (Usable universe) ss -> {xs : List Nat} -> Distinct xs -> Full universe xs ->
           Swaps (length ss) xs (map (swapNumbers ss) xs)
 doSwaps [] _ _ _ = rewrite mapId xs in Done
   where
-    ||| 入れ替えのない列で番号を移しても、列は変わらない
+    ||| 空の付け替えの列を行っても、番号の列は変わらない
     mapId : (ys : List Nat) -> map (swapNumbers []) ys = ys
     mapId [] = Refl
     mapId (y :: ys) = cong (y ::) (mapId ys)
@@ -490,29 +493,29 @@ doSwaps ((u, w) :: ss) (MkUsable different hasU hasW :: usable) distinct full =
   Next (swapByNumbers u w different distinct (full hasU) (full hasW))
        (doSwaps ss usable (mapKeepsDistinct u w distinct) (mapKeepsFull u w hasU hasW full))
 
-||| 重複のない列に入れ替えの列を行っても、重複のないままである
+||| 重複のない列のどの番号に付け替えの列を行っても、重複のないままである
 listKeepsDistinct : (ss : List (Nat, Nat)) -> {xs : List Nat} -> Distinct xs -> Distinct (map (swapNumbers ss) xs)
 listKeepsDistinct [] distinct = rewrite mapId xs in distinct
   where
-    ||| 入れ替えのない列で番号を移しても、列は変わらない
+    ||| 空の付け替えの列を行っても、番号の列は変わらない
     mapId : (ys : List Nat) -> map (swapNumbers []) ys = ys
     mapId [] = Refl
     mapId (y :: ys) = cong (y ::) (mapId ys)
 listKeepsDistinct ((u, w) :: ss) distinct =
   rewrite sym (mapFusion (swapNumbers ss) (swapNumber u w) xs) in listKeepsDistinct ss (mapKeepsDistinct u w distinct)
 
-||| universe の中で使える交換の並びを列に行っても、universe の番号はすべて列に残る
+||| universe のどの番号も含む列のどの番号に Usable な付け替えの列を行っても、universe のどの番号も含むままである
 listKeepsFull : {universe : List Nat} -> (ss : List (Nat, Nat)) -> All (Usable universe) ss -> {xs : List Nat} -> Full universe xs -> Full universe (map (swapNumbers ss) xs)
 listKeepsFull [] _ full = rewrite mapId xs in full
   where
-    ||| 入れ替えのない列で番号を移しても、列は変わらない
+    ||| 空の付け替えの列を行っても、番号の列は変わらない
     mapId : (ys : List Nat) -> map (swapNumbers []) ys = ys
     mapId [] = Refl
     mapId (y :: ys) = cong (y ::) (mapId ys)
 listKeepsFull ((u, w) :: ss) (MkUsable _ hasU hasW :: usable) full =
   rewrite sym (mapFusion (swapNumbers ss) (swapNumber u w) xs) in listKeepsFull ss usable (mapKeepsFull u w hasU hasW full)
 
-||| elem の計算を途中から続けた結果が True なら、それまでの結果が True か、n が xs にある
+||| elem の計算を途中の値 acc から続けた結果が True なら、acc が True か、n が xs にある
 useElemFrom : (n : Nat) -> (acc : Lazy Bool) -> (xs : List Nat) ->
               force (foldl (\found, x => force found || (n == x)) acc xs) = True -> Either (force acc = True) (Elem n xs)
 useElemFrom n acc [] yes = Left yes
@@ -528,11 +531,11 @@ useHas n xs yes = case useElemFrom n False xs yes of
   Left no     => absurd no
   Right found => found
 
-||| 2 つの番号が異なり、どちらも universe にある
+||| 付け替え (u, w) の u と w が異なり、どちらも universe にあるかどうか
 isUsable : (universe : List Nat) -> (Nat, Nat) -> Bool
 isUsable universe (u, w) = not ((u == w)) && (elem u universe && elem w universe)
 
-||| 並べた番号の組が、どれも isUsable を満たす
+||| 付け替えの列のどれもが isUsable を満たすかどうか
 areUsable : (universe : List Nat) -> List (Nat, Nat) -> Bool
 areUsable universe []        = True
 areUsable universe (s :: ss) = isUsable universe s && areUsable universe ss
@@ -542,7 +545,7 @@ useNot : {p : Bool} -> not p = True -> p = False
 useNot {p = False} _ = Refl
 useNot {p = True} no = absurd no
 
-||| areUsable が True なら、どの組も universe の中で交換に使える
+||| areUsable universe ss が True なら、ss のどの付け替えも Usable である
 useUsable : (universe : List Nat) -> (ss : List (Nat, Nat)) -> areUsable universe ss = True -> All (Usable universe) ss
 useUsable universe [] _ = []
 useUsable universe ((u, w) :: ss) yes =
@@ -551,15 +554,15 @@ useUsable universe ((u, w) :: ss) yes =
   in MkUsable (useDifferent u w (useNot (andLeft this))) (useHas u universe (andLeft both)) (useHas w universe (andRight {p = elem u universe} both))
      :: useUsable universe ss (andRight {p = isUsable universe (u, w)} yes)
 
-||| どの面でも、90 度回すときの交換の組は、どれも完成形の番号どうしで、2 つが異なる
+||| どの面でも、ringSwaps の付け替えは、完成形でのシールの場所の番号の中で areUsable を満たす
 ringsAreUsable : checkFaces (\f => areUsable WellFormed.allNumbers (ringSwaps f)) = True
 ringsAreUsable = Refl
 
-||| 面を 90 度回すときの交換の組は、どれも完成形の番号の中で交換に使える
+||| ringSwaps f のどの付け替えも、完成形でのシールの場所の番号の中で Usable である
 usableRing : (f : Face) -> All (Usable WellFormed.allNumbers) (ringSwaps f)
 usableRing f = useUsable allNumbers (ringSwaps f) (useFaces (\g => areUsable WellFormed.allNumbers (ringSwaps g)) ringsAreUsable f)
 
-||| 面を 90 度回すときの番号の交換は 6 回である
+||| ringSwaps の付け替えは、どの面でも 6 個である
 sixSwaps : (f : Face) -> length (ringSwaps f) = 6
 sixSwaps U = Refl
 sixSwaps D = Refl
@@ -572,14 +575,14 @@ sixSwaps B = Refl
 -- 面を 90 度回しても偶奇は変わらない
 ------------------------------------------------------------
 
-||| 面を 90 度回した後のシールの場所の番号は、回す前の番号に、その面の交換を順に行ったものと同じ
+||| シールの場所 e の番号に ringSwaps f の付け替えを行うと、f を反時計回りに 90 度回したあとの場所の番号になる
 numberTurned : (f : Face) -> (e : EdgeState) -> numberPlace (rotateEdge f e) = swapNumbers (ringSwaps f) (numberPlace e)
 numberTurned f (a, b) =
   useSame _ _ (useFaces (\y => checkTurn f a y)
               (useFaces (\x => checkFaces (\y => checkTurn f x y))
               (useFaces (\g => checkFaces (\x => checkFaces (\y => checkTurn g x y))) turnIsSwaps f) a) b)
 
-||| エッジピースの 2 枚のシールの順を入れ替えてから回しても、回してから入れ替えても、結果は同じ
+||| f を反時計回りに 90 度回す前と後のどちらでシールを書く順を入れ替えても、エッジピースの状態は同じになる
 turnSwapped : (f : Face) -> (e : EdgeState) -> swap (rotateEdge f e) = rotateEdge f (swap e)
 turnSwapped f (a, b) with (f == a) | (f == b)
   _ | True  | True  = Refl
@@ -587,7 +590,8 @@ turnSwapped f (a, b) with (f == a) | (f == b)
   _ | False | True  = Refl
   _ | False | False = Refl
 
-||| 面を 90 度回した後の番号の列は、回す前の列のどの番号にも、その面の交換を順に行ったものと同じ
+||| エッジピースの列 es を f で反時計回りに 90 度回したあとのシールの場所の番号の列は、
+||| 回す前の番号の列のどの番号にも ringSwaps f の付け替えを行った列と等しい
 numberAllTurned : (f : Face) -> (es : List EdgeState) -> numberStickers (map (rotateEdge f) es) = map (swapNumbers (ringSwaps f)) (numberStickers es)
 numberAllTurned f [] = Refl
 numberAllTurned f (e :: es) =
@@ -596,13 +600,15 @@ numberAllTurned f (e :: es) =
   rewrite numberTurned f (swap e) in
   rewrite numberAllTurned f es in Refl
 
-||| エッジピースの 24 枚のシールの番号に重複がなく、完成形の番号がすべてそろっている
+||| エッジピースの列 es で、24 か所のシールの場所にシールが 1 枚ずつある。
+||| シールの場所の番号の列に重複がなく、完成形でのどの番号も含むことで表す
 record Arranged (es : List EdgeState) where
   constructor MkArranged
   distinct : Distinct (numberStickers es)
   full     : Full WellFormed.allNumbers (numberStickers es)
 
-||| 面を 90 度回すことは、交換 6 回でできる
+||| Arranged を満たすエッジピースの列では、f を反時計回りに 90 度回す前と後のシールの場所の番号の列が、
+||| 位置の交換 6 回で移る
 quarterIsSixSwaps : (f : Face) -> (es : List EdgeState) -> Arranged es ->
                     Swaps 6 (numberStickers es) (numberStickers (map (rotateEdge f) es))
 quarterIsSixSwaps f es arranged =
@@ -610,7 +616,7 @@ quarterIsSixSwaps f es arranged =
   replace {p = \n => Swaps n (numberStickers es) (map (swapNumbers (ringSwaps f)) (numberStickers es))} (sixSwaps f)
     (doSwaps (ringSwaps f) (usableRing f) arranged.distinct (arranged.full))
 
-||| 面を 90 度回しても、シールの番号に重複がなく、すべてそろっていることは変わらない
+||| Arranged を満たすエッジピースの列は、f を反時計回りに 90 度回したあとも Arranged を満たす
 quarterKeepsArranged : (f : Face) -> (es : List EdgeState) -> Arranged es -> Arranged (map (rotateEdge f) es)
 quarterKeepsArranged f es arranged = MkArranged
   (rewrite numberAllTurned f es in listKeepsDistinct (ringSwaps f) arranged.distinct)
@@ -620,17 +626,17 @@ quarterKeepsArranged f es arranged = MkArranged
 -- 配置の条件から、24 か所にシールが 1 枚ずつあることを示す
 ------------------------------------------------------------
 
-||| 番号から場所に戻す
+||| シールの場所の番号から、その場所を求める。numberPlace の逆である
 getPlace : Nat -> EdgeState
 getPlace n = go n (listStickerPlaces (toList Configuration.solved.edges))
   where
-    ||| 場所の列の n 番目を返す。列が短すぎるときは (U, U) を返す
+    ||| 場所の列の n 番目の場所。列が短すぎるときは (U, U) を返す
     go : Nat -> List EdgeState -> EdgeState
     go _     []        = (U, U)
     go Z     (p :: _)  = p
     go (S n) (_ :: ps) = go n ps
 
-||| 面の番号。0 から 5 まで
+||| 面の番号。U、D、R、L、F、B の順に 0 から 5 である
 numberFace : Face -> Nat
 numberFace U = 0
 numberFace D = 1
@@ -639,7 +645,7 @@ numberFace L = 3
 numberFace F = 4
 numberFace B = 5
 
-||| 番号から面に戻す。5 以上の番号は B にする
+||| 番号から面を求める。numberFace の逆で、5 以上の番号は B にする
 getFace : Nat -> Face
 getFace 0 = U
 getFace 1 = D
@@ -648,7 +654,7 @@ getFace 3 = L
 getFace 4 = F
 getFace _ = B
 
-||| 面を番号にしてから面に戻すと、元の面になる
+||| 面を numberFace で番号にし、getFace で戻すと、もとの面になる
 getBack : (face : Face) -> getFace (numberFace face) = face
 getBack U = Refl
 getBack D = Refl
@@ -657,7 +663,7 @@ getBack L = Refl
 getBack F = Refl
 getBack B = Refl
 
-||| 2 つの面の番号が等しい
+||| 2 つの面が同じかどうかを、numberFace の番号で比べる
 isSameFace : Face -> Face -> Bool
 isSameFace a b = ((numberFace a) == (numberFace b))
 
@@ -665,11 +671,11 @@ isSameFace a b = ((numberFace a) == (numberFace b))
 useSameFace : (a, b : Face) -> isSameFace a b = True -> a = b
 useSameFace a b yes = trans (sym (getBack a)) (trans (cong getFace (useSame _ _ yes)) (getBack b))
 
-||| 2 つの面が同じ辺を共有するなら、その場所の番号から getPlace で戻すと、元の 2 つの面になる
+||| a と b が同じ辺を共有しないか、シールの場所 (a, b) の番号を getPlace で戻すと (a, b) になるとき True
 checkBack : Face -> Face -> Bool
 checkBack a b = not (shareEdge (a, b)) || (let p = getPlace (numberPlace (a, b)) in isSameFace (fst p) a && isSameFace (snd p) b)
 
-||| どの 2 つの面についても checkBack が成り立つ
+||| どの面の組 (a, b) についても、checkBack a b が True である
 backWorks : checkFaces (\a => checkFaces (\b => checkBack a b)) = True
 backWorks = Refl
 
@@ -677,7 +683,7 @@ backWorks = Refl
 pairSame : (p : (Face, Face)) -> fst p = a -> snd p = b -> p = (a, b)
 pairSame (_, _) Refl Refl = Refl
 
-||| 同じ辺を共有する 2 つの面は、場所の番号から getPlace で戻すと、元の 2 つの面になる
+||| 同じ辺を共有する面の組 e では、シールの場所の番号を getPlace で戻すと e になる
 useBack : (e : EdgeState) -> shareEdge e = True -> getPlace (numberPlace e) = e
 useBack (a, b) valid =
   let this = useFaces (checkBack a) (useFaces (\x => checkFaces (\y => checkBack x y)) backWorks a) b
@@ -686,11 +692,11 @@ useBack (a, b) valid =
        (useSameFace _ a (andLeft both))
        (useSameFace _ b (andRight {p = isSameFace (fst (getPlace (numberPlace (a, b)))) a} both))
 
-||| 同じ辺を共有する 2 つの面の組どうしで、場所の番号が同じなら、組も同じである
+||| 同じ辺を共有する面の組 d と e で、シールの場所の番号が等しいなら、d と e は等しい
 sameNumberSamePlace : (d, e : EdgeState) -> shareEdge d = True -> shareEdge e = True -> numberPlace d = numberPlace e -> d = e
 sameNumberSamePlace d e validD validE same = trans (sym (useBack d validD)) (trans (cong getPlace same) (useBack e validE))
 
-||| どの面も、自分自身と等しい
+||| どの面 a でも、a == a は True である
 checkFaceSelf : (a : Face) -> (a == a) = True
 checkFaceSelf U = Refl
 checkFaceSelf D = Refl
@@ -699,24 +705,24 @@ checkFaceSelf L = Refl
 checkFaceSelf F = Refl
 checkFaceSelf B = Refl
 
-||| エッジピースの場所は、自分自身と等しい
+||| エッジピースの状態 e は、== で比べて自分自身と同じ場所にある
 samePlaceSelf : (e : EdgeState) -> (MkEdgePlace e == MkEdgePlace e) = True
 samePlaceSelf (a, b) = rewrite checkFaceSelf a in rewrite checkFaceSelf b in Refl
 
-||| 2 枚のシールの順を入れ替えても、エッジピースの場所は同じである
+||| エッジピースの状態でシールを書く順を入れ替えても、ピースの場所は変わらない
 samePlaceSwapped : (e : EdgeState) -> (MkEdgePlace e == MkEdgePlace (swap e)) = True
 samePlaceSwapped (a, b) = rewrite checkFaceSelf a in rewrite checkFaceSelf b in orTrue ((a == b) && Delay (b == a))
   where
-    ||| p が True でも False でも、p || True の結果は True である
+    ||| p || True は、p によらず True である
     orTrue : (p : Bool) -> (p || Delay True) = True
     orTrue True = Refl
     orTrue False = Refl
 
-||| (a, b) が同じ辺を共有するなら、(b, a) も同じ辺を共有する
+||| (a, b) が同じ辺を共有しないか、(b, a) も同じ辺を共有するとき True
 checkSwapped : Face -> Face -> Bool
 checkSwapped a b = not (shareEdge (a, b)) || shareEdge (b, a)
 
-||| 同じ辺を共有する 2 つの面は、順を入れ替えても同じ辺を共有する
+||| 同じ辺を共有する面の組は、順を入れ替えても同じ辺を共有する
 swappedShares : (e : EdgeState) -> shareEdge e = True -> shareEdge (swap e) = True
 swappedShares (a, b) valid =
   useImplied valid (useFaces (checkSwapped a) (useFaces (\x => checkFaces (checkSwapped x)) Refl a) b)
@@ -725,16 +731,16 @@ swappedShares (a, b) valid =
 -- 標準ライブラリの all, elem, toList を、列の要素ごとの事実に直す
 ------------------------------------------------------------
 
-||| Vect の foldr の中で使う foldrImpl では、最後に g を行う処理を外に出せる
+||| Vect の toList を計算で扱うための補題。foldrImpl f e g xs は g (foldrImpl f e id xs) と等しい
 moveOut : (f : a -> b -> b) -> (e : b) -> (g : b -> b) -> (xs : Vect n a) -> foldrImpl f e g xs = g (foldrImpl f e Prelude.id xs)
 moveOut f e g [] = Refl
 moveOut f e g (x :: xs) = trans (moveOut f e (g . f x) xs) (sym (cong g (moveOut f e (id . f x) xs)))
 
-||| x :: xs をリストにすると、x の後に、xs をリストにしたものが続く
+||| x :: xs をリストにすると、x のあとに、xs をリストにしたものが続く
 toListCons : (x : a) -> (xs : Vect n a) -> toList (x :: xs) = x :: toList xs
 toListCons x xs = moveOut (::) [] (Prelude.id . (x ::)) xs
 
-||| map してからリストにしても、リストにしてから map しても、結果は同じ
+||| Vect を map してからリストにしても、リストにしてから map しても、結果は同じである
 toListMap : (f : a -> b) -> (xs : Vect n a) -> toList (map f xs) = map f (toList xs)
 toListMap f [] = Refl
 toListMap f (x :: xs) =
@@ -745,8 +751,7 @@ toListLength : (xs : Vect n a) -> length (toList xs) = n
 toListLength [] = Refl
 toListLength (x :: xs) = rewrite toListCons x xs in cong S (toListLength xs)
 
-||| all の計算を途中から続けた結果が True なら、それまでの結果も True で、
-||| xs のどの要素でも p が True になる
+||| all の計算を途中の値 acc から続けた結果が True なら、acc は True で、xs のどの要素でも p が True である
 useAllFrom : (p : a -> Bool) -> (acc : Lazy Bool) -> (xs : Vect n a) ->
              force (foldl (\done, x => force done && p x) acc xs) = True -> (force acc = True, All (\x => p x = True) (toList xs))
 useAllFrom p acc [] yes = (yes, [])
@@ -754,7 +759,7 @@ useAllFrom p acc (x :: xs) yes =
   let (both, rest) = useAllFrom p (force acc && p x) xs yes
   in (andLeft both, rewrite toListCons x xs in andRight {p = force acc} both :: rest)
 
-||| all p xs が True なら、xs のどの要素でも p が True になる
+||| all p xs が True なら、xs のどの要素でも p が True である
 useAll : (p : a -> Bool) -> (xs : Vect n a) -> all p xs = True -> All (\x => p x = True) (toList xs)
 useAll p xs yes = snd (useAllFrom p True xs yes)
 
@@ -768,8 +773,7 @@ orRight : {p, q : Bool} -> (p || q) = False -> q = False
 orRight {p = False} no = no
 orRight {p = True} no = absurd no
 
-||| elem の計算を途中から続けた結果が False なら、それまでの結果も False で、
-||| ys のどの要素も x と等しくない
+||| elem の計算を途中の値 acc から続けた結果が False なら、acc は False で、ys のどの要素も x と == で等しくない
 useNoneFrom : Eq a => (x : a) -> (acc : Lazy Bool) -> (ys : List a) ->
               force (foldl (\found, y => force found || (x == y)) acc ys) = False -> (force acc = False, All (\y => (x == y) = False) ys)
 useNoneFrom x acc [] no = (no, [])
@@ -777,7 +781,7 @@ useNoneFrom x acc (y :: ys) no =
   let (both, rest) = useNoneFrom x (force acc || (x == y)) ys no
   in (orLeft both, orRight {p = force acc} both :: rest)
 
-||| elem x ys が False なら、ys のどの要素も x と等しくない
+||| elem x ys が False なら、ys のどの要素も x と == で等しくない
 useNone : Eq a => (x : a) -> (ys : List a) -> elem x ys = False -> All (\y => (x == y) = False) ys
 useNone x ys no = snd (useNoneFrom x False ys no)
 
@@ -785,7 +789,7 @@ useNone x ys no = snd (useNoneFrom x False ys no)
 -- 配置の条件から、24 枚のシールの番号に重複がないことを示す
 ------------------------------------------------------------
 
-||| エッジピースの 2 枚のシールがある面が、同じ辺を共有する
+||| エッジピースの状態 e の 2 枚のシールが、同じ辺を共有する 2 つの面を向いている
 Shares : EdgeState -> Type
 Shares e = shareEdge e = True
 
@@ -793,68 +797,70 @@ Shares e = shareEdge e = True
 falseNotTrue : {p : Bool} -> p = True -> p = False -> Void
 falseNotTrue yes no = absurd (trans (sym yes) no)
 
-||| シールが同じ辺を共有する 2 つのエッジピースが別の場所にあれば、
-||| それぞれの 1 枚目のシールの場所の番号は異なる
+||| 同じ辺を共有する面を向く 2 つのエッジピース d と e が別の場所にあれば、
+||| d の先に書いたシールと e の先に書いたシールは、シールの場所の番号が異なる
 apart : (d, e : EdgeState) -> Shares d -> Shares e -> (MkEdgePlace d == MkEdgePlace e) = False -> Not (numberPlace d = numberPlace e)
 apart d e validD validE different same =
   falseNotTrue (samePlaceSelf d) (rewrite sameNumberSamePlace d e validD validE same in
     replace {p = \x => (MkEdgePlace x == MkEdgePlace e) = False} (sameNumberSamePlace d e validD validE same) different)
 
-||| 組の順を 2 回入れ替えると、元に戻る
+||| 組の順を 2 回入れ替えると、もとに戻る
 swapBack : (e : EdgeState) -> swap (swap e) = e
 swapBack (a, b) = Refl
 
-||| シールが同じ辺を共有する 2 つのエッジピース d と e が別の場所にあれば、
-||| d の 1 枚目と e の 2 枚目のシールの場所の番号は異なる
+||| 同じ辺を共有する面を向く 2 つのエッジピース d と e が別の場所にあれば、
+||| d の先に書いたシールと e の後に書いたシールは、シールの場所の番号が異なる
 apartSwapped : (d, e : EdgeState) -> Shares d -> Shares e -> (MkEdgePlace d == MkEdgePlace e) = False -> Not (numberPlace d = numberPlace (swap e))
 apartSwapped d e validD validE different same =
   let equal = sameNumberSamePlace d (swap e) validD (swappedShares e validE) same
       e'    = trans (sym (swapBack e)) (cong swap (sym equal))
   in falseNotTrue (samePlaceSwapped d) (replace {p = \x => (MkEdgePlace d == MkEdgePlace x) = False} e' different)
 
-||| 順を入れ替えた組どうしが等しければ、元の組も等しい
+||| 順を入れ替えた組どうしが等しければ、もとの組も等しい
 swapInjects : (d, e : EdgeState) -> swap d = swap e -> d = e
 swapInjects d e same = trans (sym (swapBack d)) (trans (cong swap same) (swapBack e))
 
-||| シールが同じ辺を共有する 2 つのエッジピースが別の場所にあれば、
-||| それぞれの 2 枚目のシールの場所の番号は異なる
+||| 同じ辺を共有する面を向く 2 つのエッジピース d と e が別の場所にあれば、
+||| d の後に書いたシールと e の後に書いたシールは、シールの場所の番号が異なる
 apartBoth : (d, e : EdgeState) -> Shares d -> Shares e -> (MkEdgePlace d == MkEdgePlace e) = False -> Not (numberPlace (swap d) = numberPlace (swap e))
 apartBoth d e validD validE different same =
   let equal = swapInjects d e (sameNumberSamePlace (swap d) (swap e) (swappedShares d validD) (swappedShares e validE) same)
   in apart d e validD validE different (cong numberPlace equal)
 
-||| シールが同じ辺を共有する 2 つのエッジピース d と e が別の場所にあれば、
-||| d の 2 枚目と e の 1 枚目のシールの場所の番号は異なる
+||| 同じ辺を共有する面を向く 2 つのエッジピース d と e が別の場所にあれば、
+||| d の後に書いたシールと e の先に書いたシールは、シールの場所の番号が異なる
 apartFirst : (d, e : EdgeState) -> Shares d -> Shares e -> (MkEdgePlace d == MkEdgePlace e) = False -> Not (numberPlace (swap d) = numberPlace e)
 apartFirst d e validD validE different same =
   apartSwapped d e validD validE different
     (cong numberPlace (trans (sym (swapBack d)) (cong swap (sameNumberSamePlace (swap d) e (swappedShares d validD) validE same))))
 
-||| (a, b) が同じ辺を共有するなら、(a, b) と (b, a) の場所の番号は異なる
+||| (a, b) が同じ辺を共有しないか、シールの場所 (a, b) と (b, a) の番号が異なるとき True
 checkOwn : Face -> Face -> Bool
 checkOwn a b = not (shareEdge (a, b)) || not (((numberPlace (a, b)) == (numberPlace (b, a))))
 
-||| シールが同じ辺を共有するエッジピースでは、2 枚のシールの場所の番号は異なる
+||| 同じ辺を共有する面を向くエッジピースでは、2 枚のシールの場所の番号が異なる
 ownApart : (e : EdgeState) -> Shares e -> Not (numberPlace e = numberPlace (swap e))
 ownApart (a, b) valid =
   useDifferent _ _ (useNot (useImplied valid
     (useFaces (checkOwn a) (useFaces (\x => checkFaces (\y => checkOwn x y)) Refl a) b)))
 
-||| どのピースとも場所が違うエッジピースでは、1 枚目のシールの番号は、列のどのシールの番号とも異なる
+||| d と es のピースがどれも同じ辺を共有する面を向き、d が es のどのピースとも別の場所にあれば、
+||| d の先に書いたシールの場所の番号は、es のどのシールの場所の番号とも異なる
 firstNew : (d : EdgeState) -> Shares d -> (es : List EdgeState) -> All Shares es ->
            All (\y => (MkEdgePlace d == y) = False) (map MkEdgePlace es) -> All (\n => Not (numberPlace d = n)) (numberStickers es)
 firstNew d validD [] _ _ = []
 firstNew d validD (e :: es) (valid :: valids) (no :: nos) =
   apart d e validD valid no :: apartSwapped d e validD valid no :: firstNew d validD es valids nos
 
-||| どのピースとも場所が違うエッジピースでは、2 枚目のシールの番号は、列のどのシールの番号とも異なる
+||| d と es のピースがどれも同じ辺を共有する面を向き、d が es のどのピースとも別の場所にあれば、
+||| d の後に書いたシールの場所の番号は、es のどのシールの場所の番号とも異なる
 secondNew : (d : EdgeState) -> Shares d -> (es : List EdgeState) -> All Shares es ->
             All (\y => (MkEdgePlace d == y) = False) (map MkEdgePlace es) -> All (\n => Not (numberPlace (swap d) = n)) (numberStickers es)
 secondNew d validD [] _ _ = []
 secondNew d validD (e :: es) (valid :: valids) (no :: nos) =
   apartFirst d e validD valid no :: apartBoth d e validD valid no :: secondNew d validD es valids nos
 
-||| 場所に重複のないエッジピースの列では、シールの番号にも重複がない
+||| どれも同じ辺を共有する面を向くエッジピースの列で、ピースの場所に重複がなければ、シールの場所の番号にも重複がない
 numbersDistinct : (es : List EdgeState) -> All Shares es -> hasNoDuplicates (map MkEdgePlace es) = True -> Distinct (numberStickers es)
 numbersDistinct [] _ _ = []
 numbersDistinct (e :: es) (valid :: valids) yes =
@@ -862,33 +868,32 @@ numbersDistinct (e :: es) (valid :: valids) yes =
       rest = andRight {p = not (elem (MkEdgePlace e) (map MkEdgePlace es))} yes
   in (ownApart e valid :: firstNew e valid es valids new) :: secondNew e valid es valids new :: numbersDistinct es valids rest
 
-||| 面 a と b が同じ辺を共有するとき、シールの場所 (a, b) の番号が、完成形での番号の列にあるかを調べる
+||| (a, b) が同じ辺を共有しないか、シールの場所 (a, b) の番号が完成形でのシールの場所の番号のどれかであるとき True
 checkKnown : Face -> Face -> Bool
 checkKnown a b = not (shareEdge (a, b)) || elem (numberPlace (a, b)) allNumbers
 
-||| エッジピースのシールの場所の番号は、完成形での番号の列にある
+||| 同じ辺を共有する面の組 e のシールの場所の番号は、完成形でのシールの場所の番号のどれかである
 numberKnown : (e : EdgeState) -> Shares e -> Elem (numberPlace e) WellFormed.allNumbers
 numberKnown (a, b) valid = useHas _ _ (useImplied valid
     (useFaces (checkKnown a) (useFaces (\x => checkFaces (\y => checkKnown x y)) Refl a) b))
 
-||| エッジピースの列のどのシールの番号も、完成形での番号の列にある
+||| どれも同じ辺を共有する面を向くエッジピースの列では、どのシールの場所の番号も、完成形での番号のどれかである
 numbersKnown : (es : List EdgeState) -> All Shares es -> All (\n => Elem n WellFormed.allNumbers) (numberStickers es)
 numbersKnown [] _ = []
 numbersKnown (e :: es) (valid :: valids) =
   numberKnown e valid :: numberKnown (swap e) (swappedShares e valid) :: numbersKnown es valids
 
-||| 2 倍した数
+||| 自然数を 2 倍した数
 double : Nat -> Nat
 double Z = Z
 double (S n) = S (S (double n))
 
-||| シールの番号の列の長さは、エッジピースの個数の 2 倍である
+||| シールの場所の番号の列の長さは、エッジピースの個数の 2 倍である
 numbersLength : (es : List EdgeState) -> length (numberStickers es) = double (length es)
 numbersLength [] = Refl
 numbersLength (e :: es) = cong (S . S) (numbersLength es)
 
-||| 12 個のエッジピースの場所に重複がなく、どのピースも同じ辺を共有する 2 つの面にあれば、
-||| シールがある 24 か所に、シールが 1 枚ずつある
+||| 12 個のエッジピースがどれも同じ辺を共有する面を向き、ピースの場所に重複がなければ、Arranged を満たす
 arrange : (edges : Vect 12 EdgeState) -> all WellFormed.shareEdge edges = True ->
           hasNoDuplicates (map MkEdgePlace (toList edges)) = True -> Arranged (toList edges)
 arrange edges fit noDuplicate =
@@ -901,12 +906,12 @@ arrange edges fit noDuplicate =
 -- 面を回しても、シールの交換の回数が偶数のままであること
 ------------------------------------------------------------
 
-||| どの値にも同じ結果を返す 2 つの関数は、列のすべての要素に使っても同じ結果になる
+||| どの値でも f と g の値が等しいなら、列の各要素に f を使っても g を使っても、結果の列は同じである
 mapPointwise : (f, g : a -> b) -> ((x : a) -> f x = g x) -> (xs : List a) -> map f xs = map g xs
 mapPointwise f g same [] = Refl
 mapPointwise f g same (x :: xs) = rewrite same x in cong (g x ::) (mapPointwise f g same xs)
 
-||| 偶数回の交換で start を goal にできる
+||| 位置の交換を偶数回続けて、列 start を列 goal にできる
 EvenSwaps : (start, goal : List Nat) -> Type
 EvenSwaps start goal = (times : Nat ** (isOdd times = False, Swaps times start goal))
 
@@ -914,7 +919,8 @@ EvenSwaps start goal = (times : Nat ** (isOdd times = False, Swaps times start g
 addSix : (n : Nat) -> isOdd n = False -> isOdd (6 + n) = False
 addSix n even = rewrite even in Refl
 
-||| 1 手は、90 度の回転を 1 回から 3 回続けたものなので、交換 6 回、12 回、18 回でできる
+||| Arranged を満たすエッジピースの列は、1 手回したあとも Arranged を満たし、
+||| 回す前と後のシールの場所の番号の列は、偶数回の位置の交換で移る
 moveIsEvenSwaps : (move : Move) -> (es : List EdgeState) -> Arranged es ->
                   (Arranged (map (turnBy move) es),
                    EvenSwaps (numberStickers es) (numberStickers (map (turnBy move) es)))
@@ -941,7 +947,8 @@ addEven Z n _ even = even
 addEven (S Z) n odd _ = absurd odd
 addEven (S (S m)) n evenM evenN = rewrite addEven m n (trans (sym (notInvolutive (isOdd m))) evenM) evenN in Refl
 
-||| 面を何回か回した結果は、偶数回の交換でも作れる
+||| エッジピースが Arranged を満たす状態では、moves の手を先頭から順に回す前と後のシールの場所の番号の列が、
+||| 偶数回の位置の交換で移る
 turnsAreEvenSwaps : (moves : List Move) -> (config : Configuration) -> Arranged (toList config.edges) ->
                     EvenSwaps (numberStickers (toList config.edges)) (numberStickers (toList (turnAll moves config).edges))
 turnsAreEvenSwaps [] config _ = (0 ** (Refl, Done))
@@ -953,33 +960,34 @@ turnsAreEvenSwaps (move :: moves) (MkConfiguration edges corners) arranged =
       (n ** (evenN, rest)) = turnsAreEvenSwaps moves (turn move (MkConfiguration edges corners)) (rewrite listed in next)
   in (m + n ** (addEven m n evenM evenN, joinSwaps first' rest))
 
-||| 偶数回の交換で移り合う 2 つの列では、元に戻すのに交換が奇数回必要かどうかが同じである
+||| 偶数回の位置の交換で移る 2 つの列は、needsOddSwaps の値が等しい
 flipNever : {start, goal : List Nat} -> EvenSwaps start goal -> needsOddSwaps start = needsOddSwaps goal
 flipNever (times ** (even, swaps)) = trans (flipBySwaps swaps)
   (trans (cong (\p => xor p (needsOddSwaps goal)) even) (xorFalseNeutral (needsOddSwaps goal)))
 
-||| 面を回して完成形にできる
+||| moves の手を先頭から順に回すと、状態 config が完成形になるような moves がある
 Solvable : Configuration -> Type
 Solvable config = (moves : List Move ** turnAll moves config = Configuration.solved)
 
-||| エッジピースのシールの交換 times 回で、完成形に戻せる
+||| エッジピースのシールの場所の番号の列を、位置の交換 times 回で、完成形での番号の列にできる
 SolvedBySwaps : (times : Nat) -> Configuration -> Type
 SolvedBySwaps times config = Swaps times (numberStickers (toList config.edges)) WellFormed.allNumbers
 
-||| エッジピースのシールがある 24 か所に、シールが 1 枚ずつある
+||| どのエッジピースも同じ辺を共有する面を向き、エッジピースの場所に重複がない
 EdgesFilled : Configuration -> Type
 EdgesFilled config = (all WellFormed.shareEdge config.edges = True, hasNoDuplicates (map MkEdgePlace (toList config.edges)) = True)
 
-||| 奇数でない数は偶数である
+||| 奇数でない自然数は偶数である
 evenIfNotOdd : (n : Nat) -> isOdd n = False -> isEven n = True
 evenIfNotOdd n notOdd = trans (sameAnswer n) (cong not notOdd)
   where
-    ||| isEven k の結果は、isOdd k の結果の否定と等しい
+    ||| isEven k は not (isOdd k) と等しい
     sameAnswer : (k : Nat) -> isEven k = not (isOdd k)
     sameAnswer Z     = Refl
     sameAnswer (S k) = cong not (sameAnswer k)
 
-||| 面を回して完成形にできる配置なら、交換の回数は偶数である
+||| evenEdgeSwaps の条件が、完成形にできるために必要であることを表す。
+||| EdgesFilled を満たし完成形にできる状態では、SolvedBySwaps の交換の回数は偶数である
 requireEvenSwaps : {config : Configuration} -> {times : Nat} ->
                    EdgesFilled config -> Solvable config -> SolvedBySwaps times config -> isEven times = True
 requireEvenSwaps (fit, noDuplicate) (moves ** done) swaps =
@@ -987,11 +995,11 @@ requireEvenSwaps (fit, noDuplicate) (moves ** done) swaps =
       toSolved = replace {p = \c => Swaps n (numberStickers (toList config.edges)) (numberStickers (toList c.edges))} done byTurns
   in evenIfNotOdd times (trans (keepParity swaps toSolved) even)
 
-||| needsOddEdgeSwaps の計算の結果は、実際の交換の回数が奇数かどうかと一致する
+||| needsOddEdgeSwaps config の値は、SolvedBySwaps の交換の回数が奇数かどうかと一致する
 matchSwapCount : {config : Configuration} -> {times : Nat} -> SolvedBySwaps times config -> isOdd times = needsOddEdgeSwaps config
 matchSwapCount swaps = trans (sym (dropFalse (isOdd times))) (sym (flipBySwaps swaps))
 
-||| 面を回しても、エッジピースのシールの交換の回数は偶数のままである
+||| config が WellFormed なら、1 手回したあとの状態も evenEdgeSwaps の条件を満たす
 turnKeepsEven : (move : Move) -> (config : Configuration) -> WellFormed config -> needsOddEdgeSwaps (turn move config) = False
 turnKeepsEven move (MkConfiguration edges corners) wellFormed =
   let (_, swaps) = moveIsEvenSwaps move (toList edges) (arrange edges wellFormed.edgesFit wellFormed.noDuplicateEdgePlaces)
@@ -1014,7 +1022,8 @@ edgePlaces = map WellFormed.numberEdgePlace (toList Configuration.solved.edges)
 cornerPlaces : List Nat
 cornerPlaces = map WellFormed.numberCornerPlace (toList Configuration.solved.corners)
 
-||| 面を 90 度回すと、コーナーピースが 1 つずつ進む 4 か所の輪
+||| face を反時計回りに 90 度回したとき、コーナーピースが順に移っていく 4 か所のコーナーピースの場所。
+||| 最後の場所のピースは先頭の場所へ移る
 listCornerRing : Face -> List CornerState
 listCornerRing U = [(U, F, L), (U, R, F), (U, B, R), (U, L, B)]
 listCornerRing D = [(D, F, R), (D, L, F), (D, B, L), (D, R, B)]
@@ -1023,45 +1032,47 @@ listCornerRing L = [(L, U, F), (L, B, U), (L, D, B), (L, F, D)]
 listCornerRing F = [(F, U, R), (F, L, U), (F, D, L), (F, R, D)]
 listCornerRing B = [(B, U, L), (B, R, U), (B, D, R), (B, L, D)]
 
-||| face を 90 度回したときにエッジピースが進む輪を、場所の番号の交換 3 回で表したもの
+||| face を反時計回りに 90 度回したときの、エッジピースの場所の番号の変わり方を、2 つの番号の付け替えの列で表したもの
 edgeRingSwaps : Face -> List (Nat, Nat)
 edgeRingSwaps face = splitRing (map WellFormed.numberEdgePlace (listRing face))
 
-||| face を 90 度回したときにコーナーピースが進む輪を、場所の番号の交換 3 回で表したもの
+||| face を反時計回りに 90 度回したときの、コーナーピースの場所の番号の変わり方を、2 つの番号の付け替えの列で表したもの
 cornerRingSwaps : Face -> List (Nat, Nat)
 cornerRingSwaps face = splitRing (map WellFormed.numberCornerPlace (listCornerRing face))
 
-||| 面 f を 90 度回した後のエッジピース (a, b) の場所の番号が、元の番号に輪の交換 3 回を行った結果と同じかを調べる
+||| エッジピースの状態 (a, b) の場所の番号に edgeRingSwaps f の付け替えを行った結果が、
+||| f を反時計回りに 90 度回したあとの場所の番号と等しいとき True
 checkEdgeTurn : Face -> Face -> Face -> Bool
 checkEdgeTurn f a b = ((numberEdgePlace (rotateEdge f (a, b))) == (swapNumbers (edgeRingSwaps f) (numberEdgePlace (a, b))))
 
-||| どの面を回すときも、どのエッジピースの状態でも、checkEdgeTurn の結果は True である
+||| どの面 f と、どの面の組 (a, b) についても、checkEdgeTurn f a b が True である
 edgeTurnWorks : checkFaces (\f => checkFaces (\a => checkFaces (\b => Preservation.checkEdgeTurn f a b))) = True
 edgeTurnWorks = Refl
 
-||| 時計回りのコーナーピース (a, b, c) について、面 f を 90 度回した後の場所の番号が、
-||| 元の番号に輪の交換 3 回を行った結果と同じかを調べる
+||| (a, b, c) が時計回りに並ばないか、その場所の番号に cornerRingSwaps f の付け替えを行った結果が、
+||| f を反時計回りに 90 度回したあとの場所の番号と等しいとき True
 checkCornerTurn : Face -> Face -> Face -> Face -> Bool
 checkCornerTurn f a b c = not (isClockwise (a, b, c)) ||
   ((numberCornerPlace (rotateCorner f (a, b, c))) == (swapNumbers (cornerRingSwaps f) (numberCornerPlace (a, b, c))))
 
-||| どの面を回すときも、どのコーナーピースの状態でも、checkCornerTurn の結果は True である
+||| どの面 f と、どの面の組 (a, b, c) についても、checkCornerTurn f a b c が True である
 cornerTurnWorks : checkFaces (\f => checkFaces (\a => checkFaces (\b => checkFaces (\c => Preservation.checkCornerTurn f a b c)))) = True
 cornerTurnWorks = Refl
 
-||| コーナーピースの 3 枚のシールが、同じ頂点を共有する 3 つの面に、時計回りの順にある
+||| コーナーピースの状態の 3 つの面が、同じ頂点を共有し、時計回りに並んでいる
 Clockwise3 : CornerState -> Type
 Clockwise3 corner = isClockwise corner = True
 
-||| 面 f を 90 度回した後のエッジピースの場所の番号は、元の番号に輪の交換 3 回を行った結果と等しい
+||| エッジピースの状態 e の場所の番号に edgeRingSwaps f の付け替えを行うと、
+||| f を反時計回りに 90 度回したあとの場所の番号になる
 edgeTurned : (f : Face) -> (e : EdgeState) -> numberEdgePlace (rotateEdge f e) = swapNumbers (edgeRingSwaps f) (numberEdgePlace e)
 edgeTurned f (a, b) =
   useSame _ _ (useFaces (\y => checkEdgeTurn f a y)
               (useFaces (\x => checkFaces (\y => checkEdgeTurn f x y))
               (useFaces (\g => checkFaces (\x => checkFaces (\y => checkEdgeTurn g x y))) edgeTurnWorks f) a) b)
 
-||| 時計回りのコーナーピースでは、面 f を 90 度回した後の場所の番号は、
-||| 元の番号に輪の交換 3 回を行った結果と等しい
+||| 時計回りに並ぶコーナーピースの状態 c の場所の番号に cornerRingSwaps f の付け替えを行うと、
+||| f を反時計回りに 90 度回したあとの場所の番号になる
 cornerTurned : (f : Face) -> (c : CornerState) -> Clockwise3 c ->
                numberCornerPlace (rotateCorner f c) = swapNumbers (cornerRingSwaps f) (numberCornerPlace c)
 cornerTurned f (a, b, c) valid =
@@ -1071,15 +1082,15 @@ cornerTurned f (a, b, c) valid =
     (useFaces (\x => checkFaces (\y => checkFaces (\z => checkCornerTurn f x y z)))
     (useFaces (\g => checkFaces (\x => checkFaces (\y => checkFaces (\z => checkCornerTurn g x y z)))) cornerTurnWorks f) a) b) c))
 
-||| エッジピースの輪の交換は、どれも完成形にある異なる 2 つの番号の交換である
+||| edgeRingSwaps f のどの付け替えも、完成形でのエッジピースの場所の番号の中で Usable である
 edgeRingUsable : (f : Face) -> All (Usable Preservation.edgePlaces) (edgeRingSwaps f)
 edgeRingUsable f = useUsable edgePlaces (edgeRingSwaps f) (useFaces (\g => areUsable edgePlaces (edgeRingSwaps g)) Refl f)
 
-||| コーナーピースの輪の交換は、どれも完成形にある異なる 2 つの番号の交換である
+||| cornerRingSwaps f のどの付け替えも、完成形でのコーナーピースの場所の番号の中で Usable である
 cornerRingUsable : (f : Face) -> All (Usable Preservation.cornerPlaces) (cornerRingSwaps f)
 cornerRingUsable f = useUsable cornerPlaces (cornerRingSwaps f) (useFaces (\g => areUsable cornerPlaces (cornerRingSwaps g)) Refl f)
 
-||| どの面でも、エッジピースの輪の交換は 3 回である
+||| edgeRingSwaps の付け替えは、どの面でも 3 個である
 threeEdgeSwaps : (f : Face) -> length (edgeRingSwaps f) = 3
 threeEdgeSwaps U = Refl
 threeEdgeSwaps D = Refl
@@ -1088,7 +1099,7 @@ threeEdgeSwaps L = Refl
 threeEdgeSwaps F = Refl
 threeEdgeSwaps B = Refl
 
-||| どの面でも、コーナーピースの輪の交換は 3 回である
+||| cornerRingSwaps の付け替えは、どの面でも 3 個である
 threeCornerSwaps : (f : Face) -> length (cornerRingSwaps f) = 3
 threeCornerSwaps U = Refl
 threeCornerSwaps D = Refl
@@ -1097,11 +1108,11 @@ threeCornerSwaps L = Refl
 threeCornerSwaps F = Refl
 threeCornerSwaps B = Refl
 
-||| コーナーピースは、面を回しても時計回りのままである
+||| (a, b, c) が時計回りに並ばないか、f を反時計回りに 90 度回したあとも時計回りに並ぶとき True
 checkStaysClockwise : Face -> Face -> Face -> Face -> Bool
 checkStaysClockwise f a b c = not (isClockwise (a, b, c)) || isClockwise (rotateCorner f (a, b, c))
 
-||| 時計回りのコーナーピースは、面 f を 90 度回しても時計回りのままである
+||| 時計回りに並ぶコーナーピースの状態は、f を反時計回りに 90 度回したあとも時計回りに並ぶ
 staysClockwise : (f : Face) -> (c : CornerState) -> Clockwise3 c -> Clockwise3 (rotateCorner f c)
 staysClockwise f (a, b, c) valid = useImplied valid
     (useFaces (\z => checkStaysClockwise f a b z)
@@ -1109,7 +1120,8 @@ staysClockwise f (a, b, c) valid = useImplied valid
     (useFaces (\x => checkFaces (\y => checkFaces (\z => checkStaysClockwise f x y z)))
     (useFaces (\g => checkFaces (\x => checkFaces (\y => checkFaces (\z => checkStaysClockwise g x y z)))) Refl f) a) b) c)
 
-||| 12 か所と 8 か所のそれぞれに、ピースが 1 個ずつある
+||| エッジピースの列 es が 12 か所のエッジピースの場所に 1 個ずつ、コーナーピースの列 cs が 8 か所のコーナーピースの場所に
+||| 1 個ずつあり、cs のどの状態も時計回りに並ぶ
 record PiecesArranged (es : List EdgeState) (cs : List CornerState) where
   constructor MkPiecesArranged
   edgesDistinct    : Distinct (map WellFormed.numberEdgePlace es)
@@ -1118,25 +1130,26 @@ record PiecesArranged (es : List EdgeState) (cs : List CornerState) where
   cornersFull      : Full Preservation.cornerPlaces (map WellFormed.numberCornerPlace cs)
   cornersClockwise : All Clockwise3 cs
 
-||| 面 f を 90 度回した後のエッジピースの場所の番号の列は、元の番号それぞれに輪の交換を行った列と等しい
+||| エッジピースの列を f で反時計回りに 90 度回したあとの場所の番号の列は、
+||| 回す前の番号の列のどの番号にも edgeRingSwaps f の付け替えを行った列と等しい
 edgesTurned : (f : Face) -> (es : List EdgeState) ->
               map WellFormed.numberEdgePlace (map (rotateEdge f) es) = map (swapNumbers (edgeRingSwaps f)) (map WellFormed.numberEdgePlace es)
 edgesTurned f [] = Refl
 edgesTurned f (e :: es) = rewrite edgeTurned f e in rewrite edgesTurned f es in Refl
 
-||| コーナーピースがどれも時計回りなら、面 f を 90 度回した後の場所の番号の列は、
-||| 元の番号それぞれに輪の交換を行った列と等しい
+||| どれも時計回りに並ぶコーナーピースの列を f で反時計回りに 90 度回したあとの場所の番号の列は、
+||| 回す前の番号の列のどの番号にも cornerRingSwaps f の付け替えを行った列と等しい
 cornersTurned : (f : Face) -> (cs : List CornerState) -> All Clockwise3 cs ->
                 map WellFormed.numberCornerPlace (map (rotateCorner f) cs) = map (swapNumbers (cornerRingSwaps f)) (map WellFormed.numberCornerPlace cs)
 cornersTurned f [] _ = Refl
 cornersTurned f (c :: cs) (valid :: valids) = rewrite cornerTurned f c valid in rewrite cornersTurned f cs valids in Refl
 
-||| コーナーピースがどれも時計回りなら、面 f を 90 度回しても、どれも時計回りのままである
+||| どれも時計回りに並ぶコーナーピースの列は、f を反時計回りに 90 度回したあとも、どれも時計回りに並ぶ
 allStayClockwise : (f : Face) -> (cs : List CornerState) -> All Clockwise3 cs -> All Clockwise3 (map (rotateCorner f) cs)
 allStayClockwise f [] _ = []
 allStayClockwise f (c :: cs) (valid :: valids) = staysClockwise f c valid :: allStayClockwise f cs valids
 
-||| 面を 90 度回しても、12 か所と 8 か所のそれぞれにピースが 1 個ずつあるままである
+||| PiecesArranged を満たすピースの列は、f を反時計回りに 90 度回したあとも PiecesArranged を満たす
 quarterKeepsPieces : (f : Face) -> (es : List EdgeState) -> (cs : List CornerState) -> PiecesArranged es cs ->
                      PiecesArranged (map (rotateEdge f) es) (map (rotateCorner f) cs)
 quarterKeepsPieces f es cs arranged = MkPiecesArranged
@@ -1146,7 +1159,8 @@ quarterKeepsPieces f es cs arranged = MkPiecesArranged
   (rewrite cornersTurned f cs arranged.cornersClockwise in listKeepsFull (cornerRingSwaps f) (cornerRingUsable f) (arranged.cornersFull))
   (allStayClockwise f cs arranged.cornersClockwise)
 
-||| エッジピースの交換 m 回とコーナーピースの交換 n 回で、start の配置を goal の配置にできる。m + n は偶数である
+||| エッジピースの場所の番号の列 startEdges を goalEdges に m 回、コーナーピースの場所の番号の列 startCorners を
+||| goalCorners に n 回の位置の交換で移せて、m + n が偶数である
 record EvenPieceSwaps (startEdges, goalEdges, startCorners, goalCorners : List Nat) where
   constructor MkEvenPieceSwaps
   m, n        : Nat
@@ -1154,7 +1168,8 @@ record EvenPieceSwaps (startEdges, goalEdges, startCorners, goalCorners : List N
   edgeSwaps   : Swaps m startEdges goalEdges
   cornerSwaps : Swaps n startCorners goalCorners
 
-||| 面を 90 度回すことは、エッジピースの交換 3 回とコーナーピースの交換 3 回でできる
+||| PiecesArranged を満たすピースの列では、f を反時計回りに 90 度回す前と後のピースの場所の番号の列が、
+||| EvenPieceSwaps の関係にある
 quarterIsPieceSwaps : (f : Face) -> (es : List EdgeState) -> (cs : List CornerState) -> PiecesArranged es cs ->
                       EvenPieceSwaps (map WellFormed.numberEdgePlace es) (map WellFormed.numberEdgePlace (map (rotateEdge f) es))
                                      (map WellFormed.numberCornerPlace cs) (map WellFormed.numberCornerPlace (map (rotateCorner f) cs))
@@ -1167,12 +1182,12 @@ quarterIsPieceSwaps f es cs arranged =
     (replace {p = \k => Swaps k (map WellFormed.numberCornerPlace cs) (map (swapNumbers (cornerRingSwaps f)) (map WellFormed.numberCornerPlace cs))} (threeCornerSwaps f)
       (doSwaps (cornerRingSwaps f) (cornerRingUsable f) arranged.cornersDistinct (arranged.cornersFull)))
 
-||| 和が奇数かどうかは、それぞれが奇数かどうかの xor で決まる
+||| m + n が奇数かどうかは、m と n がそれぞれ奇数かどうかの xor で決まる
 oddOfSum : (m, n : Nat) -> isOdd (m + n) = xor (isOdd m) (isOdd n)
 oddOfSum Z n = sym (xorFalseNeutral (isOdd n))
 oddOfSum (S m) n = trans (cong not (oddOfSum m n)) (notXor (isOdd m) (isOdd n))
 
-||| 4 つの真偽値の xor は、組み合わせる順を入れ替えても同じである
+||| xor (xor p q) (xor r s) は xor (xor p r) (xor q s) と等しい
 mixXor : (p, q, r, s : Bool) -> xor (xor p q) (xor r s) = xor (xor p r) (xor q s)
 mixXor p q r s =
   rewrite sym (xorAssociative p q (xor r s)) in rewrite swapXor q r s in xorAssociative p r (xor q s)
@@ -1184,29 +1199,29 @@ sumEven a b c d first second =
   rewrite mixXor (isOdd a) (isOdd c) (isOdd b) (isOdd d) in
   rewrite sym (oddOfSum a b) in rewrite sym (oddOfSum c d) in rewrite first in rewrite second in Refl
 
-||| 合わせて偶数回のピースの交換を 2 つ続けて行っても、合わせて偶数回の交換である
+||| EvenPieceSwaps で 1 の列から 2 の列へ、2 の列から 3 の列へ移せるなら、1 の列から 3 の列へも EvenPieceSwaps で移せる
 joinPieceSwaps : EvenPieceSwaps e1 e2 c1 c2 -> EvenPieceSwaps e2 e3 c2 c3 -> EvenPieceSwaps e1 e3 c1 c3
 joinPieceSwaps (MkEvenPieceSwaps a b even edges corners) (MkEvenPieceSwaps c d even' edges' corners') =
   MkEvenPieceSwaps (a + c) (b + d) (sumEven a b c d even even') (joinSwaps edges edges') (joinSwaps corners corners')
 
-||| ピースの列 es、cs を es'、cs' にする操作。移った後もピースは 1 個ずつあり、
-||| 合わせて偶数回のピースの交換でできる
+||| ピースの列 es と cs が es' と cs' に変わったあとも PiecesArranged を満たし、
+||| 変わる前と後のピースの場所の番号の列が EvenPieceSwaps の関係にある
 PieceStep : (es, es' : List EdgeState) -> (cs, cs' : List CornerState) -> Type
 PieceStep es es' cs cs' =
   (PiecesArranged es' cs',
    EvenPieceSwaps (map WellFormed.numberEdgePlace es) (map WellFormed.numberEdgePlace es')
                   (map WellFormed.numberCornerPlace cs) (map WellFormed.numberCornerPlace cs'))
 
-||| 面 f を 90 度回すことは、PieceStep の操作である
+||| PiecesArranged を満たすピースの列を f で反時計回りに 90 度回すと、その前後は PieceStep の関係にある
 stepQuarter : (f : Face) -> (es : List EdgeState) -> (cs : List CornerState) -> PiecesArranged es cs ->
               PieceStep es (map (rotateEdge f) es) cs (map (rotateCorner f) cs)
 stepQuarter f es cs arranged = (quarterKeepsPieces f es cs arranged, quarterIsPieceSwaps f es cs arranged)
 
-||| PieceStep の操作を 2 つ続けて行っても、PieceStep の操作である
+||| PieceStep の関係を 2 つ続けても、PieceStep の関係になる
 joinSteps : PieceStep es es' cs cs' -> PieceStep es' es'' cs' cs'' -> PieceStep es es'' cs cs''
 joinSteps (_, first) (arranged, second) = (arranged, joinPieceSwaps first second)
 
-||| 1 手は、合わせて偶数回のピースの位置の交換でできる。回した後も、ピースは 1 個ずつある
+||| PiecesArranged を満たすピースの列を 1 手回すと、その前後は PieceStep の関係にある
 moveIsPieceSwaps : (move : Move) -> (es : List EdgeState) -> (cs : List CornerState) -> PiecesArranged es cs ->
                    PieceStep es (map (turnBy move) es) cs (map (turnBy move) cs)
 moveIsPieceSwaps (f, Quarter) es cs arranged =
@@ -1240,39 +1255,39 @@ findAt other _     []        = other
 findAt other Z     (x :: _)  = x
 findAt other (S n) (_ :: xs) = findAt other n xs
 
-||| その番号の場所にあるピースの、完成形での状態
+||| 完成形で、エッジピースの場所の番号 n にあるピースの状態
 getEdgeAt : Nat -> EdgeState
 getEdgeAt n = findAt (U, U) n (toList Configuration.solved.edges)
 
-||| その番号の場所にあるコーナーピースの、完成形での状態
+||| 完成形で、コーナーピースの場所の番号 n にあるピースの状態
 getCornerAt : Nat -> CornerState
 getCornerAt n = findAt (U, U, U) n (toList Configuration.solved.corners)
 
-||| エッジピースの状態が、もう 1 つの状態のままか、2 枚のシールを入れ替えたものである
+||| 2 つ目のエッジピースの状態は、1 つ目の状態と同じか、シールを書く順を入れ替えたものである
 data EdgeTurnOf : EdgeState -> EdgeState -> Type where
   EdgeSame    : EdgeTurnOf (a, b) (a, b)
   EdgeSwapped : EdgeTurnOf (a, b) (b, a)
 
-||| コーナーピースの状態が、もう 1 つの状態のままか、3 枚のシールの並びを 1 つか 2 つずらしたものである
+||| 2 つ目のコーナーピースの状態は、1 つ目の状態と同じか、その 3 つの面の並びを 1 つか 2 つずらしたものである
 data CornerTurnOf : CornerState -> CornerState -> Type where
   CornerSame  : CornerTurnOf (a, b, c) (a, b, c)
   CornerOnce  : CornerTurnOf (a, b, c) (b, c, a)
   CornerTwice : CornerTurnOf (a, b, c) (c, a, b)
 
-||| エッジピースの状態 p が (a, b) と等しいかを調べる
+||| エッジピースの状態が (a, b) と等しいかどうか
 isPair : EdgeState -> Face -> Face -> Bool
 isPair (x, y) a b = isSameFace x a && isSameFace y b
 
-||| isPair p a b の結果が True なら、p は (a, b) と等しい
+||| isPair p a b が True なら、p は (a, b) と等しい
 usePair : (p : EdgeState) -> (a, b : Face) -> isPair p a b = True -> p = (a, b)
 usePair (x, y) a b yes =
   rewrite useSameFace x a (andLeft yes) in rewrite useSameFace y b (andRight {p = isSameFace x a} yes) in Refl
 
-||| コーナーピースの状態 p が (a, b, c) と等しいかを調べる
+||| コーナーピースの状態が (a, b, c) と等しいかどうか
 isTriple : CornerState -> Face -> Face -> Face -> Bool
 isTriple (x, y, z) a b c = isSameFace x a && (isSameFace y b && isSameFace z c)
 
-||| isTriple p a b c の結果が True なら、p は (a, b, c) と等しい
+||| isTriple p a b c が True なら、p は (a, b, c) と等しい
 useTriple : (p : CornerState) -> (a, b, c : Face) -> isTriple p a b c = True -> p = (a, b, c)
 useTriple (x, y, z) a b c yes =
   let rest = andRight {p = isSameFace x a} yes
@@ -1280,27 +1295,26 @@ useTriple (x, y, z) a b c yes =
      rewrite useSameFace y b (andLeft rest) in
      rewrite useSameFace z c (andRight {p = isSameFace y b} rest) in Refl
 
-||| 面 a と b が同じ辺を共有するなら、その場所の番号にある完成形のエッジピースが、
-||| シールを a と b の 2 つの面に持つかを調べる
+||| (a, b) が同じ辺を共有しないか、同じ場所にある完成形のエッジピースの状態が (a, b) か (b, a) であるとき True
 checkEdgeAt : Face -> Face -> Bool
 checkEdgeAt a b = not (shareEdge (a, b)) || (let p = getEdgeAt (numberEdgePlace (a, b)) in isPair p a b || isPair p b a)
 
-||| 同じ辺を共有する 2 つの面にあるエッジピースの状態は、その場所の番号にある完成形のピースの状態と同じか、
-||| 2 枚のシールを入れ替えたものである
+||| 同じ辺を共有する面を向くエッジピースの状態は、同じ場所にある完成形のピースの状態と同じか、
+||| シールを書く順を入れ替えたものである
 edgeAt : (e : EdgeState) -> Shares e -> EdgeTurnOf (getEdgeAt (numberEdgePlace e)) e
 edgeAt (a, b) valid =
   case useOr (useImplied valid (useFaces (checkEdgeAt a) (useFaces (\x => checkFaces (\y => checkEdgeAt x y)) Refl a) b)) of
     Left yes  => rewrite usePair (getEdgeAt (numberEdgePlace (a, b))) a b yes in EdgeSame
     Right yes => rewrite usePair (getEdgeAt (numberEdgePlace (a, b))) b a yes in EdgeSwapped
 
-||| 面 a、b、c が時計回りに並ぶなら、その場所の番号にある完成形のコーナーピースの状態が、
-||| (a, b, c) と同じか、ひねりだけが違うかを調べる
+||| (a, b, c) が時計回りに並ばないか、同じ場所にある完成形のコーナーピースの状態が、
+||| (a, b, c) と同じか、その 3 つの面の並びをずらしたものであるとき True
 checkCornerAt : Face -> Face -> Face -> Bool
 checkCornerAt a b c = not (isClockwise (a, b, c)) ||
   (let p = getCornerAt (numberCornerPlace (a, b, c)) in isTriple p a b c || (isTriple p c a b || isTriple p b c a))
 
-||| 時計回りに並ぶ 3 つの面にあるコーナーピースの状態は、その場所の番号にある完成形のピースの状態と同じか、
-||| ひねりだけが違う
+||| 時計回りに並ぶコーナーピースの状態は、同じ場所にある完成形のピースの状態と同じか、
+||| その 3 つの面の並びを 1 つか 2 つずらしたものである
 cornerAt : (c : CornerState) -> Clockwise3 c -> CornerTurnOf (getCornerAt (numberCornerPlace c)) c
 cornerAt (a, b, c) valid =
   case useOr (useImplied valid
@@ -1332,14 +1346,14 @@ export
 tripleSelf : (a, b, c : Face) -> ((a, b, c) == (a, b, c)) = True
 tripleSelf a b c = rewrite checkFaceSelf a in rewrite checkFaceSelf b in checkFaceSelf c
 
-||| 完成形の同じエッジピースを、そのままにするかシールを入れ替えるかして得た 2 つの状態は、同じ場所にある
+||| どちらも状態 t と EdgeTurnOf の関係にある 2 つのエッジピースの状態は、同じ場所にある
 edgePlaceSame : {t, d, e : EdgeState} -> EdgeTurnOf t d -> EdgeTurnOf t e -> (MkEdgePlace d == MkEdgePlace e) = True
 edgePlaceSame {t = (a, b)} EdgeSame    EdgeSame    = orHere (pairSelf a b)
 edgePlaceSame {t = (a, b)} EdgeSame    EdgeSwapped = orSkip ((a, b) == (b, a)) (pairSelf b a)
 edgePlaceSame {t = (a, b)} EdgeSwapped EdgeSame    = orSkip ((b, a) == (a, b)) (pairSelf a b)
 edgePlaceSame {t = (a, b)} EdgeSwapped EdgeSwapped = orHere (pairSelf b a)
 
-||| 完成形の同じコーナーピースを、そのままにするかひねるかして得た 2 つの状態は、同じ場所にある
+||| どちらも状態 t と CornerTurnOf の関係にある 2 つのコーナーピースの状態は、同じ場所にある
 cornerPlaceSame : {t, d, e : CornerState} -> CornerTurnOf t d -> CornerTurnOf t e -> (MkCornerPlace d == MkCornerPlace e) = True
 cornerPlaceSame {t = (a, b, c)} CornerSame  CornerSame  = orHere (tripleSelf a b c)
 cornerPlaceSame {t = (a, b, c)} CornerSame  CornerOnce  = orSkip ((a, b, c) == (b, c, a)) (orHere (tripleSelf b c a))
@@ -1351,17 +1365,18 @@ cornerPlaceSame {t = (a, b, c)} CornerTwice CornerSame  = orSkip ((c, a, b) == (
 cornerPlaceSame {t = (a, b, c)} CornerTwice CornerOnce  = orSkip ((c, a, b) == (b, c, a)) (orSkip ((a, b, c) == (b, c, a)) (tripleSelf b c a))
 cornerPlaceSame {t = (a, b, c)} CornerTwice CornerTwice = orHere (tripleSelf c a b)
 
-||| 同じ辺を共有する面にある 2 個のエッジピースが別の場所にあれば、場所の番号も違う
+||| 同じ辺を共有する面を向く 2 つのエッジピースが別の場所にあれば、場所の番号も異なる
 edgesApart : (d, e : EdgeState) -> Shares d -> Shares e -> (MkEdgePlace d == MkEdgePlace e) = False -> Not (numberEdgePlace d = numberEdgePlace e)
 edgesApart d e validD validE different same =
   falseNotTrue (edgePlaceSame (replace {p = \n => EdgeTurnOf (getEdgeAt n) d} same (edgeAt d validD)) (edgeAt e validE)) different
 
-||| 時計回りに並ぶ面にある 2 個のコーナーピースが別の場所にあれば、場所の番号も違う
+||| 時計回りに並ぶ 2 つのコーナーピースが別の場所にあれば、場所の番号も異なる
 cornersApart : (d, e : CornerState) -> Clockwise3 d -> Clockwise3 e -> (MkCornerPlace d == MkCornerPlace e) = False -> Not (numberCornerPlace d = numberCornerPlace e)
 cornersApart d e validD validE different same =
   falseNotTrue (cornerPlaceSame (replace {p = \n => CornerTurnOf (getCornerAt n) d} same (cornerAt d validD)) (cornerAt e validE)) different
 
-||| 場所に重複のないピースの列では、番号にも重複がない
+||| valid を満たすピースどうしは、場所が異なれば番号も異なるとする。
+||| どれも valid を満たすピースの列で場所に重複がなければ、番号にも重複がない
 placesDistinct : Eq place => {0 valid : piece -> Type} -> (getPlaceOf : piece -> place) -> (number : piece -> Nat) ->
                  ((d, e : piece) -> valid d -> valid e -> (getPlaceOf d == getPlaceOf e) = False -> Not (number d = number e)) ->
                  (pieces : List piece) -> All valid pieces -> hasNoDuplicates (map getPlaceOf pieces) = True -> Distinct (map number pieces)
@@ -1370,37 +1385,37 @@ placesDistinct getPlaceOf number separate (d :: ds) (validD :: valids) yes =
   go ds valids (useNone (getPlaceOf d) (map getPlaceOf ds) (useNot (andLeft yes)))
     :: placesDistinct getPlaceOf number separate ds valids (andRight {p = not (elem (getPlaceOf d) (map getPlaceOf ds))} yes)
   where
-    ||| es のどのピースも d と場所が違うなら、どれも d と番号が違う
+    ||| es のどのピースも d と場所が異なるなら、どれも d と番号が異なる
     go : (es : List piece) -> All valid es -> All (\y => (getPlaceOf d == y) = False) (map getPlaceOf es) -> All (\n => Not (number d = n)) (map number es)
     go [] _ _ = []
     go (e :: es) (validE :: valids) (no :: nos) = separate d e validD validE no :: go es valids nos
 
-||| 面 a と b が同じ辺を共有するなら、その場所の番号が、完成形の 12 個のエッジピースの番号のどれかであるかを調べる
+||| (a, b) が同じ辺を共有しないか、その場所の番号が完成形でのエッジピースの場所の番号のどれかであるとき True
 checkEdgeKnown : Face -> Face -> Bool
 checkEdgeKnown a b = not (shareEdge (a, b)) || elem (numberEdgePlace (a, b)) edgePlaces
 
-||| 同じ辺を共有する 2 つの面にあるエッジピースの場所の番号は、完成形の 12 個のエッジピースの番号のどれかである
+||| 同じ辺を共有する面を向くエッジピースの場所の番号は、完成形でのエッジピースの場所の番号のどれかである
 edgeKnown : (e : EdgeState) -> Shares e -> Elem (numberEdgePlace e) Preservation.edgePlaces
 edgeKnown (a, b) valid = useHas _ _ (useImplied valid (useFaces (checkEdgeKnown a) (useFaces (\x => checkFaces (checkEdgeKnown x)) Refl a) b))
 
-||| 面 a、b、c が時計回りに並ぶなら、その場所の番号が、完成形の 8 個のコーナーピースの番号のどれかであるかを調べる
+||| (a, b, c) が時計回りに並ばないか、その場所の番号が完成形でのコーナーピースの場所の番号のどれかであるとき True
 checkCornerKnown : Face -> Face -> Face -> Bool
 checkCornerKnown a b c = not (isClockwise (a, b, c)) || elem (numberCornerPlace (a, b, c)) cornerPlaces
 
-||| 時計回りに並ぶ 3 つの面にあるコーナーピースの場所の番号は、完成形の 8 個のコーナーピースの番号のどれかである
+||| 時計回りに並ぶコーナーピースの場所の番号は、完成形でのコーナーピースの場所の番号のどれかである
 cornerKnown : (c : CornerState) -> Clockwise3 c -> Elem (numberCornerPlace c) Preservation.cornerPlaces
 cornerKnown (a, b, c) valid = useHas _ _ (useImplied valid
   (useFaces (checkCornerKnown a b) (useFaces (\y => checkFaces (checkCornerKnown a y))
   (useFaces (\x => checkFaces (\y => checkFaces (checkCornerKnown x y))) Refl a) b) c))
 
-||| 条件を満たすピースの番号がいつも universe にあるなら、条件を満たすピースを並べた列の番号も、すべて universe にある
+||| valid を満たすピースの番号がいつも universe にあるなら、どれも valid を満たすピースの列の番号も、どれも universe にある
 allKnown : {0 valid : piece -> Type} -> (number : piece -> Nat) -> {universe : List Nat} -> ((d : piece) -> valid d -> Elem (number d) universe) ->
            (pieces : List piece) -> All valid pieces -> All (\n => Elem n universe) (map number pieces)
 allKnown number known [] _ = []
 allKnown number known (d :: ds) (valid :: valids) = known d valid :: allKnown number known ds valids
 
-||| エッジピースが同じ辺を共有する面に、コーナーピースが時計回りに並ぶ面にあり、場所に重複がなければ、
-||| 12 か所と 8 か所のそれぞれに、ピースが 1 個ずつある
+||| エッジピースがどれも同じ辺を共有する面を向き、コーナーピースがどれも時計回りに並び、
+||| どちらもピースの場所に重複がなければ、PiecesArranged を満たす
 arrangePieces : (edges : Vect 12 EdgeState) -> (corners : Vect 8 CornerState) ->
                 all WellFormed.shareEdge edges = True -> all WellFormed.isClockwise corners = True ->
                 hasNoDuplicates (map MkEdgePlace (toList edges)) = True -> hasNoDuplicates (map MkCornerPlace (toList corners)) = True ->
@@ -1421,11 +1436,12 @@ arrangePieces edges corners edgesFit cornersFit noEdges noCorners =
 -- ピースの位置の交換の回数は偶数である
 ------------------------------------------------------------
 
-||| 交換を 1 回もしなければ、配置はそのままである
+||| どのピースの場所の番号の列も、EvenPieceSwaps で自分自身に移せる
 noPieceSwaps : (es, cs : List Nat) -> EvenPieceSwaps es es cs cs
 noPieceSwaps es cs = MkEvenPieceSwaps 0 0 Refl Done Done
 
-||| 面を何回か回した結果は、エッジピースとコーナーピースの合わせて偶数回の交換でも作れる
+||| PiecesArranged を満たす状態では、moves の手を先頭から順に回す前と後のピースの場所の番号の列が、
+||| EvenPieceSwaps の関係にある
 turnsArePieceSwaps : (moves : List Move) -> (config : Configuration) -> PiecesArranged (toList config.edges) (toList config.corners) ->
                      EvenPieceSwaps (map WellFormed.numberEdgePlace (toList config.edges)) (map WellFormed.numberEdgePlace (toList (turnAll moves config).edges))
                                     (map WellFormed.numberCornerPlace (toList config.corners)) (map WellFormed.numberCornerPlace (toList (turnAll moves config).corners))
@@ -1441,7 +1457,7 @@ turnsArePieceSwaps (move :: moves) (MkConfiguration edges corners) arranged =
             = rewrite listedE in rewrite listedC in fst step
   in joinPieceSwaps first (turnsArePieceSwaps moves (turn move (MkConfiguration edges corners)) next)
 
-||| ピースの位置の交換を合わせて times 回行うと、すべてのピースが完成形の場所に戻る
+||| ピースの場所の番号の列を、エッジピースとコーナーピースを合わせて times 回の位置の交換で、完成形での番号の列にできる
 record SolvedByPieceSwaps (times : Nat) (config : Configuration) where
   constructor MkSolvedByPieceSwaps
   edgeTimes, cornerTimes : Nat
@@ -1449,7 +1465,7 @@ record SolvedByPieceSwaps (times : Nat) (config : Configuration) where
   edgeSwaps   : Swaps edgeTimes (map WellFormed.numberEdgePlace (toList config.edges)) Preservation.edgePlaces
   cornerSwaps : Swaps cornerTimes (map WellFormed.numberCornerPlace (toList config.corners)) Preservation.cornerPlaces
 
-||| 12 本の辺と 8 つの頂点に、ピースが 1 個ずつある
+||| エッジピースがどれも同じ辺を共有する面を向き、コーナーピースがどれも時計回りに並び、どちらもピースの場所に重複がない
 record PiecesFilled (config : Configuration) where
   constructor MkPiecesFilled
   edgesFit    : all WellFormed.shareEdge config.edges = True
@@ -1457,7 +1473,8 @@ record PiecesFilled (config : Configuration) where
   edgesOnce   : hasNoDuplicates (map MkEdgePlace (toList config.edges)) = True
   cornersOnce : hasNoDuplicates (map MkCornerPlace (toList config.corners)) = True
 
-||| 面を回して完成形にできる配置なら、ピースの位置の交換の回数は偶数である
+||| evenPieceSwaps の条件が、完成形にできるために必要であることを表す。
+||| PiecesFilled を満たし完成形にできる状態では、SolvedByPieceSwaps の交換の回数は偶数である
 requireEvenPieceSwaps : {config : Configuration} -> {times : Nat} ->
                         PiecesFilled config -> Solvable config -> SolvedByPieceSwaps times config -> isEven times = True
 requireEvenPieceSwaps filled (moves ** done) (MkSolvedByPieceSwaps e c addsUp edgeSwaps cornerSwaps) =
@@ -1472,20 +1489,18 @@ requireEvenPieceSwaps filled (moves ** done) (MkSolvedByPieceSwaps e c addsUp ed
               (trans (sym (oddOfSum m n)) even)))
   in evenIfNotOdd times (trans (cong isOdd addsUp) odd)
 
-||| needsOddPieceSwaps の計算の結果は、実際の交換の回数が奇数かどうかと一致する
+||| needsOddPieceSwaps config の値は、SolvedByPieceSwaps の交換の回数が奇数かどうかと一致する
 matchPieceSwapCount : {config : Configuration} -> {times : Nat} -> SolvedByPieceSwaps times config -> isOdd times = needsOddPieceSwaps config
 matchPieceSwapCount (MkSolvedByPieceSwaps e c addsUp edgeSwaps cornerSwaps) =
   trans (cong isOdd addsUp) (trans (oddOfSum e c)
     (sym (trans (cong (\p => xor p (needsOddSwaps (map WellFormed.numberCornerPlace (toList config.corners)))) (count edgeSwaps Refl))
                 (cong (xor (isOdd e)) (count cornerSwaps Refl)))))
   where
-    ||| needsOddSwaps goal が False である列 goal に k 回の交換で移せるなら、
-    ||| needsOddSwaps start の結果は、k が奇数かどうかと等しい
+    ||| needsOddSwaps goal が False の列 goal に位置の交換 k 回で移せるなら、needsOddSwaps start は k が奇数かどうかと等しい
     count : {k : Nat} -> {goal : List Nat} -> Swaps k start goal -> needsOddSwaps goal = False -> needsOddSwaps start = isOdd k
     count swaps sorted = trans (flipBySwaps swaps) (trans (cong (xor (isOdd k)) sorted) (dropFalse (isOdd k)))
 
-||| 偶数回の交換で移り合う 2 つの配置では、番号の列を小さい順に戻すのに、
-||| エッジピースとコーナーピースを合わせて奇数回の交換が必要かどうかが同じである
+||| EvenPieceSwaps の関係にある前後の列では、エッジピースの列とコーナーピースの列の needsOddSwaps の xor が等しい
 keepPieceParity : {e1, e2, c1, c2 : List Nat} -> EvenPieceSwaps e1 e2 c1 c2 ->
                   xor (needsOddSwaps e1) (needsOddSwaps c1) = xor (needsOddSwaps e2) (needsOddSwaps c2)
 keepPieceParity (MkEvenPieceSwaps m n even edges corners) =
@@ -1495,7 +1510,7 @@ keepPieceParity (MkEvenPieceSwaps m n even edges corners) =
            (trans (cong (\p => xor p (xor (needsOddSwaps e2) (needsOddSwaps c2))) (trans (sym (oddOfSum m n)) even))
                   (xorFalseNeutral (xor (needsOddSwaps e2) (needsOddSwaps c2))))))
 
-||| 面を回しても、ピースの位置の交換の回数は偶数のままである
+||| config が WellFormed なら、1 手回したあとの状態も evenPieceSwaps の条件を満たす
 turnKeepsEvenPieces : (move : Move) -> (config : Configuration) -> WellFormed config -> needsOddPieceSwaps (turn move config) = False
 turnKeepsEvenPieces move (MkConfiguration edges corners) wellFormed =
   let (_, swaps) = moveIsPieceSwaps move (toList edges) (toList corners)
@@ -1559,13 +1574,13 @@ addPairs a b c d =
 moveToFront : (a, b, c : Fin 3) -> addTwist a (addTwist b c) = addTwist b (addTwist a c)
 moveToFront a b c = rewrite addGroup a b c in rewrite addSwap a b in sym (addGroup b a c)
 
-||| 番号の列から 1 つ取り出しても、合計は変わらない
+||| 番号の列の各番号に g を使った値の合計は、列にある x の値と、x を 1 つ除いた列での合計との和である
 takeOut : (g : Nat -> Fin 3) -> {x : Nat} -> {xs : List Nat} -> (at : Elem x xs) ->
           addUp (map g xs) = addTwist (g x) (addUp (map g (dropElem xs at)))
 takeOut g Here = Refl
 takeOut g {xs = y :: _ :: _} (There at) = rewrite takeOut g at in moveToFront (g y) (g x) _
 
-||| 重複のない列の番号がすべて universe にあり、長さが同じなら、番号ごとの数の合計は universe での合計と同じである
+||| 重複のない列 xs のどの番号も universe にあり、長さが同じなら、各番号に g を使った値の合計は xs と universe で等しい
 sameTotal : (g : Nat -> Fin 3) -> (xs, universe : List Nat) -> Distinct xs -> All (\x => Elem x universe) xs ->
             length xs = length universe -> addUp (map g xs) = addUp (map g universe)
 sameTotal g [] [] _ _ _ = Refl
@@ -1574,12 +1589,12 @@ sameTotal g (x :: xs) universe (new :: distinct) (at :: inside) same =
   rewrite takeOut g at in
   cong (addTwist (g x)) (sameTotal g xs (dropElem universe at) distinct (go new inside) (injective (trans same (dropLength at))))
   where
-    ||| x と異なる番号が universe にあるなら、その番号は universe から x を除いた列にもある
+    ||| x と異なり universe にある番号は、universe から x を 1 つ除いた列にもある
     go : {ys : List Nat} -> All (\y => Not (x = y)) ys -> All (\y => Elem y universe) ys -> All (\y => Elem y (dropElem universe at)) ys
     go [] [] = []
     go (no :: nos) (e :: es) = keepElem (\equal => no (sym equal)) at e :: go nos es
 
-||| hasNoDuplicates の結果が True である番号の列には、重複がない
+||| hasNoDuplicates ns が True なら、ns に重複はない
 distinctNumbers : (ns : List Nat) -> hasNoDuplicates ns = True -> Distinct ns
 distinctNumbers [] _ = []
 distinctNumbers (n :: ns) yes = go ns (useNone n ns (useNot (andLeft yes))) :: distinctNumbers ns (andRight {p = not (elem n ns)} yes)
@@ -1589,23 +1604,22 @@ distinctNumbers (n :: ns) yes = go ns (useNone n ns (useNot (andLeft yes))) :: d
     go [] _ = []
     go (m :: ms) (no :: nos) = useDifferent n m no :: go ms nos
 
-||| universe のどの番号も xs にあるという事実を、universe の番号ごとに並べた形に直す
+||| universe のどの番号も xs にあるという事実を、All の形に直す
 allFull : (universe : List Nat) -> {xs : List Nat} -> ((u : Nat) -> Elem u universe -> Elem u xs) -> All (\u => Elem u xs) universe
 allFull [] _ = []
 allFull (u :: us) found = found u Here :: allFull us (\v, later => found v (There later))
 
-||| 頂点 n にあるコーナーピースのひねりの数が、面 f を 90 度回したときにずれる数。
-||| 完成形ではひねりの数が 0 なので、完成形のピースを回したあとの数がそのままずれになる
+||| f を反時計回りに 90 度回したとき、コーナーピースの場所の番号 n にあるピースのひねりの数が増える量
 shiftTwist : (f : Face) -> (n : Nat) -> Fin 3
 shiftTwist f n = measureTwist (rotateCorner f (getCornerAt n))
 
-||| 面 a、b、c が時計回りに並ぶなら、面 f を 90 度回した後のひねりの数が、
-||| 今のひねりの数に、その頂点でずれる数を足したものと等しいかを調べる
+||| (a, b, c) が時計回りに並ばないか、f を反時計回りに 90 度回したあとのひねりの数が、
+||| 回す前のひねりの数に shiftTwist の量を足したものと等しいとき True
 checkShift : Face -> Face -> Face -> Face -> Bool
 checkShift f a b c = not (isClockwise (a, b, c)) ||
   finToNat (measureTwist (rotateCorner f (a, b, c))) == finToNat (addTwist (shiftTwist f (numberCornerPlace (a, b, c))) (measureTwist (a, b, c)))
 
-||| どの面 f と、どの 3 つの面 a、b、c についても、checkShift の結果は True である
+||| どの面 f と、どの面の組 (a, b, c) についても、checkShift f a b c が True である
 shiftWorks : checkFaces (\f => checkFaces (\a => checkFaces (\b => checkFaces (\c => Preservation.checkShift f a b c)))) = True
 shiftWorks = Refl
 
@@ -1618,13 +1632,13 @@ sameTwist a b yes = trans (sym (back a)) (trans (cong fromNumber (useSame _ _ ye
     fromNumber 0 = 0
     fromNumber 1 = 1
     fromNumber _ = 2
-    ||| 3 で割った余りを自然数に直してから fromNumber で戻すと、元の余りになる
+    ||| 3 で割った余りを自然数に直してから fromNumber で戻すと、もとの余りになる
     back : (x : Fin 3) -> fromNumber (finToNat x) = x
     back FZ           = Refl
     back (FS FZ)      = Refl
     back (FS (FS FZ)) = Refl
 
-||| ずれる数は、どの頂点にあるかだけで決まり、今のひねりの数によらない
+||| 時計回りに並ぶコーナーピースを f で反時計回りに 90 度回すと、ひねりの数は、ピースのある場所だけで決まる量だけ増える
 shiftByPlace : (f : Face) -> (c : CornerState) -> Clockwise3 c ->
                measureTwist (rotateCorner f c) = addTwist (shiftTwist f (numberCornerPlace c)) (measureTwist c)
 shiftByPlace f (a, b, c) valid =
@@ -1634,7 +1648,7 @@ shiftByPlace f (a, b, c) valid =
     (useFaces (\x => checkFaces (\y => checkFaces (checkShift f x y)))
     (useFaces (\g => checkFaces (\x => checkFaces (\y => checkFaces (checkShift g x y)))) shiftWorks f) a) b) c))
 
-||| 8 つの頂点でのずれを合計すると、3 の倍数になる
+||| f を反時計回りに 90 度回したとき、8 か所での shiftTwist の量の合計を 3 で割った余りは 0 である
 shiftsCancel : (f : Face) -> addUp (map (shiftTwist f) Preservation.cornerPlaces) = 0
 shiftsCancel U = Refl
 shiftsCancel D = Refl
@@ -1643,8 +1657,8 @@ shiftsCancel L = Refl
 shiftsCancel F = Refl
 shiftsCancel B = Refl
 
-||| 時計回りのコーナーピースの列を面 f で 90 度回した後のひねりの数の合計は、
-||| それぞれの頂点でずれる数の合計に、今のひねりの数の合計を足したものである
+||| 時計回りに並ぶコーナーピースの列を f で反時計回りに 90 度回したあとのひねりの数の合計は、
+||| 回す前の合計に、各ピースの場所での shiftTwist の量の合計を足したものである
 splitShifts : (f : Face) -> (cs : List CornerState) -> All Clockwise3 cs ->
               addUp (map WellFormed.measureTwist (map (rotateCorner f) cs)) =
               addTwist (addUp (map (shiftTwist f) (map WellFormed.numberCornerPlace cs))) (addUp (map WellFormed.measureTwist cs))
@@ -1653,7 +1667,8 @@ splitShifts f (c :: cs) (valid :: valids) =
   rewrite shiftByPlace f c valid in rewrite splitShifts f cs valids in
   addPairs (shiftTwist f (numberCornerPlace c)) (measureTwist c) (addUp (map (shiftTwist f) (map numberCornerPlace cs))) (addUp (map measureTwist cs))
 
-||| 面を 90 度回しても、ひねりの数の合計を 3 で割った余りは変わらない
+||| PiecesArranged を満たし、コーナーピースが 8 個なら、f を反時計回りに 90 度回しても、
+||| ひねりの数の合計を 3 で割った余りは変わらない
 quarterKeepsTwists : (f : Face) -> (es : List EdgeState) -> (cs : List CornerState) -> PiecesArranged es cs -> length cs = 8 ->
                      addUp (map WellFormed.measureTwist (map (rotateCorner f) cs)) = addUp (map WellFormed.measureTwist cs)
 quarterKeepsTwists f es cs arranged eight =
@@ -1663,8 +1678,7 @@ quarterKeepsTwists f es cs arranged eight =
   in trans (splitShifts f cs arranged.cornersClockwise)
            (cong (\amount => addTwist amount (addUp (map WellFormed.measureTwist cs))) (trans (sym covered) (shiftsCancel f)))
 
-||| 12 か所と 8 か所にピースが 1 個ずつあるなら、コーナーピースの列を 1 手回しても、
-||| ひねりの数の合計を 3 で割った余りは変わらない
+||| PiecesArranged を満たし、コーナーピースが 8 個なら、1 手回しても、ひねりの数の合計を 3 で割った余りは変わらない
 moveKeepsTwists : (move : Move) -> (es : List EdgeState) -> (cs : List CornerState) -> PiecesArranged es cs -> length cs = 8 ->
                   addUp (map WellFormed.measureTwist (map (turnBy move) cs)) = addUp (map WellFormed.measureTwist cs)
 moveKeepsTwists (f, Quarter) es cs arranged eight =
@@ -1686,35 +1700,35 @@ moveKeepsTwists (f, ThreeQuarters) es cs arranged eight =
       eight2 = trans (Data.List.lengthMap {f = rotateCorner f} (map (rotateCorner f) cs)) eight1
   in trans (quarterKeepsTwists f _ _ twice eight2) (trans (quarterKeepsTwists f _ _ once eight1) (quarterKeepsTwists f es cs arranged eight))
 
-||| 12 か所と 8 か所にピースが 1 個ずつあるキューブは、1 手回しても、ひねりの数の合計を 3 で割った余りが変わらない
+||| PiecesArranged を満たす状態では、1 手回しても sumTwists は変わらない
 moveKeepsSum : (move : Move) -> (config : Configuration) -> PiecesArranged (toList config.edges) (toList config.corners) ->
                sumTwists (turn move config) = sumTwists config
 moveKeepsSum move (MkConfiguration edges corners) arranged =
   rewrite toListMap (turnBy move) corners in
   moveKeepsTwists move (toList edges) (toList corners) arranged (toListLength corners)
 
-||| 12 か所と 8 か所にピースが 1 個ずつある配置は、1 手回しても、ピースが 1 個ずつあるままである
+||| PiecesArranged を満たす状態は、1 手回したあとも PiecesArranged を満たす
 arrangedAfter : (move : Move) -> (config : Configuration) -> PiecesArranged (toList config.edges) (toList config.corners) ->
                 PiecesArranged (toList (turn move config).edges) (toList (turn move config).corners)
 arrangedAfter move (MkConfiguration edges corners) arranged =
   rewrite toListMap (turnBy move) edges in rewrite toListMap (turnBy move) corners in
   fst (moveIsPieceSwaps move (toList edges) (toList corners) arranged)
 
-||| 12 か所と 8 か所にピースが 1 個ずつあるキューブは、手順のとおりに回しても、
-||| ひねりの数の合計を 3 で割った余りが変わらない
+||| PiecesArranged を満たす状態では、moves の手を先頭から順に回しても sumTwists は変わらない
 turnsKeepSum : (moves : List Move) -> (config : Configuration) -> PiecesArranged (toList config.edges) (toList config.corners) ->
                sumTwists (turnAll moves config) = sumTwists config
 turnsKeepSum [] config _ = Refl
 turnsKeepSum (move :: moves) config arranged =
   trans (turnsKeepSum moves (turn move config) (arrangedAfter move config arranged)) (moveKeepsSum move config arranged)
 
-||| 面を回して完成形にできる配置なら、ひねりの数の合計は 3 の倍数である
+||| twistsDivisible の条件が、完成形にできるために必要であることを表す。
+||| PiecesFilled を満たし完成形にできる状態では、sumTwists は 0 である
 requireTwists : {config : Configuration} -> PiecesFilled config -> Solvable config -> sumTwists config = 0
 requireTwists filled (moves ** done) =
   trans (sym (turnsKeepSum moves config (arrangePieces config.edges config.corners filled.edgesFit filled.cornersFit filled.edgesOnce filled.cornersOnce)))
         (cong sumTwists done)
 
-||| 面を回しても、ひねりの数の合計は 3 の倍数のままである
+||| config が WellFormed なら、1 手回したあとの状態も twistsDivisible の条件を満たす
 turnKeepsTwists : (move : Move) -> (config : Configuration) -> WellFormed config -> sumTwists (turn move config) = 0
 turnKeepsTwists move config wellFormed =
   trans (moveKeepsSum move config (arrangePieces config.edges config.corners wellFormed.edgesFit wellFormed.cornersFit
@@ -1725,11 +1739,11 @@ turnKeepsTwists move config wellFormed =
 -- 面を回しても、すべての条件が保たれることの証明
 ------------------------------------------------------------
 
-||| どの要素も p を満たすなら、all p の結果は True である
+||| Vect のどの要素でも p が True なら、all p の結果は True である
 allBack : (p : a -> Bool) -> (xs : Vect n a) -> All (\x => p x = True) (toList xs) -> all p xs = True
 allBack p xs each = go True xs Refl each
   where
-    ||| それまでの結果が True で、ys のどの要素も p を満たすなら、all の計算を続けた結果も True である
+    ||| all の計算の途中の値 done が True で、ys のどの要素でも p が True なら、計算を続けた結果も True である
     go : (done : Lazy Bool) -> (ys : Vect k a) -> force done = True -> All (\x => p x = True) (toList ys) ->
          force (foldl (\so, x => force so && p x) done ys) = True
     go done [] yes _ = yes
@@ -1737,43 +1751,44 @@ allBack p xs each = go True xs Refl each
       let (this :: later) : All (\x => p x = True) (y :: toList ys) = rewrite sym (toListCons y ys) in each
       in go (force done && p y) ys (rewrite yes in this) later
 
-||| x がどの要素とも == で等しくないなら、elem x ys の結果は False である
+||| ys のどの要素も x と == で等しくないなら、elem x ys は False である
 noneBack : Eq a => (x : a) -> (ys : List a) -> All (\y => (x == y) = False) ys -> elem x ys = False
 noneBack x ys = go False ys Refl
   where
-    ||| それまでの結果が False で、x が zs のどの要素とも == で等しくないなら、elem の計算を続けた結果も False である
+    ||| elem の計算の途中の値 found が False で、zs のどの要素も x と == で等しくないなら、計算を続けた結果も False である
     go : (found : Lazy Bool) -> (zs : List a) -> force found = False -> All (\y => (x == y) = False) zs ->
          force (foldl (\so, y => force so || (x == y)) found zs) = False
     go found [] no _ = no
     go found (z :: zs) no (this :: later) = go (force found || (x == z)) zs (rewrite no in this) later
 
-||| f で移しても keep が保たれるなら、どの要素も keep を満たす列を f で移した列も、どの要素も keep を満たす
+||| keep を満たす値を f で移した値も keep を満たすなら、どの要素も keep を満たす列の各要素を f で移した列も、
+||| どの要素も keep を満たす
 allMapped : {0 keep : a -> Type} -> (f : a -> a) -> ((x : a) -> keep x -> keep (f x)) -> (xs : List a) -> All keep xs -> All keep (map f xs)
 allMapped f kept [] _ = []
 allMapped f kept (x :: xs) (this :: later) = kept x this :: allMapped f kept xs later
 
-||| 面 a と b が同じ辺を共有するなら、面 f を 90 度回した後も、2 枚のシールが同じ辺を共有する 2 つの面にあるかを調べる
+||| (a, b) が同じ辺を共有しないか、f を反時計回りに 90 度回したあとのエッジピースの状態も同じ辺を共有するとき True
 checkStaysShared : Face -> Face -> Face -> Bool
 checkStaysShared f a b = not (shareEdge (a, b)) || shareEdge (rotateEdge f (a, b))
 
-||| 面を 90 度回しても、エッジピースのシールは、同じ辺を共有する 2 つの面にある
+||| 同じ辺を共有する面を向くエッジピースは、f を反時計回りに 90 度回したあとも、同じ辺を共有する面を向く
 quarterStaysShared : (f : Face) -> (e : EdgeState) -> Shares e -> Shares (rotateEdge f e)
 quarterStaysShared f (a, b) shared = useImplied shared
   (useFaces (checkStaysShared f a)
   (useFaces (\x => checkFaces (checkStaysShared f x))
   (useFaces (\g => checkFaces (\x => checkFaces (checkStaysShared g x))) Refl f) a) b)
 
-||| 面を回しても、エッジピースのシールは、同じ辺を共有する 2 つの面にある
+||| 同じ辺を共有する面を向くエッジピースは、1 手回したあとも、同じ辺を共有する面を向く
 staysShared : (move : Move) -> (e : EdgeState) -> Shares e -> Shares (turnBy move e)
 staysShared (f, Quarter)       e shared = quarterStaysShared f _ shared
 staysShared (f, Half)          e shared = quarterStaysShared f _ (quarterStaysShared f _ shared)
 staysShared (f, ThreeQuarters) e shared = quarterStaysShared f _ (quarterStaysShared f _ (quarterStaysShared f _ shared))
 
-||| a == b の結果が True なら、isSameFace a b の結果も True であるかを調べる
+||| a == b が False か、isSameFace a b が True のとき True
 checkSameFace : Face -> Face -> Bool
 checkSameFace a b = not (a == b) || isSameFace a b
 
-||| == で比べて等しい 2 つの面は、等しい
+||| == で比べて等しい 2 つの面は、同じ面である
 useEqual : (a, b : Face) -> (a == b) = True -> a = b
 useEqual a b same = useSameFace a b (useImplied same
   (useFaces (checkSameFace a) (useFaces (\x => checkFaces (checkSameFace x)) Refl a) b))
@@ -1791,29 +1806,29 @@ useEqualTriple a b c x y z same =
   let rest = andRight {p = a == x} same
   in rewrite useEqual a x (andLeft same) in rewrite useEqual b y (andLeft rest) in rewrite useEqual c z (andRight {p = b == y} rest) in Refl
 
-||| エッジピースの 2 枚のシールを入れ替えても、場所の番号が変わらないかを調べる
+||| エッジピースの状態 (a, b) と、シールを書く順を入れ替えた (b, a) の場所の番号が等しいとき True
 checkEdgeNumber : Face -> Face -> Bool
 checkEdgeNumber a b = numberEdgePlace (a, b) == numberEdgePlace (b, a)
 
-||| コーナーピースをひねっても、場所の番号が変わらないかを調べる
+||| コーナーピースの状態 (a, b, c) と、面の並びを 1 つずらした (b, c, a) の場所の番号が等しいとき True
 checkCornerNumber : Face -> Face -> Face -> Bool
 checkCornerNumber a b c = numberCornerPlace (a, b, c) == numberCornerPlace (b, c, a)
 
-||| コーナーピースをひねっても、場所の番号は変わらない
+||| コーナーピースの状態の 3 つの面の並びを 1 つずらしても、場所の番号は変わらない
 turnedNumber : (a, b, c : Face) -> numberCornerPlace (a, b, c) = numberCornerPlace (b, c, a)
 turnedNumber a b c = useSame _ _
   (useFaces (checkCornerNumber a b)
   (useFaces (\y => checkFaces (checkCornerNumber a y))
   (useFaces (\x => checkFaces (\y => checkFaces (checkCornerNumber x y))) Refl a) b) c)
 
-||| 場所が同じなら、番号も同じである
+||| 同じ場所にある 2 つのエッジピースの状態は、場所の番号も同じである
 edgeNumberSame : (d, e : EdgeState) -> (MkEdgePlace d == MkEdgePlace e) = True -> numberEdgePlace d = numberEdgePlace e
 edgeNumberSame (a, b) (x, y) same = case useOr same of
   Left  one => cong numberEdgePlace (useEqualPair a b x y one)
   Right one => trans (useSame _ _ (useFaces (checkEdgeNumber a) (useFaces (\u => checkFaces (checkEdgeNumber u)) Refl a) b))
                      (cong numberEdgePlace (useEqualPair b a x y one))
 
-||| コーナーピースの場所が同じなら、番号も同じである
+||| 同じ場所にある 2 つのコーナーピースの状態は、場所の番号も同じである
 cornerNumberSame : (d, e : CornerState) -> (MkCornerPlace d == MkCornerPlace e) = True -> numberCornerPlace d = numberCornerPlace e
 cornerNumberSame (a, b, c) (x, y, z) same = case useOr same of
   Left  one  => cong numberCornerPlace (useEqualTriple a b c x y z one)
@@ -1821,7 +1836,7 @@ cornerNumberSame (a, b, c) (x, y, z) same = case useOr same of
     Left  one => trans (turnedNumber a b c) (cong numberCornerPlace (useEqualTriple b c a x y z one))
     Right one => trans (turnedNumber a b c) (trans (turnedNumber b c a) (cong numberCornerPlace (useEqualTriple c a b x y z one)))
 
-||| 番号に重複のないピースの列では、場所にも重複がない
+||| 場所が同じなら番号も同じであるピースの列で、番号に重複がなければ、場所にも重複がない
 numbersToPlaces : Eq place => (getPlaceOf : piece -> place) -> (number : piece -> Nat) ->
                   ((d, e : piece) -> (getPlaceOf d == getPlaceOf e) = True -> number d = number e) ->
                   (pieces : List piece) -> Distinct (map number pieces) -> hasNoDuplicates (map getPlaceOf pieces) = True
@@ -1829,17 +1844,17 @@ numbersToPlaces getPlaceOf number same [] _ = Refl
 numbersToPlaces getPlaceOf number same (d :: ds) (new :: distinct) =
   rewrite noneBack (getPlaceOf d) (map getPlaceOf ds) (go ds new) in numbersToPlaces getPlaceOf number same ds distinct
   where
-    ||| d と e の番号が違うなら、d と e の場所は == で比べて等しくない
+    ||| d と e の番号が異なるなら、d と e の場所は == で比べて等しくない
     apartFrom : (e : piece) -> Not (number d = number e) -> (getPlaceOf d == getPlaceOf e) = False
     apartFrom e differs with (getPlaceOf d == getPlaceOf e) proof equal
       _ | True  = absurd (differs (same d e equal))
       _ | False = Refl
-    ||| es のどのピースも d と番号が違うなら、どれも d と場所が == で比べて等しくない
+    ||| es のどのピースも d と番号が異なるなら、どれも d と場所が == で比べて等しくない
     go : (es : List piece) -> All (\n => Not (number d = n)) (map number es) -> All (\y => (getPlaceOf d == y) = False) (map getPlaceOf es)
     go [] _ = []
     go (e :: es) (differs :: later) = apartFrom e differs :: go es later
 
-||| 面を回しても、すべての条件が保たれる
+||| config が WellFormed なら、1 手回したあとの状態も WellFormed である
 export
 turnKeepsWellFormed : {config : Configuration} -> (move : Move) -> WellFormed config -> WellFormed (turn move config)
 turnKeepsWellFormed {config = MkConfiguration edges corners} move wellFormed =
@@ -1858,7 +1873,7 @@ turnKeepsWellFormed {config = MkConfiguration edges corners} move wellFormed =
        (turnKeepsTwists move _ wellFormed)
        (turnKeepsEvenPieces move _ wellFormed)
 
-||| 手順のとおりに回しても、すべての条件が保たれる
+||| config が WellFormed なら、moves の手を先頭から順に回したあとの状態も WellFormed である
 export
 turnAllKeepsWellFormed : {config : Configuration} -> (moves : List Move) -> WellFormed config -> WellFormed (turnAll moves config)
 turnAllKeepsWellFormed []              wellFormed = wellFormed
@@ -1868,27 +1883,27 @@ turnAllKeepsWellFormed (move :: moves) wellFormed = turnAllKeepsWellFormed moves
 -- 列全体についての条件を、番号 i のピースについての事実に直す
 ------------------------------------------------------------
 
-||| 列のどの要素も p を満たすなら、i 番の要素も p を満たす
+||| Vect のどの要素も p を満たすなら、i 番目の要素も p を満たす
 lookupIn : {0 n : Nat} -> {0 p : a -> Type} -> (xs : Vect n a) -> All p (toList xs) -> (i : Fin n) -> p (Vect.index i xs)
 lookupIn (x :: xs) all i with (replace {p = All p} (toListCons x xs) all)
   lookupIn (x :: xs) all FZ     | px :: pxs = px
   lookupIn (x :: xs) all (FS i) | px :: pxs = lookupIn xs pxs i
 
-||| 列の要素を f で移したものがどれも p を満たすなら、i 番の要素を f で移したものも p を満たす
+||| Vect の各要素を f で移した列のどの要素も p を満たすなら、i 番目の要素を f で移した値も p を満たす
 lookupMapped : {0 n : Nat} -> {0 p : b -> Type} -> (f : a -> b) -> (xs : Vect n a) -> All p (map f (toList xs)) ->
                (i : Fin n) -> p (f (Vect.index i xs))
 lookupMapped f (x :: xs) all i with (replace {p = \ys => All p (map f ys)} (toListCons x xs) all)
   lookupMapped f (x :: xs) all FZ     | px :: pxs = px
   lookupMapped f (x :: xs) all (FS i) | px :: pxs = lookupMapped f xs pxs i
 
-||| 場所に重複がなければ、番号 j と、それより大きい番号 i のピースは、別の場所にある
+||| ピースの場所に重複のない Vect では、j 番目のピースと、j より後ろの i 番目のピースは別の場所にある
 separatePlaces : {0 n : Nat} -> Eq place => (getPlaceOf : piece -> place) -> (pieces : Vect n piece) ->
                  hasNoDuplicates (map getPlaceOf (toList pieces)) = True -> (j, i : Fin n) -> (finToNat j < finToNat i) = True ->
                  (getPlaceOf (Vect.index j pieces) == getPlaceOf (Vect.index i pieces)) = False
 separatePlaces getPlaceOf []        _      = \j, _, _ => absurd j
 separatePlaces getPlaceOf (x :: xs) unique = go
   where
-    ||| x の場所を先頭に、xs の場所をその後ろに並べた列には、重複がない
+    ||| x の場所のあとに xs の場所を並べた列には、重複がない
     unique' : hasNoDuplicates (getPlaceOf x :: map getPlaceOf (toList xs)) = True
     unique' = replace {p = \ys => hasNoDuplicates (map getPlaceOf ys) = True} (toListCons x xs) unique
     ||| xs のどのピースの場所も、x の場所と == で比べて等しくない
@@ -1897,7 +1912,7 @@ separatePlaces getPlaceOf (x :: xs) unique = go
     ||| xs のピースの場所には、重複がない
     rest : hasNoDuplicates (map getPlaceOf (toList xs)) = True
     rest = andRight {p = not (elem (getPlaceOf x) (map getPlaceOf (toList xs)))} unique'
-    ||| x :: xs の番号 j のピースと、それより大きい番号 i のピースは、別の場所にある
+    ||| x :: xs の j 番目のピースと、j より後ろの i 番目のピースは、別の場所にある
     go : (j, i : Fin (S _)) -> (finToNat j < finToNat i) = True ->
          (getPlaceOf (Vect.index j (x :: xs)) == getPlaceOf (Vect.index i (x :: xs))) = False
     go FZ     FZ     less = absurd less
@@ -1905,23 +1920,23 @@ separatePlaces getPlaceOf (x :: xs) unique = go
     go (FS j) FZ     less = absurd less
     go (FS j) (FS i) less = separatePlaces getPlaceOf xs rest j i less
 
-||| 番号 i のエッジピースの 2 枚のシールは、同じ辺を共有する 2 つの面にある
+||| config が WellFormed なら、config.edges の i 番目のエッジピースは、同じ辺を共有する面を向く
 export
 lookupShared : {config : Configuration} -> WellFormed config -> (i : Fin 12) -> shareEdge (Vect.index i config.edges) = True
 lookupShared wellFormed = lookupIn config.edges (useAll shareEdge config.edges wellFormed.edgesFit)
 
-||| 番号 i のコーナーピースの 3 枚のシールは、同じ頂点を共有する 3 つの面に、時計回りの順にある
+||| config が WellFormed なら、config.corners の i 番目のコーナーピースは、時計回りに並ぶ
 export
 lookupClockwise : {config : Configuration} -> WellFormed config -> (i : Fin 8) -> isClockwise (Vect.index i config.corners) = True
 lookupClockwise wellFormed = lookupIn config.corners (useAll isClockwise config.corners wellFormed.cornersFit)
 
-||| 番号の違う 2 個のエッジピースは、別の場所にある
+||| config が WellFormed なら、config.edges の j 番目と、j より後ろの i 番目のエッジピースは、別の場所にある
 export
 separateEdges : {config : Configuration} -> WellFormed config -> (j, i : Fin 12) -> (finToNat j < finToNat i) = True ->
                 (MkEdgePlace (Vect.index j config.edges) == MkEdgePlace (Vect.index i config.edges)) = False
 separateEdges wellFormed = separatePlaces MkEdgePlace config.edges wellFormed.noDuplicateEdgePlaces
 
-||| 番号の違う 2 個のコーナーピースは、別の場所にある
+||| config が WellFormed なら、config.corners の j 番目と、j より後ろの i 番目のコーナーピースは、別の場所にある
 export
 separateCorners : {config : Configuration} -> WellFormed config -> (j, i : Fin 8) -> (finToNat j < finToNat i) = True ->
                   (MkCornerPlace (Vect.index j config.corners) == MkCornerPlace (Vect.index i config.corners)) = False

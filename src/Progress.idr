@@ -1,4 +1,3 @@
-||| 先頭から n 個のピースがそろっているとき、次の 1 個もそろえる手順を MoveTable から選ぶ。
 module Progress
 
 import public Configuration
@@ -18,22 +17,22 @@ import Data.Vect.Properties.Tabulate
 -- 1. どこまでそろったか
 ------------------------------------------------------------
 
-||| そのピースの状態が、完成形での状態と等しい
+||| config で piece がそろっている
 public export
 isSolved : Configuration -> Piece -> Bool
 isSolved config (Edge i)   = index i config.edges == index i solved.edges
 isSolved config (Corner i) = index i config.corners == index i solved.corners
 
-||| solvingOrder の先頭から n 個のピースの状態が、完成形での状態と等しい
+||| config で、solvingOrder の先頭から n 個のピースがそろっている
 public export
 SolvedUpTo : Nat -> Configuration -> Type
 SolvedUpTo n config = all (isSolved config) (take n MoveTable.solvingOrder) = True
 
-||| all の結果が True なら、どの要素も条件を満たす
+||| all p xs が True なら、xs のどの要素 x でも p x は True である
 fromAll : (p : a -> Bool) -> (xs : List a) -> all p xs = True -> All (\x => p x = True) xs
 fromAll p xs yes = snd (go True xs yes)
   where
-    ||| all の計算を途中から続けた結果が True なら、それまでの結果は True で、ys のどの要素も p を満たす
+    ||| before から始めて ys について all を計算した結果が True なら、before は True で、ys のどの要素 y でも p y は True である
     go : (before : Lazy Bool) -> (ys : List a) -> force (foldl (\done, y => force done && p y) before ys) = True ->
          (force before = True, All (\y => p y = True) ys)
     go before []        yes = (yes, [])
@@ -41,23 +40,23 @@ fromAll p xs yes = snd (go True xs yes)
       let (both, rest) = go (force before && p y) ys yes
       in (andLeft both, andRight {p = force before} both :: rest)
 
-||| どの要素も条件を満たすなら、all の結果は True である
+||| xs のどの要素 x でも p x が True なら、all p xs は True である
 toAll : (p : a -> Bool) -> (xs : List a) -> All (\x => p x = True) xs -> all p xs = True
 toAll p xs holds = go True xs Refl holds
   where
-    ||| それまでの結果が True で、ys のどの要素も p を満たすなら、all の計算を続けた結果も True である
+    ||| before が True で、ys のどの要素 y でも p y が True なら、before から始めて ys について all を計算した結果も True である
     go : (before : Lazy Bool) -> (ys : List a) -> force before = True -> All (\y => p y = True) ys ->
          force (foldl (\done, y => force done && p y) before ys) = True
     go before []        yes []              = yes
     go before (y :: ys) yes (holds :: rest) = go (force before && p y) ys (rewrite yes in holds) rest
 
-||| i 番のエッジピースがそろっているなら、その状態は完成形での状態と等しい
+||| i 番目のエッジピースがそろっているなら、その状態は完成形での状態と等しい。isSolved の Bool の結果を等式に直す
 useSolvedEdge : {config : Configuration} -> (i : Fin 12) -> isSolved config (Edge i) = True ->
                 index i config.edges = index i Configuration.solved.edges
 useSolvedEdge i yes with (Vect.index i config.edges) | (Vect.index i Configuration.solved.edges)
   _ | (a, b) | (x, y) = useEqualPair a b x y yes
 
-||| i 番のコーナーピースがそろっているなら、その状態は完成形での状態と等しい
+||| i 番目のコーナーピースがそろっているなら、その状態は完成形での状態と等しい。isSolved の Bool の結果を等式に直す
 useSolvedCorner : {config : Configuration} -> (i : Fin 8) -> isSolved config (Corner i) = True ->
                   index i config.corners = index i Configuration.solved.corners
 useSolvedCorner i yes with (Vect.index i config.corners) | (Vect.index i Configuration.solved.corners)
@@ -67,7 +66,7 @@ useSolvedCorner i yes with (Vect.index i config.corners) | (Vect.index i Configu
 -- 2. 表の行の手を回すと、そろっているピースが 1 個増える
 ------------------------------------------------------------
 
-||| turnAll で回した後の i 番のエッジピースの状態は、runEdge で求めた状態である
+||| moves の手を先頭から順にキューブ全体に回したあとの i 番目のエッジピースの状態は、そのピースだけを run で回した状態と等しい
 turnAllRunsEdge : (moves : List Move) -> (config : Configuration) -> (i : Fin 12) ->
                   index i (turnAll moves config).edges = run moves (index i config.edges)
 turnAllRunsEdge []              config i = Refl
@@ -75,7 +74,7 @@ turnAllRunsEdge (move :: moves) config i =
   trans (turnAllRunsEdge moves (turn move config) i)
         (cong (run moves) (indexNaturality i (turnBy move) config.edges))
 
-||| turnAll で回した後の i 番のコーナーピースの状態は、runCorner で求めた状態である
+||| moves の手を先頭から順にキューブ全体に回したあとの i 番目のコーナーピースの状態は、そのピースだけを run で回した状態と等しい
 turnAllRunsCorner : (moves : List Move) -> (config : Configuration) -> (i : Fin 8) ->
                     index i (turnAll moves config).corners = run moves (index i config.corners)
 turnAllRunsCorner []              config i = Refl
@@ -83,13 +82,14 @@ turnAllRunsCorner (move :: moves) config i =
   trans (turnAllRunsCorner moves (turn move config) i)
         (cong (run moves) (indexNaturality i (turnBy move) config.corners))
 
-||| そろっているピースは、keepsSolved を満たす手順で回しても、そろっている
+||| そろっている piece は、keepsSolved moves piece が True なら、moves の手を先頭から順に回したあともそろっている
 staySolved : {moves : List Move} -> {config : Configuration} -> (piece : Piece) ->
              isSolved config piece = True -> keepsSolved moves piece = True -> isSolved (turnAll moves config) piece = True
 staySolved (Edge i)   yes keeps = rewrite turnAllRunsEdge moves config i   in rewrite useSolvedEdge {config} i yes   in keeps
 staySolved (Corner i) yes keeps = rewrite turnAllRunsCorner moves config i in rewrite useSolvedCorner {config} i yes in keeps
 
-||| 先頭から n 個がそろったままで、次の piece もそろえば、n + 1 個がそろっている
+||| solvingOrder の n + 1 個目を piece とする。moves の手を先頭から順に回しても先頭から n 個がそろったままで、
+||| piece もそろうなら、回したあとは先頭から n + 1 個がそろっている
 addSolved : {n : Nat} -> {moves : List Move} -> {config : Configuration} -> {piece : Piece} ->
             take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [piece] ->
             SolvedUpTo n config -> all (keepsSolved moves) (take n MoveTable.solvingOrder) = True ->
@@ -98,7 +98,7 @@ addSolved next before keeps new =
   replace {p = \pieces => all (isSolved (turnAll moves config)) pieces = True} (sym next)
     (toAll _ _ (stay (take n MoveTable.solvingOrder) (fromAll _ _ before) (fromAll _ _ keeps)))
   where
-    ||| pieces のどのピースもそろっていて keepsSolved を満たすなら、回した後は、
+    ||| pieces のどのピースもそろっていて keepsSolved moves を満たすとする。moves の手を先頭から順に回したあとは、
     ||| pieces の後ろに piece を加えた列のどのピースもそろっている
     stay : (pieces : List Piece) -> All (\p => isSolved config p = True) pieces -> All (\p => keepsSolved moves p = True) pieces ->
            All (\p => isSolved (turnAll moves config) p = True) (pieces ++ [piece])
@@ -109,67 +109,69 @@ addSolved next before keeps new =
 -- 3. 次のピースが取りうる状態は、すべて表に載っている
 ------------------------------------------------------------
 
-||| 状態が state である行が、表にある
+||| 状態が state の行が table にある
 hasEdgeRow : {0 n : Nat} -> {0 goal : EdgeState} -> List (EdgeRow n goal) -> EdgeState -> Bool
 hasEdgeRow table state = any (\row => row.state == state) table
 
-||| 状態が state である行が、表にある
+||| 状態が state の行が table にある
 hasCornerRow : {0 n : Nat} -> {0 goal : CornerState} -> List (CornerRow n goal) -> CornerState -> Bool
 hasCornerRow table state = any (\row => row.state == state) table
 
-||| そろった piece の場所が、state の場所と違う
+||| piece がそろったときの場所は、状態が state のエッジピースの場所と違う。piece がコーナーピースなら True
 isAwayFromEdge : EdgeState -> Piece -> Bool
 isAwayFromEdge state (Edge j)   = not (MkEdgePlace (Vect.index j Configuration.solved.edges) == MkEdgePlace state)
 isAwayFromEdge state (Corner _) = True
 
-||| そろった piece の場所が、state の場所と違う
+||| piece がそろったときの場所は、状態が state のコーナーピースの場所と違う。piece がエッジピースなら True
 isAwayFromCorner : CornerState -> Piece -> Bool
 isAwayFromCorner state (Edge _)   = True
 isAwayFromCorner state (Corner j) = not (MkCornerPlace (Vect.index j Configuration.solved.corners) == MkCornerPlace state)
 
-||| 先頭から n 個がそろっているときに、次のエッジピースが取りうる状態である。
-||| extra は、最後のエッジピースにだけ加える条件
+||| solvingOrder の先頭から n 個がそろっているとき、次のエッジピースは state の状態を取りうる。
+||| state の 2 つの面が同じ辺を共有し、そろった n 個と場所が重ならず、extra state が True であることを言う。
+||| extra は、最後のエッジピースで WellFormed の条件を加えるのに使う
 isPossibleEdge : Nat -> (extra : EdgeState -> Bool) -> EdgeState -> Bool
 isPossibleEdge n extra state = shareEdge state && (all (isAwayFromEdge state) (take n MoveTable.solvingOrder) && extra state)
 
-||| 先頭から n 個がそろっているときに、次のコーナーピースが取りうる状態である。
-||| extra は、最後の 2 個のコーナーピースにだけ加える条件
+||| solvingOrder の先頭から n 個がそろっているとき、次のコーナーピースは state の状態を取りうる。
+||| state の 3 つの面が同じ頂点を共有して時計回りに並び、そろった n 個と場所が重ならず、extra state が True であることを言う。
+||| extra は、最後の 2 個のコーナーピースで WellFormed の条件を加えるのに使う
 isPossibleCorner : Nat -> (extra : CornerState -> Bool) -> CornerState -> Bool
 isPossibleCorner n extra state = isClockwise state && (all (isAwayFromCorner state) (take n MoveTable.solvingOrder) && extra state)
 
-||| すべての状態が条件を満たす
+||| 面の組 (a, b) のどれでも、p (a, b) は True である。型検査のときに計算して確かめる
 checkEdges : (EdgeState -> Bool) -> Bool
 checkEdges p = checkFaces (\a => checkFaces (\b => p (a, b)))
 
-||| コーナーピースのすべての状態が条件を満たす
+||| 面の組 (a, b, c) のどれでも、p (a, b, c) は True である。型検査のときに計算して確かめる
 checkCorners : (CornerState -> Bool) -> Bool
 checkCorners p = checkFaces (\a => checkFaces (\b => checkFaces (\c => p (a, b, c))))
 
-||| checkEdges p が True なら、エッジピースのどの状態も p を満たす
+||| checkEdges p が True なら、どの state でも p state は True である
 useEdges : (p : EdgeState -> Bool) -> checkEdges p = True -> (state : EdgeState) -> p state = True
 useEdges p yes (a, b) = useFaces (\y => p (a, y)) (useFaces (\x => checkFaces (\y => p (x, y))) yes a) b
 
-||| checkCorners p が True なら、コーナーピースのどの状態も p を満たす
+||| checkCorners p が True なら、どの state でも p state は True である
 useCorners : (p : CornerState -> Bool) -> checkCorners p = True -> (state : CornerState) -> p state = True
 useCorners p yes (a, b, c) =
   useFaces (\z => p (a, b, z))
     (useFaces (\y => checkFaces (\z => p (a, y, z)))
       (useFaces (\x => checkFaces (\y => checkFaces (\z => p (x, y, z)))) yes a) b) c
 
-||| 取りうる状態の行が、すべて表にある
+||| solvingOrder の先頭から n 個がそろっているとき、次のエッジピースが取りうる状態は、どれも table に行がある
 coversEdges : {n : Nat} -> {0 goal : EdgeState} -> (extra : EdgeState -> Bool) -> List (EdgeRow n goal) -> Bool
 coversEdges extra table = checkEdges (\state => not (isPossibleEdge n extra state) || hasEdgeRow table state)
 
-||| 取りうる状態の行が、すべて表にある
+||| solvingOrder の先頭から n 個がそろっているとき、次のコーナーピースが取りうる状態は、どれも table に行がある
 coversCorners : {n : Nat} -> {0 goal : CornerState} -> (extra : CornerState -> Bool) -> List (CornerRow n goal) -> Bool
 coversCorners extra table = checkCorners (\state => not (isPossibleCorner n extra state) || hasCornerRow table state)
 
-||| piece がエッジピースなら、その番号は i より小さい
+||| piece が Edge j なら、j は i より小さい。piece がコーナーピースなら True
 isBeforeEdge : Fin 12 -> Piece -> Bool
 isBeforeEdge i (Edge j)   = finToNat j < finToNat i
 isBeforeEdge i (Corner _) = True
 
-||| piece がコーナーピースなら、その番号は i より小さい
+||| piece が Corner j なら、j は i より小さい。piece がエッジピースなら True
 isBeforeCorner : Fin 8 -> Piece -> Bool
 isBeforeCorner i (Edge _)   = True
 isBeforeCorner i (Corner j) = finToNat j < finToNat i
@@ -178,17 +180,18 @@ isBeforeCorner i (Corner j) = finToNat j < finToNat i
 joinAnd : {p, q : Bool} -> p = True -> q = True -> (p && q) = True
 joinAnd Refl Refl = Refl
 
-||| 2 つの条件から 3 つ目の条件が出るなら、列全体でもそうである
+||| どの x でも、p x と q x が True なら r x も True だとする。このとき、all p xs と all q xs が True なら、all r xs も True である
 combineAll : {0 a : Type} -> {p, q, r : a -> Bool} -> ((x : a) -> p x = True -> q x = True -> r x = True) ->
              (xs : List a) -> all p xs = True -> all q xs = True -> all r xs = True
 combineAll combine xs ps qs = toAll r xs (go xs (fromAll p xs ps) (fromAll q xs qs))
   where
-    ||| ys のどの要素も p と q を満たすなら、どの要素も r を満たす
+    ||| ys のどの要素 y でも p y と q y が True なら、ys のどの要素 y でも r y は True である
     go : (ys : List a) -> All (\y => p y = True) ys -> All (\y => q y = True) ys -> All (\y => r y = True) ys
     go []        []        []        = []
     go (y :: ys) (py :: ps) (qy :: qs) = combine y py qy :: go ys ps qs
 
-||| 正しい形のキューブでは、次のエッジピースの状態は、取りうる状態の 1 つである
+||| 正しい形のキューブで solvingOrder の先頭から n 個がそろっていれば、i 番目のエッジピースは次のエッジピースとして取りうる状態にある。
+||| ただし、そろった n 個のエッジピースの番号はどれも i より小さく、そのピースの今の状態で extra が True とする
 nextEdgeIsPossible : {n : Nat} -> {config : Configuration} -> WellFormed config -> SolvedUpTo n config ->
                      (i : Fin 12) -> all (isBeforeEdge i) (take n MoveTable.solvingOrder) = True ->
                      (extra : EdgeState -> Bool) -> extra (Vect.index i config.edges) = True ->
@@ -196,13 +199,14 @@ nextEdgeIsPossible : {n : Nat} -> {config : Configuration} -> WellFormed config 
 nextEdgeIsPossible wellFormed yes i before extra holds =
   joinAnd (lookupShared wellFormed i) (joinAnd (combineAll away (take n MoveTable.solvingOrder) yes before) holds)
   where
-    ||| piece がそろっていて isBeforeEdge i を満たすなら、その場所は i 番のエッジピースの場所と違う
+    ||| そろっていて isBeforeEdge i を満たす piece は、i 番目のエッジピースと場所が違う
     away : (piece : Piece) -> isSolved config piece = True -> isBeforeEdge i piece = True ->
            isAwayFromEdge (Vect.index i config.edges) piece = True
     away (Edge j)   yes less = rewrite sym (useSolvedEdge {config} j yes) in cong not (separateEdges wellFormed j i less)
     away (Corner _) _   _    = Refl
 
-||| 正しい形のキューブでは、次のコーナーピースの状態は、取りうる状態の 1 つである
+||| 正しい形のキューブで solvingOrder の先頭から n 個がそろっていれば、i 番目のコーナーピースは次のコーナーピースとして取りうる状態にある。
+||| ただし、そろった n 個のコーナーピースの番号はどれも i より小さく、そのピースの今の状態で extra が True とする
 nextCornerIsPossible : {n : Nat} -> {config : Configuration} -> WellFormed config -> SolvedUpTo n config ->
                        (i : Fin 8) -> all (isBeforeCorner i) (take n MoveTable.solvingOrder) = True ->
                        (extra : CornerState -> Bool) -> extra (Vect.index i config.corners) = True ->
@@ -210,7 +214,7 @@ nextCornerIsPossible : {n : Nat} -> {config : Configuration} -> WellFormed confi
 nextCornerIsPossible wellFormed yes i before extra holds =
   joinAnd (lookupClockwise wellFormed i) (joinAnd (combineAll away (take n MoveTable.solvingOrder) yes before) holds)
   where
-    ||| piece がそろっていて isBeforeCorner i を満たすなら、その場所は i 番のコーナーピースの場所と違う
+    ||| そろっていて isBeforeCorner i を満たす piece は、i 番目のコーナーピースと場所が違う
     away : (piece : Piece) -> isSolved config piece = True -> isBeforeCorner i piece = True ->
            isAwayFromCorner (Vect.index i config.corners) piece = True
     away (Edge _)   _   _    = Refl
@@ -220,22 +224,22 @@ nextCornerIsPossible wellFormed yes i before extra holds =
 -- 4. 最後の数個では、WellFormed の残りの条件で状態を除く
 ------------------------------------------------------------
 
-||| そろっている列に含まれるエッジピースの状態は、完成形での状態に等しい
+||| pieces のどのピースもそろっているなら、pieces に含まれる i 番目のエッジピースの状態は、完成形での状態と等しい
 lookupSolvedEdge : {config : Configuration} -> {0 pieces : List Piece} -> All (\piece => isSolved config piece = True) pieces ->
                    (i : Fin 12) -> {auto at : Elem (Edge i) pieces} -> index i config.edges = index i Configuration.solved.edges
 lookupSolvedEdge known i = useSolvedEdge {config} i (indexAll at known)
 
-||| そろっている列に含まれるコーナーピースの状態は、完成形での状態に等しい
+||| pieces のどのピースもそろっているなら、pieces に含まれる i 番目のコーナーピースの状態は、完成形での状態と等しい
 lookupSolvedCorner : {config : Configuration} -> {0 pieces : List Piece} -> All (\piece => isSolved config piece = True) pieces ->
                      (i : Fin 8) -> {auto at : Elem (Corner i) pieces} -> index i config.corners = index i Configuration.solved.corners
 lookupSolvedCorner known i = useSolvedCorner {config} i (indexAll at known)
 
-||| 15 個そろっていれば、エッジピースで完成形と違いうるのは 11 番だけである
+||| solvingOrder の先頭から 15 個がそろっていれば、エッジピースの並びは、完成形の 11 番目だけを今の状態に置き換えた並びと等しい
 leaveOneEdge : {config : Configuration} -> All (\piece => isSolved config piece = True) (take 15 MoveTable.solvingOrder) ->
                config.edges = replaceAt 11 (Vect.index 11 config.edges) Configuration.solved.edges
 leaveOneEdge known = vectorExtensionality _ _ same
   where
-    ||| i 番のエッジピースの状態は、完成形の 11 番だけを今の状態に置き換えた列の i 番と等しい
+    ||| i 番目のエッジピースの状態は、完成形の 11 番目だけを今の状態に置き換えた並びの i 番目と等しい
     same : (i : Fin 12) -> Vect.index i config.edges = Vect.index i (replaceAt 11 (Vect.index 11 config.edges) Configuration.solved.edges)
     same 0  = lookupSolvedEdge known 0
     same 1  = lookupSolvedEdge known 1
@@ -250,19 +254,19 @@ leaveOneEdge known = vectorExtensionality _ _ same
     same 10 = lookupSolvedEdge known 10
     same 11 = Refl
 
-||| 16 個そろっていれば、エッジピースはすべて完成形と同じである
+||| solvingOrder の先頭から 16 個がそろっていれば、エッジピースの並びは完成形と等しい
 leaveNoEdge : {config : Configuration} -> All (\piece => isSolved config piece = True) (take 16 MoveTable.solvingOrder) ->
               config.edges = Configuration.solved.edges
 leaveNoEdge known =
   trans (leaveOneEdge {config} (take (take 15 MoveTable.solvingOrder) known))
         (cong (\e => replaceAt 11 e Configuration.solved.edges) (lookupSolvedEdge {config} known 11))
 
-||| 18 個そろっていれば、コーナーピースで完成形と違いうるのは 6 番と 7 番だけである
+||| solvingOrder の先頭から 18 個がそろっていれば、コーナーピースの並びは、完成形の 6 番目と 7 番目だけを今の状態に置き換えた並びと等しい
 leaveTwoCorners : {config : Configuration} -> All (\piece => isSolved config piece = True) (take 18 MoveTable.solvingOrder) ->
                   config.corners = replaceAt 6 (Vect.index 6 config.corners) (replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners)
 leaveTwoCorners known = vectorExtensionality _ _ same
   where
-    ||| i 番のコーナーピースの状態は、完成形の 6 番と 7 番だけを今の状態に置き換えた列の i 番と等しい
+    ||| i 番目のコーナーピースの状態は、完成形の 6 番目と 7 番目だけを今の状態に置き換えた並びの i 番目と等しい
     same : (i : Fin 8) -> Vect.index i config.corners
              = Vect.index i (replaceAt 6 (Vect.index 6 config.corners) (replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners))
     same 0 = lookupSolvedCorner known 0
@@ -274,7 +278,7 @@ leaveTwoCorners known = vectorExtensionality _ _ same
     same 6 = Refl
     same 7 = Refl
 
-||| 19 個そろっていれば、コーナーピースで完成形と違いうるのは 7 番だけである
+||| solvingOrder の先頭から 19 個がそろっていれば、コーナーピースの並びは、完成形の 7 番目だけを今の状態に置き換えた並びと等しい
 leaveOneCorner : {config : Configuration} -> All (\piece => isSolved config piece = True) (take 19 MoveTable.solvingOrder) ->
                  config.corners = replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners
 leaveOneCorner known =
@@ -282,29 +286,33 @@ leaveOneCorner known =
         (cong (\c => replaceAt 6 c (replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners))
               (lookupSolvedCorner {config} known 6))
 
-||| 最後のエッジピースが state なら、シールの位置の交換の回数は偶数である
+||| 完成形の 11 番目のエッジピースだけを state にしたキューブは、シールの交換を偶数回して完成形に戻せる。
+||| 最後のエッジピースの表で、取りうる状態を絞る条件である
 requireEvenEdge : EdgeState -> Bool
 requireEvenEdge state =
   not (needsOddEdgeSwaps (MkConfiguration (replaceAt 11 state Configuration.solved.edges) Configuration.solved.corners))
 
-||| 最後のエッジピースだけが裏返っていることはない
+||| 正しい形のキューブで solvingOrder の先頭から 15 個がそろっていれば、11 番目のエッジピースの状態は requireEvenEdge を満たす
 rejectFlip : {config : Configuration} -> WellFormed config -> SolvedUpTo 15 config -> requireEvenEdge (Vect.index 11 config.edges) = True
 rejectFlip wellFormed yes = cong not (trans
   (cong (\edges => needsOddEdgeSwaps (MkConfiguration edges Configuration.solved.corners)) (sym (leaveOneEdge {config} (fromAll _ _ yes))))
   wellFormed.evenEdgeSwaps)
 
-||| 6 番が state のとき、7 番のコーナーピースは last の状態を取りうる
+||| 6 番目のコーナーピースが state のとき、7 番目のコーナーピースは last の状態を取りうる。
+||| last が先頭から 18 個とも state とも場所が重ならず、エッジピースを完成形のままにして 6 番目を state、7 番目を last にした
+||| キューブを、ピースの交換を偶数回して完成形に戻せることを言う
 allowsLast : (state, last : CornerState) -> Bool
 allowsLast state last =
   isPossibleCorner 18 (const True) last
     && (not (MkCornerPlace state == MkCornerPlace last)
     && not (needsOddPieceSwaps (MkConfiguration Configuration.solved.edges (replaceAt 6 state (replaceAt 7 last Configuration.solved.corners)))))
 
-||| 6 番が state のとき、7 番のコーナーピースが取りうる状態が残っている
+||| 6 番目のコーナーピースが state のとき、7 番目のコーナーピースが取りうる状態が 1 つ以上ある。
+||| 6 番目のコーナーピースの表で、取りうる状態を絞る条件である
 leaveCorner : CornerState -> Bool
 leaveCorner state = not (checkCorners (\last => not (allowsLast state last)))
 
-||| 最後の 2 個のコーナーピースの場所だけが入れ替わっていることはない
+||| 正しい形のキューブで solvingOrder の先頭から 18 個がそろっていれば、6 番目のコーナーピースの状態は leaveCorner を満たす
 rejectSwap : {config : Configuration} -> WellFormed config -> SolvedUpTo 18 config -> leaveCorner (Vect.index 6 config.corners) = True
 rejectSwap wellFormed yes = go (Vect.index 6 config.corners) (Vect.index 7 config.corners)
     (joinAnd (nextCornerIsPossible {n = 18} wellFormed yes 7 Refl (const True) Refl)
@@ -313,25 +321,26 @@ rejectSwap wellFormed yes = go (Vect.index 6 config.corners) (Vect.index 7 confi
     ||| solvingOrder の先頭から 18 個のピースは、どれもそろっている
     known : All (\piece => isSolved config piece = True) (take 18 MoveTable.solvingOrder)
     known = fromAll _ _ yes
-    ||| エッジピースを完成形のままにし、コーナーピースの 6 番と 7 番だけを今の状態にした配置では、
-    ||| needsOddPieceSwaps の結果は False である
+    ||| エッジピースを完成形のままにし、6 番目と 7 番目のコーナーピースだけを今の状態にしたキューブは、
+    ||| ピースの交換を偶数回して完成形に戻せる
     even : needsOddPieceSwaps (MkConfiguration Configuration.solved.edges
              (replaceAt 6 (Vect.index 6 config.corners) (replaceAt 7 (Vect.index 7 config.corners) Configuration.solved.corners))) = False
     even = trans
       (cong2 (\edges, corners => needsOddPieceSwaps (MkConfiguration edges corners))
              (sym (leaveNoEdge {config} (take (take 16 MoveTable.solvingOrder) known))) (sym (leaveTwoCorners {config} known)))
       wellFormed.evenPieceSwaps
-    ||| 6 番が state のとき、7 番のコーナーピースが last の状態を取りうるなら、取りうる状態が残っている
+    ||| 6 番目のコーナーピースが state のとき、7 番目のコーナーピースが last の状態を取りうるなら、leaveCorner state は True である
     go : (state, last : CornerState) -> allowsLast state last = True -> leaveCorner state = True
     go state last allowed with (checkCorners (\other => not (allowsLast state other))) proof none
       _ | False = Refl
       _ | True  = absurd (trans (sym (cong not allowed)) (useCorners (\other => not (allowsLast state other)) none last))
 
-||| 最後のコーナーピースが state なら、ひねりの数の合計は 3 の倍数である
+||| 完成形の 7 番目のコーナーピースだけを state にしたキューブでは、ひねりの数の合計が 3 の倍数である。
+||| 最後のコーナーピースの表で、取りうる状態を絞る条件である
 requireNoTwist : CornerState -> Bool
 requireNoTwist state = sumTwists (MkConfiguration Configuration.solved.edges (replaceAt 7 state Configuration.solved.corners)) == 0
 
-||| 最後のコーナーピースだけがひねられていることはない
+||| 正しい形のキューブで solvingOrder の先頭から 19 個がそろっていれば、7 番目のコーナーピースの状態は requireNoTwist を満たす
 rejectTwist : {config : Configuration} -> WellFormed config -> SolvedUpTo 19 config -> requireNoTwist (Vect.index 7 config.corners) = True
 rejectTwist wellFormed yes = cong (== 0) (trans
   (cong (\corners => sumTwists (MkConfiguration Configuration.solved.edges corners)) (sym (leaveOneCorner {config} (fromAll _ _ yes))))
@@ -341,13 +350,13 @@ rejectTwist wellFormed yes = cong (== 0) (trans
 -- 5. 次の 1 個をそろえる
 ------------------------------------------------------------
 
-||| 先頭から n 個のピースがそろった配置から、次の 1 個もそろえる手順を返す関数の型
+||| solvingOrder の先頭から n 個がそろった正しい形のキューブは、手を回して先頭から n + 1 個をそろえられる
 public export
 SolvesNext : Nat -> Type
 SolvesNext n = (config : Configuration) -> (0 wellFormed : WellFormed config) -> (0 yes : SolvedUpTo n config) ->
                (moves : List Move ** SolvedUpTo (S n) (turnAll moves config))
 
-||| 状態が wanted の行を取り出す
+||| 状態が wanted の行が rows にあるとき、その行を、状態が wanted であることの証明と一緒に取り出す
 pickRow : {0 row, state : Type} -> (getState : row -> state) -> (same : state -> state -> Bool) ->
           (useSame : (d, e : state) -> same d e = True -> d = e) ->
           (wanted : state) -> (rows : List row) -> (0 found : any (\r => same (getState r) wanted) rows = True) ->
@@ -357,7 +366,8 @@ pickRow getState same useSame wanted (r :: rs) found with (same (getState r) wan
   _ | True  = (r ** useSame _ _ this)
   _ | False = pickRow getState same useSame wanted rs found
 
-||| 表から i 番のエッジピースの状態の行を選び、その手順を返す。extra は、取りうる状態をさらに絞る条件
+||| solvingOrder の n + 1 個目が i 番目のエッジピースのとき、そのピースの表 table から SolvesNext n を作る。
+||| extra は取りうる状態を絞る条件で、holds は正しい形のキューブで extra が成り立つことの証明である
 useEdgeTableWith : {n : Nat} -> (i : Fin 12) -> (table : List (EdgeRow n (Vect.index i Configuration.solved.edges))) ->
                    (extra : EdgeState -> Bool) ->
                    (0 holds : {config : Configuration} -> WellFormed config -> SolvedUpTo n config -> extra (Vect.index i config.edges) = True) ->
@@ -372,11 +382,12 @@ useEdgeTableWith i table extra holds config wellFormed yes =
                 = trans (turnAllRunsEdge row.moves config i) (trans (cong (run row.moves) (sym same)) row.solves)
   in (row.moves ** irrelevantEq (addSolved {n, config, moves = row.moves, piece = Edge i} isNext yes row.keeps (rewrite arrives in self _)))
   where
-    ||| エッジピースのどの状態も、自分自身と == で比べると True になる
+    ||| どのエッジピースの状態 e でも、e == e は True である
     self : (e : EdgeState) -> (e == e) = True
     self (a, b) = pairSelf a b
 
-||| 表から i 番のコーナーピースの状態の行を選び、その手順を返す。extra は、取りうる状態をさらに絞る条件
+||| solvingOrder の n + 1 個目が i 番目のコーナーピースのとき、そのピースの表 table から SolvesNext n を作る。
+||| extra は取りうる状態を絞る条件で、holds は正しい形のキューブで extra が成り立つことの証明である
 useCornerTableWith : {n : Nat} -> (i : Fin 8) -> (table : List (CornerRow n (Vect.index i Configuration.solved.corners))) ->
                      (extra : CornerState -> Bool) ->
                      (0 holds : {config : Configuration} -> WellFormed config -> SolvedUpTo n config -> extra (Vect.index i config.corners) = True) ->
@@ -391,27 +402,25 @@ useCornerTableWith i table extra holds config wellFormed yes =
                 = trans (turnAllRunsCorner row.moves config i) (trans (cong (run row.moves) (sym same)) row.solves)
   in (row.moves ** irrelevantEq (addSolved {n, config, moves = row.moves, piece = Corner i} isNext yes row.keeps (rewrite arrives in self _)))
   where
-    ||| コーナーピースのどの状態も、自分自身と == で比べると True になる
+    ||| どのコーナーピースの状態 c でも、c == c は True である
     self : (c : CornerState) -> (c == c) = True
     self (a, b, c) = tripleSelf a b c
 
-||| 表から i 番のエッジピースの状態の行を選び、先頭から n 個がそろったまま、そのピースもそろえる。
-||| 取りうる状態を絞る条件は加えない
+||| 取りうる状態を絞らずに、i 番目のエッジピースの表 table から SolvesNext n を作る
 useEdgeTable : {n : Nat} -> (i : Fin 12) -> (table : List (EdgeRow n (Vect.index i Configuration.solved.edges))) ->
                {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Edge i]} ->
                {auto 0 before : all (isBeforeEdge i) (take n MoveTable.solvingOrder) = True} ->
                {auto 0 covers : coversEdges {n} (const True) table = True} -> SolvesNext n
 useEdgeTable i table = useEdgeTableWith i table (const True) (\_, _ => Refl)
 
-||| 表から i 番のコーナーピースの状態の行を選び、先頭から n 個がそろったまま、そのピースもそろえる。
-||| 取りうる状態を絞る条件は加えない
+||| 取りうる状態を絞らずに、i 番目のコーナーピースの表 table から SolvesNext n を作る
 useCornerTable : {n : Nat} -> (i : Fin 8) -> (table : List (CornerRow n (Vect.index i Configuration.solved.corners))) ->
                  {auto 0 isNext : take (S n) MoveTable.solvingOrder = take n MoveTable.solvingOrder ++ [Corner i]} ->
                  {auto 0 before : all (isBeforeCorner i) (take n MoveTable.solvingOrder) = True} ->
                  {auto 0 covers : coversCorners {n} (const True) table = True} -> SolvesNext n
 useCornerTable i table = useCornerTableWith i table (const True) (\_, _ => Refl)
 
-||| 先頭から n 個のピースがそろった正しい形のキューブについて、次の 1 個もそろえる手順
+||| solvingOrder の先頭から n 個がそろった正しい形のキューブについて、n + 1 個目もそろえる手を、そのピースの表から求める
 export
 solveNext : (n : Fin 20) -> SolvesNext (finToNat n)
 solveNext 0  = useEdgeTable 0 downFrontEdge
@@ -435,7 +444,7 @@ solveNext 17 = useCornerTable 5 upBackRightCorner
 solveNext 18 = useCornerTableWith 6 upLeftBackCorner leaveCorner rejectSwap
 solveNext 19 = useCornerTableWith 7 upFrontLeftCorner requireNoTwist rejectTwist
 
-||| 20 個すべてがそろっていれば、完成形である
+||| solvingOrder の 20 個のピースがどれもそろっていれば、キューブ全体の状態は完成形である
 export
 finishAll : {config : Configuration} -> SolvedUpTo 20 config -> config = Configuration.solved
 finishAll {config = MkConfiguration edges corners} yes =
