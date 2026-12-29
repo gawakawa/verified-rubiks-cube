@@ -23,9 +23,9 @@ solvingOrder =
 
 ||| そろっている piece は、moves の手を先頭から順に回したあともそろっている
 public export
-keepsSolved : (moves : List Move) -> Piece -> Bool
-keepsSolved moves (Edge i)   = run moves (index i solved.edges) == index i solved.edges
-keepsSolved moves (Corner i) = run moves (index i solved.corners) == index i solved.corners
+keepsAligned : (moves : List Move) -> Piece -> Bool
+keepsAligned moves (Edge i)   = run moves (index i solved.edges) == index i solved.edges
+keepsAligned moves (Corner i) = run moves (index i solved.corners) == index i solved.corners
 
 ||| エッジピースの表の 1 行。solvingOrder の先頭から n 個がそろっているとき、次のエッジピースを状態 state から goal へ移す手 moves を持つ
 public export
@@ -36,7 +36,7 @@ record EdgeRow (n : Nat) (goal : EdgeState) where
   ||| 状態が state のピースは、moves の手を先頭から順に回すと goal になる
   0 solves : run moves state = goal
   ||| moves の手を先頭から順に回しても、solvingOrder の先頭から n 個のピースはそろったままである
-  0 keeps : all (keepsSolved moves) (take n MoveTable.solvingOrder) = True
+  0 keeps : all (keepsAligned moves) (take n MoveTable.solvingOrder) = True
 
 ||| コーナーピースの表の 1 行。solvingOrder の先頭から n 個がそろっているとき、次のコーナーピースを状態 state から goal へ移す手 moves を持つ
 public export
@@ -47,7 +47,7 @@ record CornerRow (n : Nat) (goal : CornerState) where
   ||| 状態が state のピースは、moves の手を先頭から順に回すと goal になる
   0 solves : run moves state = goal
   ||| moves の手を先頭から順に回しても、solvingOrder の先頭から n 個のピースはそろったままである
-  0 keeps : all (keepsSolved moves) (take n MoveTable.solvingOrder) = True
+  0 keeps : all (keepsAligned moves) (take n MoveTable.solvingOrder) = True
 
 ||| 白と緑のエッジピースの表。取りうる状態ごとに、完成形での状態へ移す手を 1 行ずつ載せる
 public export
