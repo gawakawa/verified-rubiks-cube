@@ -217,14 +217,14 @@ SolvesNext n = (config : Configuration) -> (0 wellFormed : WellFormed config) ->
                (moves : List Move ** AlignedUpTo (S n) (turnAll moves config))
 
 ||| Facing が wanted の行が rows にあるとき、その行を、Facing が wanted であることの証明と一緒に取り出す
-pickRow : {0 row, facing : Type} -> (getState : row -> facing) -> (same : facing -> facing -> Bool) ->
+pickRow : {0 row, facing : Type} -> (getFacing : row -> facing) -> (same : facing -> facing -> Bool) ->
           (useSame : (d, e : facing) -> same d e = True -> d = e) ->
-          (wanted : facing) -> (rows : List row) -> (0 found : any (\r => same (getState r) wanted) rows = True) ->
-          (r : row ** getState r = wanted)
-pickRow getState same useSame wanted []        found = void (absurd found)
-pickRow getState same useSame wanted (r :: rs) found with (same (getState r) wanted) proof this
+          (wanted : facing) -> (rows : List row) -> (0 found : any (\r => same (getFacing r) wanted) rows = True) ->
+          (r : row ** getFacing r = wanted)
+pickRow getFacing same useSame wanted []        found = void (absurd found)
+pickRow getFacing same useSame wanted (r :: rs) found with (same (getFacing r) wanted) proof this
   _ | True  = (r ** useSame _ _ this)
-  _ | False = pickRow getState same useSame wanted rs found
+  _ | False = pickRow getFacing same useSame wanted rs found
 
 ||| ピース one の表から、今の Facing に合う行を選ぶ。その行の回転を先頭から順に行うと、one は aligned になる
 useTable : Piece piece => {0 n : Nat} -> (one : piece) -> (table : List (Row piece n (facingOf {piece} one Configuration.solved))) ->
