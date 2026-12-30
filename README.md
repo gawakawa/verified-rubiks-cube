@@ -29,6 +29,11 @@
 │   ├── Solve.idr
 │   ├── WellFormed.idr
 │   └── WellFormedIffSolvable.idr
+├── tests
+│   ├── reject
+│   ├── solve
+│   ├── Main.idr
+│   └── tests.ipkg
 ├── flake.nix
 └── verified-rubiks-cube.ipkg
 ```
