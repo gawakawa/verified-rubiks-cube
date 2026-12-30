@@ -157,8 +157,7 @@ lastCornerIsNotTwisted moves wellFormed last others twisted =
 public export
 positionOf : Configuration -> Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount) ->
              Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)
-positionOf config (Left edge)    = Left (index edge config.edgePositions.images)
-positionOf config (Right corner) = Right (index corner config.cornerPositions.images)
+positionOf config = bimap (\edge => index edge config.edgePositions.images) (\corner => index corner config.cornerPositions.images)
 
 ||| i と j を入れ替え、ほかの元を動かさない写像による像
 swapAt : (i, j, k : Fin n) -> Fin n

@@ -2,6 +2,7 @@ module Progress
 
 import public WellFormed
 import public MoveTable
+import Data.Bool
 import Data.Fin.Extra
 import Data.List
 import Data.Nat
@@ -256,12 +257,6 @@ useCornerTable table extra holds config wellFormed yes =
 -- 5. 最後の数個では、WellFormed からわかることを使う
 ------------------------------------------------------------
 
-||| 異なる 2 つの番号は、比べると False になる
-isDifferent : (i, j : Fin n) -> Not (i = j) -> (i == j) = False
-isDifferent i j differs with (i == j) proof same
-  _ | True  = absurd (differs (equalsMeansSame i j same))
-  _ | False = Refl
-
 ||| p が False で、p || q が True なら、q は True である
 skipFalse : (p, q : Bool) -> p = False -> (p || q) = True -> q = True
 skipFalse False _ _  yes = yes
@@ -272,7 +267,7 @@ rejectFlip : (config : Configuration) -> WellFormed config -> AlignedUpTo 11 con
 rejectFlip config wellFormed yes =
   notFlipped (index (cast UL) config.edgeFlips) (lastEdgeIsNotFlipped [] wellFormed (cast UL) (\other, differs =>
     useListed (isAligned config.edgePositions config.edgeFlips) (take 11 edgeOrder) (alignedEdges 11 config yes) other
-      (skipFalse _ _ (isDifferent other (cast UL) differs) (useEvery (\i => i == cast UL || isListed (take 11 edgeOrder) i) Refl other))))
+      (skipFalse _ _ (notTrueIsFalse (\same => differs (equalsMeansSame _ _ same))) (useEvery (\i => i == cast UL || isListed (take 11 edgeOrder) i) Refl other))))
   where
     ||| 裏返りでなければ、裏返りなしである
     notFlipped : (flip : EdgeFlip) -> Not (flip = Configuration.flipped) -> flip == 0 = True
@@ -284,7 +279,7 @@ rejectTwist : (config : Configuration) -> WellFormed config -> AlignedUpTo 19 co
 rejectTwist config wellFormed yes =
   notTwisted (index (cast UFL) config.cornerTwists) (lastCornerIsNotTwisted [] wellFormed (cast UFL) (\other, differs =>
     useListed (isAligned config.cornerPositions config.cornerTwists) (take 7 cornerOrder) (alignedCorners 19 config yes) other
-      (skipFalse _ _ (isDifferent other (cast UFL) differs) (useEvery (\i => i == cast UFL || isListed (take 7 cornerOrder) i) Refl other))))
+      (skipFalse _ _ (notTrueIsFalse (\same => differs (equalsMeansSame _ _ same))) (useEvery (\i => i == cast UFL || isListed (take 7 cornerOrder) i) Refl other))))
   where
     ||| 右ひねりでも左ひねりでもなければ、ひねりなしである
     notTwisted : (twist : CornerTwist) -> Not (Either (twist = Configuration.twistedRight) (twist = Configuration.twistedLeft)) -> twist == 0 = True
@@ -312,8 +307,8 @@ rejectSwap config wellFormed yes with (index (cast ULB) config.cornerPositions.i
         (useEvery (isListed edgeOrder) Refl edge))))
     others (Right corner) notULB notUFL = cong Right (fst (useAligned _ _ corner
       (useListed (isAligned config.cornerPositions config.cornerTwists) (take 6 cornerOrder) (alignedCorners 18 config yes) corner
-        (skipFalse _ _ (isDifferent corner (cast ULB) (\eq => notULB (cong Right eq)))
-          (skipFalse _ _ (isDifferent corner (cast UFL) (\eq => notUFL (cong Right eq)))
+        (skipFalse _ _ (notTrueIsFalse (\same => notULB (cong Right (equalsMeansSame _ _ same))))
+          (skipFalse _ _ (notTrueIsFalse (\same => notUFL (cong Right (equalsMeansSame _ _ same))))
             (useEvery (\i => i == cast UFL || (i == cast ULB || isListed (take 6 cornerOrder) i)) Refl corner))))))
 
     ||| UFL の位置は、先頭の 6 個のコーナーピースのどれとも違う
@@ -327,7 +322,7 @@ rejectSwap config wellFormed yes with (index (cast ULB) config.cornerPositions.i
     ||| 先頭の 6 個の位置でも UFL の位置でもなければ、ULB の位置である
     remaining : (i : Fin Configuration.cornerCount) -> isListed (take 6 MoveTable.cornerOrder) i = False -> Not (i = cast UFL) -> i = cast ULB
     remaining i free notUFL = equalsMeansSame i (cast ULB)
-      (skipFalse _ _ (isDifferent i (cast UFL) notUFL) (skipFalse _ _ free
+      (skipFalse _ _ (notTrueIsFalse (\same => notUFL (equalsMeansSame _ _ same))) (skipFalse _ _ free
         (useEvery (\j => isListed (take 6 cornerOrder) j || (j == cast UFL || j == cast ULB)) Refl i)))
 
 ||| WellFormed で、先頭から n 個が aligned の Configuration について、n + 1 個目も aligned にする回転の列を、そのピースの表から求める
