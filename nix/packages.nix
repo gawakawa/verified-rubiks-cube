@@ -37,13 +37,17 @@
     {
       _module.args.rubiksCubePkg = rubiksCubePkg;
 
-      packages = {
-        default = rubiksCubePkg.executable;
+      packages = rec {
+        # The files in web/ and the JavaScript compiled from Idris2, in one directory
+        site = pkgs.runCommand "site" { } ''
+          mkdir -p $out
+          cp -r ${./../web}/. $out/
+          cp ${rubiksCubePkg.executable}/bin/verified-rubiks-cube.js $out/
+        '';
 
-        ci = pkgs.buildEnv {
-          name = "ci";
-          paths = [ rubiksCubePkg.executable ];
-        };
+        default = site;
+
+        ci = site;
       };
     };
 }

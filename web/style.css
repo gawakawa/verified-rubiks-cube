@@ -1,0 +1,100 @@
+:root {
+  --s: min(15vw, 9vh, 72px);
+  color-scheme: light dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: #20232a;
+  color: #eee;
+  font-family: system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+#scene {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: calc(var(--s) * 18);
+  touch-action: none;
+  overflow: hidden;
+  cursor: grab;
+}
+
+#cube {
+  position: relative;
+  width: var(--s);
+  height: var(--s);
+  transform-style: preserve-3d;
+}
+
+.cubie {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  background: #111;
+  padding: calc(var(--s) * 0.05);
+}
+
+.sticker {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--s) * 0.1);
+}
+
+#controls {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  padding: 0.5rem;
+}
+
+button {
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 0.6rem 1.6rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: #3b82f6;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #555;
+  color: #aaa;
+  cursor: default;
+}
+
+#status {
+  margin: 0;
+  min-height: 1.5em;
+  padding: 0 0.5rem 1rem;
+  text-align: center;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
