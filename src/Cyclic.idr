@@ -1,8 +1,10 @@
 module Cyclic
 
 import public Algebra.Group
+import Algebra.Solver.Product
 import public Data.Fin
 import Data.Fin.Properties
+import Data.Nat
 import public Data.Vect
 
 %default total
@@ -145,40 +147,20 @@ export
 addInverseRight : {n : Nat} -> (x : Cyclic (S n)) -> add x (inverse x) = 0
 addInverseRight x =
   trans (iterateAdds (finToNat x) (S n `minus` finToNat x) succ FZ)
-    (trans (cong (\k => iterate k succ FZ) (fill x)) (succHasOrder FZ))
-  where
-    ||| 位数から元の表す数を引き、その数を足すと、位数に戻る
-    fill : {m : Nat} -> (y : Fin m) -> finToNat y + (m `minus` finToNat y) = m
-    fill {m = S _} FZ     = Refl
-    fill {m = S _} (FS y) = cong S (fill y)
-
-||| 逆元を左から足すと 0 になる
-export
-addInverseLeft : {n : Nat} -> (x : Cyclic (S n)) -> add (inverse x) x = 0
-addInverseLeft x = trans (addCommutative (inverse x) x) (addInverseRight x)
+    (trans (cong (\k => iterate k succ FZ) (trans (plusCommutative _ _) (plusMinusLte _ _ (lteSuccLeft (elemSmallerThanBound x)))))
+      (succHasOrder FZ))
 
 ||| 位数 n + 1 (> 0) の巡回群
 public export
-cyclicGroup : {n : Nat} -> Group (Cyclic (S n)) 0 Cyclic.inverse Cyclic.add
-cyclicGroup = MkGroup
-  (addAssociative _ _ _)
-  Refl
-  (addZeroRight _)
-  (addInverseLeft _)
-  (addInverseRight _)
+cyclicGroup : {n : Nat} -> AbelianGroup (Cyclic (S n)) 0 Cyclic.inverse Cyclic.add
+cyclicGroup =
+  let monoid = mkCommutativeMonoid {z = 0, p = Cyclic.add} addAssociative addCommutative (\_ => Refl)
+  in MkAbelianGroup monoid.associative monoid.commutative monoid.leftNeutral
+       (leftInverse {i = Cyclic.inverse, p = Cyclic.add} (addInverseRight _) monoid.commutative)
 
 ------------------------------------------------------------
 -- 総和
 ------------------------------------------------------------
-
-||| 4 つの元の和で、中の 2 つを入れ替えても値は変わらない
-addInterchange : {n : Nat} -> (w, x, y, z : Cyclic (S n)) -> add (add w x) (add y z) = add (add w y) (add x z)
-addInterchange w x y z =
-  rewrite sym (addAssociative w x (add y z)) in
-  rewrite addAssociative x y z in
-  rewrite addCommutative x y in
-  rewrite sym (addAssociative y x z) in
-  addAssociative w y (add x z)
 
 ||| 成分ごとの和の総和は、それぞれの総和の和である
 export
@@ -186,4 +168,4 @@ addAllZip : {n : Nat} -> (xs, ys : Vect k (Cyclic (S n))) ->
             addAll (zipWith Cyclic.add xs ys) = add (addAll xs) (addAll ys)
 addAllZip []        []        = Refl
 addAllZip (x :: xs) (y :: ys) =
-  rewrite addAllZip xs ys in addInterchange x y (addAll xs) (addAll ys)
+  rewrite addAllZip xs ys in irrelevantEq (lemma1324 cyclicGroup.csgrp)

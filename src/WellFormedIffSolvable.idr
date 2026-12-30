@@ -44,24 +44,12 @@ wellFormedIsSolvable wellFormed =
 -- Solvable ならば WellFormed
 ------------------------------------------------------------
 
-||| 和と右の項がどちらも 0 なら、左の項も 0 である
-leftIsZero : {n : Nat} -> (x, y : Cyclic (S n)) -> Cyclic.add x y = 0 -> y = 0 -> x = 0
-leftIsZero x y sum zero = trans (sym (addZeroRight x)) (trans (cong (add x) (sym zero)) sum)
-
-||| 同じ元を右から足した和が等しい 2 つの元は等しい
-cancelRight : {n : Nat} -> (x, y, z : Cyclic (S n)) -> Cyclic.add x z = Cyclic.add y z -> x = y
-cancelRight x y z same = trans (sym (undo x)) (trans (cong (\w => add w (inverse z)) same) (undo y))
-  where
-    ||| ある元を足してから、その逆元を足すと、もとに戻る
-    undo : (w : Cyclic (S n)) -> Cyclic.add (Cyclic.add w z) (Cyclic.inverse z) = w
-    undo w = trans (sym (addAssociative w z (inverse z))) (trans (cong (add w) (addInverseRight z)) (addZeroRight w))
-
 ||| 積と、その右の Configuration が WellFormed なら、左の Configuration も WellFormed である
 leftIsWellFormed : (c, d : Configuration) -> WellFormed (c * d) -> WellFormed d -> WellFormed c
 leftIsWellFormed c d (MkWellFormed flips twists parities) (MkWellFormed flips' twists' parities') = MkWellFormed
-  (leftIsZero _ _ (trans (sym (sumOfTurns c.edgePositions c.edgeFlips d.edgeFlips)) flips) flips')
-  (leftIsZero _ _ (trans (sym (sumOfTurns c.cornerPositions c.cornerTwists d.cornerTwists)) twists) twists')
-  (cancelRight _ _ (parity d.edgePositions)
+  (irrelevantEq $ rightInjective cyclicGroup.grp (trans (sym (sumOfTurns c.edgePositions c.edgeFlips d.edgeFlips)) (trans flips (sym flips'))))
+  (irrelevantEq $ rightInjective cyclicGroup.grp (trans (sym (sumOfTurns c.cornerPositions c.cornerTwists d.cornerTwists)) (trans twists (sym twists'))))
+  (irrelevantEq $ rightInjective cyclicGroup.grp
     (trans (sym (parityIsHomomorphism c.edgePositions d.edgePositions))
       (trans parities
         (trans (parityIsHomomorphism c.cornerPositions d.cornerPositions)

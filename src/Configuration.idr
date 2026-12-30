@@ -327,14 +327,14 @@ addTurnsAssociative p q xs ys zs = vectorExtensionality _ _ $ \i =>
   rewrite indexTurns (compose p q) (addTurns p xs ys) zs i in
   rewrite indexTurns p xs ys i in
   rewrite indexCompose p q i in
-  addAssociative _ _ _
+  cyclicGroup.associative
 
 ||| 0 をどのピースに足しても、裏返りやひねりは変わらない
 addTurnsZero : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (Cyclic (S m))) -> addTurns p xs (replicate n 0) = xs
 addTurnsZero p xs = vectorExtensionality _ _ $ \i =>
   rewrite indexTurns p xs (replicate n 0) i in
   rewrite indexReplicate (index i p.images) (the (Cyclic (S m)) 0) in
-  addZeroRight _
+  cyclicGroup.rightNeutral
 
 ||| solved の裏返りやひねりに足すと、足した分そのものになる
 addTurnsToZero : {n, m : Nat} -> (xs : Vect n (Cyclic (S m))) -> addTurns Permutation.identity (replicate n 0) xs = xs

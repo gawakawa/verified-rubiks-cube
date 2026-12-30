@@ -105,7 +105,7 @@ useEvery p yes (FS i) = useEvery (\j => p (FS j)) (andRight (p FZ) (holdsOnEvery
 ||| ほかの成分がどれも 0 である列の総和は、残りの 1 つの成分に等しい
 sumIsLastTerm : {m : Nat} -> (xs : Vect k (Cyclic (S m))) -> (last : Fin k) ->
                 ((other : Fin k) -> Not (other = last) -> index other xs = 0) -> addAll xs = index last xs
-sumIsLastTerm (x :: xs) FZ zeros = trans (cong (add x) (allZero xs (\i => zeros (FS i) absurd))) (addZeroRight x)
+sumIsLastTerm (x :: xs) FZ zeros = trans (cong (add x) (allZero xs (\i => zeros (FS i) absurd))) cyclicGroup.rightNeutral
   where
     ||| どの成分も 0 である列の総和は 0 である
     allZero : (ys : Vect j (Cyclic (S m))) -> ((i : Fin j) -> index i ys = 0) -> addAll ys = 0

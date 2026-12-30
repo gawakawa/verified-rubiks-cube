@@ -1,6 +1,7 @@
 module Permutation
 
 import public Cyclic
+import Algebra.Solver.Product
 import Data.Bool
 import Data.Vect.Elem
 import Data.Vect.Properties
@@ -47,8 +48,8 @@ mapIndexAllFins xs = vectorExtensionality _ _ $ \i =>
   trans (indexNaturality i (\j => index j xs) (allFins n)) (cong (\j => index j xs) (indexAllFins i))
 
 ||| 0 から n - 1 までを並べた列は、n 未満のどの数も含む
-allFinsIsFull : {n : Nat} -> (i : Fin n) -> Elem i (allFins n)
-allFinsIsFull i = replace {p = \j => Elem j (allFins n)} (indexAllFins i) (finToElem (allFins n) i)
+allFinsIsFull : {n : Nat} -> (i : Fin n) -> Elem i (Vect.allFins n)
+allFinsIsFull i = replace {p = \j => Elem j (Vect.allFins n)} (indexAllFins i) (finToElem (allFins n) i)
 
 ||| 列から v を 1 つ除いても、v と異なる元は列に残る
 elemStays : {xs : Vect (S k) a} -> Not (x = v) -> (at : Elem v xs) -> Elem x xs -> Elem x (dropElem xs at)
@@ -350,28 +351,28 @@ parity p = cast (sign p)
 -- 符号の積の性質
 ------------------------------------------------------------
 
-||| 符号の積は結合的である
-signAssociative : (s, t, u : Sign) -> s * (t * u) = (s * t) * u
-signAssociative Plus  _     _     = Refl
-signAssociative Minus Plus  _     = Refl
-signAssociative Minus Minus Plus  = Refl
-signAssociative Minus Minus Minus = Refl
+||| 符号は、積についてアーベル群をなす
+signGroup : AbelianGroup Sign Plus Prelude.id (*)
+signGroup = MkAbelianGroup (associative _ _ _) (commutative _ _) Refl (selfInverse _)
+  where
+    ||| 積は結合的である
+    associative : (s, t, u : Sign) -> s * (t * u) = (s * t) * u
+    associative Plus  _     _     = Refl
+    associative Minus Plus  _     = Refl
+    associative Minus Minus Plus  = Refl
+    associative Minus Minus Minus = Refl
 
-||| 符号の積は可換である
-signCommutative : (s, t : Sign) -> s * t = t * s
-signCommutative Plus  Plus  = Refl
-signCommutative Plus  Minus = Refl
-signCommutative Minus Plus  = Refl
-signCommutative Minus Minus = Refl
+    ||| 積は可換である
+    commutative : (s, t : Sign) -> s * t = t * s
+    commutative Plus  Plus  = Refl
+    commutative Plus  Minus = Refl
+    commutative Minus Plus  = Refl
+    commutative Minus Minus = Refl
 
-||| 4 つの符号の積で、中の 2 つを入れ替えても値は変わらない
-signInterchange : (s, t, u, v : Sign) -> (s * t) * (u * v) = (s * u) * (t * v)
-signInterchange s t u v =
-  rewrite sym (signAssociative s t (u * v)) in
-  rewrite signAssociative t u v in
-  rewrite signCommutative t u in
-  rewrite sym (signAssociative u t v) in
-  signAssociative s u (t * v)
+    ||| どの符号も、2 回掛けると 1 になる
+    selfInverse : (s : Sign) -> s * s = Plus
+    selfInverse Plus  = Refl
+    selfInverse Minus = Refl
 
 ||| 同じ符号を 2 回掛けても値は変わらない
 signCancels : (s, t : Sign) -> s * (s * t) = t
@@ -396,9 +397,7 @@ multiplyAllFront : (f : a -> Sign) -> (ys : Vect (S k) a) -> (at : Elem x ys) ->
 multiplyAllFront f (_ :: _) Here = Refl
 multiplyAllFront {x} f (y :: z :: zs) (There at) =
   rewrite multiplyAllFront f (z :: zs) at in
-  rewrite signAssociative (f y) (f x) (multiplyAll (map f (dropElem (z :: zs) at))) in
-  rewrite signCommutative (f y) (f x) in
-  sym (signAssociative (f x) (f y) (multiplyAll (map f (dropElem (z :: zs) at))))
+  irrelevantEq (lemma213 signGroup.csgrp)
 
 ||| 対称な符号の組すべての積では、列の中のどの元も先頭に移せる
 multiplyPairsFront : (t : a -> a -> Sign) -> ((x, y : a) -> t x y = t y x) ->
@@ -409,8 +408,7 @@ multiplyPairsFront t symmetric (y :: z :: zs) {x} (There at) =
   rewrite multiplyPairsFront t symmetric (z :: zs) at in
   rewrite multiplyAllFront (t y) (z :: zs) at in
   rewrite symmetric y x in
-  signInterchange (t x y) (multiplyAll (map (t y) (dropElem (z :: zs) at)))
-    (multiplyAll (map (t x) (dropElem (z :: zs) at))) (multiplyPairs t (dropElem (z :: zs) at))
+  irrelevantEq (lemma1324 signGroup.csgrp)
 
 ||| 先頭の元を除いた xs の元は、ys から先頭の元を除いた列に含まれる
 tailWithin : (x : Fin n) -> (xs : Vect k (Fin n)) -> (ys : Vect (S k) (Fin n)) -> isInjective (x :: xs) = True ->
@@ -445,9 +443,7 @@ addAllFront : {m : Nat} -> (f : a -> Cyclic (S m)) -> (ys : Vect (S k) a) -> {x 
 addAllFront f (_ :: _) Here = Refl
 addAllFront f (y :: z :: zs) {x} (There at) =
   rewrite addAllFront f (z :: zs) at in
-  rewrite addAssociative (f y) (f x) (addAll (map f (dropElem (z :: zs) at))) in
-  rewrite addCommutative (f y) (f x) in
-  sym (addAssociative (f x) (f y) (addAll (map f (dropElem (z :: zs) at))))
+  irrelevantEq (lemma213 cyclicGroup.csgrp)
 
 ||| 同じ長さの列 xs と ys があり、xs が単射で、xs のどの元も ys に含まれるなら、2 つの列の総和は等しい
 addAllReorder : {m : Nat} -> (f : Fin n -> Cyclic (S m)) -> (xs, ys : Vect k (Fin n)) -> isInjective xs = True ->
@@ -484,7 +480,7 @@ multiplyAllSplit f g h split []        = Refl
 multiplyAllSplit f g h split (x :: xs) =
   rewrite split x in
   rewrite multiplyAllSplit f g h split xs in
-  signInterchange (f x) (g x) (multiplyAll (map f xs)) (multiplyAll (map g xs))
+  irrelevantEq (lemma1324 signGroup.csgrp)
 
 ||| 因子ごとの積を組すべてについて掛け合わせた積は、それぞれを組すべてについて掛け合わせたものの積である
 multiplyPairsSplit : (f, g, h : a -> a -> Sign) -> ((x, y : a) -> h x y = f x y * g x y) -> (xs : Vect k a) ->
@@ -493,7 +489,7 @@ multiplyPairsSplit f g h split []        = Refl
 multiplyPairsSplit f g h split (x :: xs) =
   rewrite multiplyAllSplit (f x) (g x) (h x) (split x) xs in
   rewrite multiplyPairsSplit f g h split xs in
-  signInterchange (multiplyAll (map (f x) xs)) (multiplyAll (map (g x) xs)) (multiplyPairs f xs) (multiplyPairs g xs)
+  irrelevantEq (lemma1324 signGroup.csgrp)
 
 ||| 0 を前に置いた組は、どれも転倒していない
 zeroRow : (xs : Vect k (Fin (S n))) -> multiplyAll (map (pairSign FZ) xs) = Plus
@@ -525,7 +521,7 @@ signIsHomomorphism p q = irrelevantEq (go p q)
       _ | No differs =
         rewrite pairSignFlips x y differs in
         rewrite pairSignFlips (f x) (f y) (\same => differs (inj x y same)) in
-        signInterchange Minus (pairSign y x) Minus (pairSign (f y) (f x))
+        irrelevantEq (lemma1324 signGroup.csgrp {k = Minus, m = Minus})
 
     ||| 合成の符号は p の符号と、q による転倒の変化の積に分かれ、変化の積は p の並べ方によらず q の符号に等しい
     0 go : {m : Nat} -> (r, s : Permutation m) -> sign (compose r s) = sign r * sign s
