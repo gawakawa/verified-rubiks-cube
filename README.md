@@ -26,26 +26,10 @@ The page keeps only the current state of the cube, not the moves, so the solver 
 
 ```
 .
-├── docs
-│   └── DESIGN.md
-├── nix
-├── src
-│   ├── Configuration.idr
-│   ├── Cyclic.idr
-│   ├── Decidability.idr
-│   ├── Main.idr
-│   ├── MoveTable.idr
-│   ├── Permutation.idr
-│   ├── Progress.idr
-│   ├── RubiksCube.idr
-│   ├── Solvable.idr
-│   ├── Solve.idr
-│   ├── WellFormed.idr
-│   └── WellFormedIffSolvable.idr
-├── web
-│   ├── index.html
-│   ├── main.js
-│   └── style.css
-├── flake.nix
-└── verified-rubiks-cube.ipkg
+├── src/              Idris2 source: definitions, proofs and the solver
+│   ├── Solve.idr     solve, with a proof that its moves solve the cube
+│   └── Main.idr      functions exported to JavaScript
+├── web/              the page that draws the cube
+├── docs/DESIGN.md    design and proof outline
+└── nix/              Nix configuration
 ```
