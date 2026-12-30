@@ -218,26 +218,26 @@ rejectSwap config wellFormed (edges, corners) atUFL =
 
 ||| WellFormed で、先頭から n 個が aligned の Configuration について、n + 1 個目も aligned にする回転の列を、そのピースの表から求める
 solveNext : (n : Fin (Configuration.edgeCount + Configuration.cornerCount)) -> SolvesNext (finToNat n)
-solveNext 0  = useEdgeTable downFrontEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 1  = useEdgeTable downRightEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 2  = useEdgeTable downBackEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 3  = useEdgeTable downLeftEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 4  = useEdgeTable frontRightEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 5  = useEdgeTable backRightEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 6  = useEdgeTable backLeftEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 7  = useEdgeTable frontLeftEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 8  = useEdgeTable upFrontEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 9  = useEdgeTable upRightEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 10 = useEdgeTable upBackEdge (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 11 = useEdgeTable upLeftEdge (\_, flip => decEq flip oriented) rejectFlip
-solveNext 12 = useCornerTable downFrontRightCorner (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 13 = useCornerTable downRightBackCorner (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 14 = useCornerTable downBackLeftCorner (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 15 = useCornerTable downLeftFrontCorner (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 16 = useCornerTable upRightFrontCorner (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 17 = useCornerTable upBackRightCorner (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 18 = useCornerTable upLeftBackCorner (\position, _ => negateDec (decEq position (cast UFL))) rejectSwap
-solveNext 19 = useCornerTable upFrontLeftCorner (\_, twist => decEq twist oriented) rejectTwist
+solveNext 0  = useEdgeTable tableDF (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 1  = useEdgeTable tableDR (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 2  = useEdgeTable tableDB (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 3  = useEdgeTable tableDL (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 4  = useEdgeTable tableFR (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 5  = useEdgeTable tableBR (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 6  = useEdgeTable tableBL (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 7  = useEdgeTable tableFL (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 8  = useEdgeTable tableUF (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 9  = useEdgeTable tableUR (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 10 = useEdgeTable tableUB (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 11 = useEdgeTable tableUL (\_, flip => decEq flip oriented) rejectFlip
+solveNext 12 = useCornerTable tableDFR (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 13 = useCornerTable tableDRB (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 14 = useCornerTable tableDBL (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 15 = useCornerTable tableDLF (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 16 = useCornerTable tableURF (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 17 = useCornerTable tableUBR (\_, _ => Yes ()) (\_, _, _ => ())
+solveNext 18 = useCornerTable tableULB (\position, _ => negateDec (decEq position (cast UFL))) rejectSwap
+solveNext 19 = useCornerTable tableUFL (\_, twist => decEq twist oriented) rejectTwist
 
 ||| 20 個のピースがどれも aligned なら、その Configuration は solved である
 export

@@ -57,10 +57,10 @@ record Row {n, m : Nat} {0 piece : Type} {auto number : Cast piece (Fin n)}
   ||| moves の回転を先頭から順に行っても、先頭から count 個のピースは aligned のままである
   0 keeps  : isYes (isAlignedUpTo count (turnAll moves Configuration.solved)) = True
 
-||| 白と緑のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| DF を aligned にする回転の表
 public export
-downFrontEdge : List (Row (.edgePositions) (.edgeFlips) 0 DF)
-downFrontEdge =
+tableDF : List (Row (.edgePositions) (.edgeFlips) 0 DF)
+tableDF =
   [ MkRow DF oriented [] Refl Refl
   , MkRow DR oriented [D'] Refl Refl
   , MkRow DB oriented [D2] Refl Refl
@@ -87,10 +87,10 @@ downFrontEdge =
   , MkRow UB flipped [B, L', D] Refl Refl
   ]
 
-||| 白と橙のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| DR を aligned にする回転の表
 public export
-downRightEdge : List (Row (.edgePositions) (.edgeFlips) 1 DR)
-downRightEdge =
+tableDR : List (Row (.edgePositions) (.edgeFlips) 1 DR)
+tableDR =
   [ MkRow DR oriented [] Refl Refl
   , MkRow FR oriented [R'] Refl Refl
   , MkRow BR oriented [R] Refl Refl
@@ -115,10 +115,10 @@ downRightEdge =
   , MkRow DL flipped [L', F', D, F] Refl Refl
   ]
 
-||| 白と青のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| DB を aligned にする回転の表
 public export
-downBackEdge : List (Row (.edgePositions) (.edgeFlips) 2 DB)
-downBackEdge =
+tableDB : List (Row (.edgePositions) (.edgeFlips) 2 DB)
+tableDB =
   [ MkRow DB oriented [] Refl Refl
   , MkRow BR flipped [B'] Refl Refl
   , MkRow BL flipped [B] Refl Refl
@@ -141,10 +141,10 @@ downBackEdge =
   , MkRow DB flipped [D', R', D, B'] Refl Refl
   ]
 
-||| 白と赤のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| DL を aligned にする回転の表
 public export
-downLeftEdge : List (Row (.edgePositions) (.edgeFlips) 3 DL)
-downLeftEdge =
+tableDL : List (Row (.edgePositions) (.edgeFlips) 3 DL)
+tableDL =
   [ MkRow DL oriented [] Refl Refl
   , MkRow BL oriented [L'] Refl Refl
   , MkRow FL oriented [L] Refl Refl
@@ -165,10 +165,10 @@ downLeftEdge =
   , MkRow UL flipped [L, D, F', D'] Refl Refl
   ]
 
-||| 緑と橙のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| FR を aligned にする回転の表
 public export
-frontRightEdge : List (Row (.edgePositions) (.edgeFlips) 4 FR)
-frontRightEdge =
+tableFR : List (Row (.edgePositions) (.edgeFlips) 4 FR)
+tableFR =
   [ MkRow FR oriented [] Refl Refl
   , MkRow UF oriented [R, U', R'] Refl Refl
   , MkRow UR flipped [F', U, F] Refl Refl
@@ -187,10 +187,10 @@ frontRightEdge =
   , MkRow FR flipped [R, U', R', F', U2, F] Refl Refl
   ]
 
-||| 青と橙のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| BR を aligned にする回転の表
 public export
-backRightEdge : List (Row (.edgePositions) (.edgeFlips) 5 BR)
-backRightEdge =
+tableBR : List (Row (.edgePositions) (.edgeFlips) 5 BR)
+tableBR =
   [ MkRow BR oriented [] Refl Refl
   , MkRow UF oriented [R', U', R] Refl Refl
   , MkRow UF flipped [B, U2, B'] Refl Refl
@@ -207,10 +207,10 @@ backRightEdge =
   , MkRow BR flipped [B, U2, B', R', U', R] Refl Refl
   ]
 
-||| 青と赤のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| BL を aligned にする回転の表
 public export
-backLeftEdge : List (Row (.edgePositions) (.edgeFlips) 6 BL)
-backLeftEdge =
+tableBL : List (Row (.edgePositions) (.edgeFlips) 6 BL)
+tableBL =
   [ MkRow BL oriented [] Refl Refl
   , MkRow UF oriented [L, U, L'] Refl Refl
   , MkRow UF flipped [B', U2, B] Refl Refl
@@ -225,10 +225,10 @@ backLeftEdge =
   , MkRow BL flipped [F', L2, F, L', U, L'] Refl Refl
   ]
 
-||| 緑と赤のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| FL を aligned にする回転の表
 public export
-frontLeftEdge : List (Row (.edgePositions) (.edgeFlips) 7 FL)
-frontLeftEdge =
+tableFL : List (Row (.edgePositions) (.edgeFlips) 7 FL)
+tableFL =
   [ MkRow FL oriented [] Refl Refl
   , MkRow UF oriented [L', U, L] Refl Refl
   , MkRow UR oriented [L', U2, L] Refl Refl
@@ -241,10 +241,10 @@ frontLeftEdge =
   , MkRow FL flipped [L', U2, L, F, U, F'] Refl Refl
   ]
 
-||| 黄と緑のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| UF を aligned にする回転の表
 public export
-upFrontEdge : List (Row (.edgePositions) (.edgeFlips) 8 UF)
-upFrontEdge =
+tableUF : List (Row (.edgePositions) (.edgeFlips) 8 UF)
+tableUF =
   [ MkRow UF oriented [] Refl Refl
   , MkRow UR oriented [U] Refl Refl
   , MkRow UB oriented [U2] Refl Refl
@@ -255,10 +255,10 @@ upFrontEdge =
   , MkRow UF flipped [U, F', U2, L', U2, L, F] Refl Refl
   ]
 
-||| 黄と橙のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| UR を aligned にする回転の表
 public export
-upRightEdge : List (Row (.edgePositions) (.edgeFlips) 9 UR)
-upRightEdge =
+tableUR : List (Row (.edgePositions) (.edgeFlips) 9 UR)
+tableUR =
   [ MkRow UR oriented [] Refl Refl
   , MkRow UB oriented [L', B', U', B, U, L] Refl Refl
   , MkRow UB flipped [R, U, B, U', B', R'] Refl Refl
@@ -267,28 +267,28 @@ upRightEdge =
   , MkRow UR flipped [U, R', U', F', U, F, R] Refl Refl
   ]
 
-||| 黄と青のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| UB を aligned にする回転の表
 public export
-upBackEdge : List (Row (.edgePositions) (.edgeFlips) 10 UB)
-upBackEdge =
+tableUB : List (Row (.edgePositions) (.edgeFlips) 10 UB)
+tableUB =
   [ MkRow UB oriented [] Refl Refl
   , MkRow UB flipped [L, U', F, U', F', U, L', U] Refl Refl
   , MkRow UL oriented [F2, U, F2, U, F2, U2, F2, U] Refl Refl
   , MkRow UL flipped [B2, L', B, L, B, L', B, L] Refl Refl
   ]
 
-||| 黄と赤のエッジピースの表。ほかのエッジピースがどれも aligned のとき、このピースが裏返っていることはないので、
-||| aligned の 1 行だけを載せる
+||| UL を aligned にする回転の表。
+||| ほかのエッジピースがどれも aligned なら、UL が裏返っていることはないので、裏返っているときの行はない
 public export
-upLeftEdge : List (Row (.edgePositions) (.edgeFlips) 11 UL)
-upLeftEdge =
+tableUL : List (Row (.edgePositions) (.edgeFlips) 11 UL)
+tableUL =
   [ MkRow UL oriented [] Refl Refl
   ]
 
-||| 白と緑と橙のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| DFR を aligned にする回転の表
 public export
-downFrontRightCorner : List (Row (.cornerPositions) (.cornerTwists) 12 DFR)
-downFrontRightCorner =
+tableDFR : List (Row (.cornerPositions) (.cornerTwists) 12 DFR)
+tableDFR =
   [ MkRow DFR oriented [] Refl Refl
   , MkRow DRB oriented [F2, U, B2, U', F2, U, B2, U'] Refl Refl
   , MkRow DRB twistedLeft [R, D', L2, D, R', D', L2, D] Refl Refl
@@ -315,10 +315,10 @@ downFrontRightCorner =
   , MkRow DFR twistedLeft [B, U, F2, L2, U, B', D, F, U2, R2, F, D'] Refl Refl
   ]
 
-||| 白と橙と青のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| DRB を aligned にする回転の表
 public export
-downRightBackCorner : List (Row (.cornerPositions) (.cornerTwists) 13 DRB)
-downRightBackCorner =
+tableDRB : List (Row (.cornerPositions) (.cornerTwists) 13 DRB)
+tableDRB =
   [ MkRow DRB oriented [] Refl Refl
   , MkRow DBL oriented [F', R, F, L', F', R', F, L] Refl Refl
   , MkRow DBL twistedLeft [B, R, F', R', B', R, F, R'] Refl Refl
@@ -342,10 +342,10 @@ downRightBackCorner =
   , MkRow DRB twistedLeft [R', F2, U, R, D2, U, L', B2, U, L, U, D2] Refl Refl
   ]
 
-||| 白と青と赤のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| DBL を aligned にする回転の表
 public export
-downBackLeftCorner : List (Row (.cornerPositions) (.cornerTwists) 14 DBL)
-downBackLeftCorner =
+tableDBL : List (Row (.cornerPositions) (.cornerTwists) 14 DBL)
+tableDBL =
   [ MkRow DBL oriented [] Refl Refl
   , MkRow DLF oriented [D', L, U', L', D, L, U, L'] Refl Refl
   , MkRow DLF twistedLeft [F', R2, F, L', F', R2, F, L] Refl Refl
@@ -366,10 +366,10 @@ downBackLeftCorner =
   , MkRow DBL twistedLeft [D', L, B2, U2, L, D, R', U, F2, L2, U, R] Refl Refl
   ]
 
-||| 白と赤と緑のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| DLF を aligned にする回転の表
 public export
-downLeftFrontCorner : List (Row (.cornerPositions) (.cornerTwists) 15 DLF)
-downLeftFrontCorner =
+tableDLF : List (Row (.cornerPositions) (.cornerTwists) 15 DLF)
+tableDLF =
   [ MkRow DLF oriented [] Refl Refl
   , MkRow URF oriented [F2, D', B2, D, F2, D', B2, D] Refl Refl
   , MkRow URF twistedRight [B, D', B', U2, B, D, B', U2] Refl Refl
@@ -387,10 +387,10 @@ downLeftFrontCorner =
   , MkRow DLF twistedLeft [F2, U2, R, B', L, F, R2, D2, F, L', B, R] Refl Refl
   ]
 
-||| 黄と橙と緑のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| URF を aligned にする回転の表
 public export
-upRightFrontCorner : List (Row (.cornerPositions) (.cornerTwists) 16 URF)
-upRightFrontCorner =
+tableURF : List (Row (.cornerPositions) (.cornerTwists) 16 URF)
+tableURF =
   [ MkRow URF oriented [] Refl Refl
   , MkRow UBR oriented [B', R', F', R, B, R', F, R] Refl Refl
   , MkRow UBR twistedRight [R', F', L', F, R, F', L, F] Refl Refl
@@ -405,10 +405,10 @@ upRightFrontCorner =
   , MkRow URF twistedLeft [B, R', D2, R, B', U2, B, R', D2, R, B', U2] Refl Refl
   ]
 
-||| 黄と青と橙のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
+||| UBR を aligned にする回転の表
 public export
-upBackRightCorner : List (Row (.cornerPositions) (.cornerTwists) 17 UBR)
-upBackRightCorner =
+tableUBR : List (Row (.cornerPositions) (.cornerTwists) 17 UBR)
+tableUBR =
   [ MkRow UBR oriented [] Refl Refl
   , MkRow ULB oriented [F, R', F', L, F, R, F', L'] Refl Refl
   , MkRow ULB twistedRight [L, F, L', B, L, F', L', B'] Refl Refl
@@ -420,20 +420,20 @@ upBackRightCorner =
   , MkRow UBR twistedLeft [U2, F', R, D2, R', F, U2, F', R, D2, R', F] Refl Refl
   ]
 
-||| 黄と赤と青のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる。
-||| 残りの 2 個のピースが入れ替わっていることはないので、このピースが UFL の位置にある行は載せない
+||| ULB を aligned にする回転の表。
+||| ULB と UFL だけが入れ替わっていることはないので、ULB が UFL の位置にあるときの行はない
 public export
-upLeftBackCorner : List (Row (.cornerPositions) (.cornerTwists) 18 ULB)
-upLeftBackCorner =
+tableULB : List (Row (.cornerPositions) (.cornerTwists) 18 ULB)
+tableULB =
   [ MkRow ULB oriented [] Refl Refl
   , MkRow ULB twistedRight [B', U2, B', L, D2, L', B, U2, B', L, D2, L', B2] Refl Refl
   , MkRow ULB twistedLeft [B2, L, D2, L', B, U2, B', L, D2, L', B, U2, B] Refl Refl
   ]
 
-||| 黄と緑と赤のコーナーピースの表。ほかのコーナーピースがどれも aligned のとき、このピースがひねられていることはないので、
-||| aligned の 1 行だけを載せる
+||| UFL を aligned にする回転の表。
+||| ほかのコーナーピースがどれも aligned なら、UFL がひねられていることはないので、ひねられているときの行はない
 public export
-upFrontLeftCorner : List (Row (.cornerPositions) (.cornerTwists) 19 UFL)
-upFrontLeftCorner =
+tableUFL : List (Row (.cornerPositions) (.cornerTwists) 19 UFL)
+tableUFL =
   [ MkRow UFL oriented [] Refl Refl
   ]
