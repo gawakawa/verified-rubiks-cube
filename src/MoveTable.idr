@@ -26,7 +26,7 @@ AlignedUpTo n config =
         (map Prelude.cast (take (minus n Configuration.edgeCount) MoveTable.cornerOrder)) )
 
 ||| 先頭から n 個のピースが aligned であるかは決定可能である
-public export
+export
 isAlignedUpTo : (n : Nat) -> (config : Configuration) -> Dec (AlignedUpTo n config)
 isAlignedUpTo n config =
   case ( all (\i => decEq (index i config.edgePositions.images, index i config.edgeFlips) (i, 0)) (map cast (take n edgeOrder))

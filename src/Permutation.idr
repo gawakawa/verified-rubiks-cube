@@ -120,7 +120,7 @@ identityRight p = samePermutation _ _ $ vectorExtensionality _ _ $ \i =>
   trans (indexCompose p identity i) (indexRange (index i p.images))
 
 ||| n 次の置換は、合成についてモノイドをなす
-public export
+export
 permutationMonoid : {n : Nat} -> Monoid (Permutation n) Permutation.identity Permutation.compose
 permutationMonoid = MkMonoid (composeAssociative _ _ _) (identityRight _) (identityLeft _)
 

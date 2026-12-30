@@ -39,7 +39,7 @@ add : {n : Nat} -> Cyclic (S n) -> Cyclic (S n) -> Cyclic (S n)
 add x y = iterate (finToNat x) succ y
 
 ||| 逆元
-public export
+export
 inverse : {n : Nat} -> Cyclic (S n) -> Cyclic (S n)
 inverse x = iterate (S n `minus` finToNat x) succ 0
 
@@ -147,7 +147,7 @@ addInverseRight x =
       (succHasOrder FZ))
 
 ||| 位数 n + 1 (> 0) の巡回群
-public export
+export
 cyclicGroup : {n : Nat} -> AbelianGroup (Cyclic (S n)) 0 Cyclic.inverse Cyclic.add
 cyclicGroup =
   let monoid = mkCommutativeMonoid {z = 0, p = Cyclic.add} addAssociative addCommutative (\_ => Refl)
