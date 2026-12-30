@@ -2,6 +2,7 @@ module WellFormed
 
 import public Configuration
 import Data.Either
+import Data.Vect.Properties
 
 %default total
 
@@ -167,7 +168,7 @@ swapIsOdd p i j odd differs toJ toI fixed with (i == j) proof compared
 
     ||| 置換の像の列は、i と j の入れ替えの像の列に等しい
     same : (k : Fin n) -> index k p.images = index k (map (swapAt i j) (allFins n))
-    same k = trans (image k) (sym (trans (indexMap (swapAt i j) (allFins n) k) (cong (swapAt i j) (indexAllFins k))))
+    same k = trans (image k) (sym (trans (indexNaturality k (swapAt i j) (allFins n)) (cong (swapAt i j) (indexAllFins k))))
 
 ||| 面を回して、ほかのピースをすべて solved での位置に戻したとき、最後の 2 個のピースだけが入れ替わっていることはない
 export

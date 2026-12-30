@@ -2,6 +2,7 @@ module Configuration
 
 import public Permutation
 import Data.List
+import Data.Vect.Properties
 import Deriving.Show
 
 %default total
@@ -249,11 +250,6 @@ makeAligned : {m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cycli
               index i positions.images = i -> index i turns = 0 -> isAligned positions turns i = True
 makeAligned positions turns i home oriented = rewrite home in rewrite oriented in rewrite equalsItself i in Refl
 
-||| 同じ値を並べた列の成分は、どれもその値である
-indexReplicate : (i : Fin n) -> (x : a) -> index i (replicate n x) = x
-indexReplicate FZ     x = Refl
-indexReplicate (FS i) x = indexReplicate i x
-
 ||| どのピースも aligned なら、位置の置換は恒等置換で、裏返りやひねりはどれも 0 である
 export
 alignedMeansSolved : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) ->
@@ -266,18 +262,12 @@ alignedMeansSolved positions turns yes =
 -- 積の性質
 ------------------------------------------------------------
 
-||| 2 つの列を成分ごとにまとめた列の i 番目は、2 つの列の i 番目をまとめたものである
-indexZipWith : (f : a -> b -> c) -> (xs : Vect k a) -> (ys : Vect k b) -> (i : Fin k) ->
-               index i (zipWith f xs ys) = f (index i xs) (index i ys)
-indexZipWith f (_ :: _)  (_ :: _)  FZ     = Refl
-indexZipWith f (_ :: xs) (_ :: ys) (FS i) = indexZipWith f xs ys i
-
 ||| 面を回したあとの i 番目のピースの裏返りやひねりは、今の値に、今ある位置で加わる分を足したものである
 export
 indexTurns : {m : Nat} -> (positions : Permutation n) -> (current, added : Vect n (Cyclic (S m))) -> (i : Fin n) ->
              index i (addTurns positions current added) = Cyclic.add (index i current) (index (index i positions.images) added)
 indexTurns positions current added i =
-  trans (indexZipWith add current _ i) (cong (add (index i current)) (indexMap (\j => index j added) positions.images i))
+  trans (zipWithIndexLinear add current _ i) (cong (add (index i current)) (indexNaturality i (\j => index j added) positions.images))
 
 ||| 裏返りやひねりを続けて足す順序は、結果を変えない
 addTurnsAssociative : {m : Nat} -> (p, q : Permutation n) -> (xs, ys, zs : Vect n (Cyclic (S m))) ->

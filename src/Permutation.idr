@@ -4,6 +4,7 @@ module Permutation
 import public Cyclic
 import Data.Bool
 import Data.Vect.Elem
+import Data.Vect.Properties
 import public Decidable.Equality
 
 %default total
@@ -35,38 +36,20 @@ record Permutation (n : Nat) where
 -- 列についての補題
 ------------------------------------------------------------
 
-||| どの番号の成分も等しい 2 つの列は等しい
-export
-vectorExtensionality : (xs, ys : Vect k a) -> ((i : Fin k) -> index i xs = index i ys) -> xs = ys
-vectorExtensionality []        []        _    = Refl
-vectorExtensionality (x :: xs) (y :: ys) same =
-  rewrite the (x = y) (same FZ) in cong (y ::) (vectorExtensionality xs ys (\i => same (FS i)))
-
-||| 写像を施した列の成分は、もとの列の成分に写像を施したものである
-export
-indexMap : (f : a -> b) -> (xs : Vect k a) -> (i : Fin k) -> index i (map f xs) = f (index i xs)
-indexMap f (x :: _)  FZ     = Refl
-indexMap f (_ :: xs) (FS i) = indexMap f xs i
-
 ||| 0 から n - 1 までを並べた列の i 番目は i である
 export
 indexAllFins : {n : Nat} -> (i : Fin n) -> index i (allFins n) = i
 indexAllFins {n = S _} FZ     = Refl
-indexAllFins {n = S n} (FS i) = trans (indexMap FS (allFins n) i) (cong FS (indexAllFins i))
+indexAllFins {n = S n} (FS i) = trans (indexNaturality i FS (allFins n)) (cong FS (indexAllFins i))
 
 ||| 列 xs の番号を順に引き直すと、xs に戻る
 mapIndexAllFins : {n : Nat} -> (xs : Vect n a) -> map (\i => index i xs) (allFins n) = xs
 mapIndexAllFins xs = vectorExtensionality _ _ $ \i =>
-  trans (indexMap (\j => index j xs) (allFins n) i) (cong (\j => index j xs) (indexAllFins i))
-
-||| i 番目の成分は、列に含まれる
-indexIsElem : (xs : Vect k a) -> (i : Fin k) -> Elem (index i xs) xs
-indexIsElem (_ :: _)  FZ     = Here
-indexIsElem (_ :: xs) (FS i) = There (indexIsElem xs i)
+  trans (indexNaturality i (\j => index j xs) (allFins n)) (cong (\j => index j xs) (indexAllFins i))
 
 ||| 0 から n - 1 までを並べた列は、n 未満のどの数も含む
 allFinsIsFull : {n : Nat} -> (i : Fin n) -> Elem i (allFins n)
-allFinsIsFull i = replace {p = \j => Elem j (allFins n)} (indexAllFins i) (indexIsElem (allFins n) i)
+allFinsIsFull i = replace {p = \j => Elem j (allFins n)} (indexAllFins i) (finToElem (allFins n) i)
 
 ||| 列から v を 1 つ除いても、v と異なる元は列に残る
 elemStays : {xs : Vect (S k) a} -> Not (x = v) -> (at : Elem v xs) -> Elem x xs -> Elem x (dropElem xs at)
@@ -125,9 +108,9 @@ indexInjective : (xs : Vect k (Fin n)) -> isInjective xs = True -> (i, j : Fin k
                  index i xs = index j xs -> i = j
 indexInjective (_ :: _)  _   FZ     FZ     _    = Refl
 indexInjective (x :: xs) inj FZ     (FS j) same =
-  absurd (headIsNew x xs inj (rewrite same in indexIsElem xs j))
+  absurd (headIsNew x xs inj (rewrite same in finToElem xs j))
 indexInjective (x :: xs) inj (FS i) FZ     same =
-  absurd (headIsNew x xs inj (rewrite sym same in indexIsElem xs i))
+  absurd (headIsNew x xs inj (rewrite sym same in finToElem xs i))
 indexInjective (x :: xs) inj (FS i) (FS j) same =
   cong FS (indexInjective xs (tailIsInjective x xs inj) i j same)
 
@@ -260,7 +243,7 @@ samePermutation (MkPermutation xs a) (MkPermutation ys b) same = go a b same
 export
 indexCompose : (p, q : Permutation n) -> (i : Fin n) ->
                index i (compose p q).images = index (index i p.images) q.images
-indexCompose p q i = indexMap (\j => index j q.images) p.images i
+indexCompose p q i = indexNaturality i (\j => index j q.images) p.images
 
 ||| 置換の合成は結合的である
 export
@@ -285,7 +268,7 @@ identityRight p = samePermutation _ _ $ vectorExtensionality _ _ $ \i =>
 indexInverse : {n : Nat} -> (p : Permutation n) -> (j : Fin n) ->
                index j (Permutation.inverse p).images = fst (p.surjective j)
 indexInverse p j =
-  trans (indexMap (\i => fst (p.surjective i)) (allFins n) j) (cong (\i => fst (p.surjective i)) (indexAllFins j))
+  trans (indexNaturality j (\i => fst (p.surjective i)) (allFins n)) (cong (\i => fst (p.surjective i)) (indexAllFins j))
 
 ||| 逆置換を先に施して合成すると、恒等置換になる
 export
@@ -487,18 +470,12 @@ addAllPermuted p xs = irrelevantEq $
 -- 符号の準同型性
 ------------------------------------------------------------
 
-||| 総乗では、写像を施してから符号を対応させても、合成した写像で対応させても同じである
-multiplyAllMap : (f : b -> Sign) -> (g : a -> b) -> (xs : Vect k a) ->
-                 multiplyAll (map f (map g xs)) = multiplyAll (map (\x => f (g x)) xs)
-multiplyAllMap f g []        = Refl
-multiplyAllMap f g (x :: xs) = cong (f (g x) *) (multiplyAllMap f g xs)
-
 ||| 組すべての積では、写像を施してから符号を対応させても、合成した写像で対応させても同じである
 multiplyPairsMap : (t : b -> b -> Sign) -> (g : a -> b) -> (xs : Vect k a) ->
                    multiplyPairs t (map g xs) = multiplyPairs (\x, y => t (g x) (g y)) xs
 multiplyPairsMap t g []        = Refl
 multiplyPairsMap t g (x :: xs) =
-  rewrite multiplyAllMap (t (g x)) g xs in
+  rewrite cong multiplyAll (mapFusion (t (g x)) g xs) in
   cong (multiplyAll (map (\y => t (g x) (g y)) xs) *) (multiplyPairsMap t g xs)
 
 ||| 因子ごとの積の総乗は、それぞれの総乗の積である

@@ -3,6 +3,7 @@ module Cyclic
 
 import public Algebra.Group
 import public Data.Fin
+import Data.Fin.Properties
 import public Data.Vect
 
 %default total
@@ -91,23 +92,13 @@ lowerMissing {n = S _} (FS x) same with (lower x) proof found
   _ | Nothing = cong S (lowerMissing x found)
   _ | Just _  = case same of Refl impossible
 
-||| 埋め込みで広げても、表す数は変わらない
-weakenKeepsNat : (x : Fin n) -> finToNat (weaken x) = finToNat x
-weakenKeepsNat FZ     = Refl
-weakenKeepsNat (FS x) = cong S (weakenKeepsNat x)
-
-||| 最大の元が表す数
-lastNat : {n : Nat} -> finToNat (last {n}) = n
-lastNat {n = Z}   = Refl
-lastNat {n = S _} = cong S lastNat
-
 ||| どの元も、0 に生成元を繰り返し足して得られる
 generates : {n : Nat} -> (k : Nat) -> (x : Cyclic (S n)) -> finToNat x = k -> iterate k Cyclic.next FZ = x
 generates           Z     FZ     _    = Refl
 generates           (S _) FZ     same = absurd same
 generates           Z     (FS _) same = absurd same
 generates {n = S _} (S k) (FS x) same =
-  rewrite generates k (weaken x) (trans (weakenKeepsNat x) (injective same)) in
+  rewrite generates k (weaken x) (trans finToNatWeakenNeutral (injective same)) in
   rewrite lowerWeaken x in Refl
 
 ||| 生成元の位数は n + 1 である
@@ -119,7 +110,7 @@ nextHasOrder x =
   where
     ||| 0 に生成元を n + 1 回足すと 0 に戻る
     fromZero : iterate (S n) (next {n}) FZ = FZ
-    fromZero = rewrite generates n (last {n}) lastNat in rewrite lowerLast {n} in Refl
+    fromZero = rewrite generates n (last {n}) finToNatLastIsBound in rewrite lowerLast {n} in Refl
 
 ------------------------------------------------------------
 -- 群の公理
