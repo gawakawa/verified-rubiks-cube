@@ -4,6 +4,7 @@ import public Permutation
 import Data.List
 import Data.Vect.Properties
 import Deriving.Show
+import Derive.Finite
 
 %default total
 %language ElabReflection
@@ -238,6 +239,8 @@ namespace Move
   ||| たとえば、R' は R の面を反時計回りに 90 度回す。
   public export
   data Move = U | U2 | U' | D | D2 | D' | R | R2 | R' | L | L2 | L' | F | F2 | F' | B | B2 | B'
+
+  %runElab derive "Move" [Finite]
 
 ||| 回転を記法のとおりの文字列にする
 export

@@ -5,6 +5,8 @@ import Solve
 import Data.String
 import System
 import System.File
+import System.Random
+import Data.Finite
 
 %default total
 
@@ -31,15 +33,29 @@ parse text = do
     readTurns : {n, m : Nat} -> List String -> Maybe (Vect n (Cyclic m))
     readTurns digits = toVect n =<< traverse (\digit => natToFin !(parsePositive digit) m) digits
 
-||| 引数で渡されたファイルからルービックキューブを読み、それを solved にする回転の列を出力する
+||| solved のルービックキューブを、ランダムに選んだ回転で count 回回して崩す。崩すときに回した回転の並びと、崩したルービックキューブを返す
+randomCube : HasIO io => (count : Nat) -> io (List Move, RubiksCube)
+randomCube count = do
+  moves <- sequence (replicate count (rndSelect (values {a = Move})))
+  pure (moves, MkRubiksCube (turnAll moves Configuration.solved) (turnAllKeepsWellFormed moves solvedIsWellFormed))
+
+||| 引数がなければ、ランダムに 20 回回して崩したルービックキューブを解き、崩すときに回した回転の並びと、solved に戻す回転の並びを 1 行ずつ出力する。
+||| ファイルのパスを 1 つ渡せば、そのファイルに書かれたルービックキューブを solved にする回転の並びを出力する
 partial
 main : IO ()
 main = do
-  [_, path] <- getArgs
-    | _ => die "ルービックキューブを書いたファイルを 1 つ指定してください"
-  Right contents <- readFile path
-    | Left err => die ("ファイルを読めません: " ++ path ++ ": " ++ show err)
-  let Just cube = parse contents
-    | Nothing => die ("ルービックキューブとして読めません: " ++ path)
-  let (moves ** _) = solve cube
-  putStrLn (unwords (map show moves))
+  args <- getArgs
+  case args of
+    [_] => do
+      (randomMoves, cube) <- randomCube 20
+      let (moves ** _) = solve cube
+      putStrLn (unwords (map show randomMoves))
+      putStrLn (unwords (map show moves))
+    [_, path] => do
+      Right contents <- readFile path
+        | Left err => die ("ファイルを読めません: " ++ path ++ ": " ++ show err)
+      let Just cube = parse contents
+        | Nothing => die ("ルービックキューブとして読めません: " ++ path)
+      let (moves ** _) = solve cube
+      putStrLn (unwords (map show moves))
+    _ => die "引数は、なしか、ルービックキューブを書いたファイルを 1 つにしてください"
