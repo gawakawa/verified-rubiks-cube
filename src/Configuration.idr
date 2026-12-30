@@ -318,6 +318,13 @@ addTurnsZero p xs = vectorExtensionality _ _ $ \i =>
   rewrite indexReplicate (index i p.images) (the (Cyclic (S m)) 0) in
   addZeroRight _
 
+||| solved の裏返りやひねりに足すと、足した分そのものになる
+addTurnsToZero : {n, m : Nat} -> (xs : Vect n (Cyclic (S m))) -> addTurns Permutation.identity (replicate n 0) xs = xs
+addTurnsToZero xs = vectorExtensionality _ _ $ \i =>
+  rewrite indexTurns identity (replicate n 0) xs i in
+  rewrite indexReplicate i (the (Cyclic (S m)) 0) in
+  cong (\j => index j xs) (indexAllFins i)
+
 ||| 4 つの成分がそれぞれ等しい 2 つの Configuration は等しい
 sameConfiguration : {0 p, p' : EdgePermutation} -> {0 xs, xs' : Vect Configuration.edgeCount EdgeFlip} ->
                     {0 q, q' : CornerPermutation} -> {0 ys, ys' : Vect Configuration.cornerCount CornerTwist} ->
@@ -334,6 +341,16 @@ productAssociative (MkConfiguration p xs q ys) (MkConfiguration p' xs' q' ys') (
 productSolved : (config : Configuration) -> config * Configuration.solved = config
 productSolved (MkConfiguration p xs q ys) =
   sameConfiguration (identityRight p) (addTurnsZero p xs) (identityRight q) (addTurnsZero q ys)
+
+||| solved は積の左単位元である
+solvedProduct : (config : Configuration) -> Configuration.solved * config = config
+solvedProduct (MkConfiguration p xs q ys) =
+  sameConfiguration (identityLeft p) (addTurnsToZero xs) (identityLeft q) (addTurnsToZero ys)
+
+||| Configuration は、積についてモノイドをなす
+export
+configurationMonoid : Monoid Configuration Configuration.solved (*)
+configurationMonoid = MkMonoid (productAssociative _ _ _) (productSolved _) (solvedProduct _)
 
 ||| どの Configuration も、すべてのピースが aligned なら solved である
 export
@@ -353,16 +370,16 @@ turnIsProduct move config with (the (Face, Nat) (cast move))
   where
     ||| 90 度の回転を k 回続けても、solved に同じ回転をした Configuration を掛けることと同じである
     go : (side : Face) -> (k : Nat) -> Cyclic.iterate k (turnFace side) config = config * Cyclic.iterate k (turnFace side) Configuration.solved
-    go side Z     = sym (productSolved config)
-    go side (S k) = trans (cong (* quarterTurn side) (go side k)) (sym (productAssociative config _ (quarterTurn side)))
+    go side Z     = sym configurationMonoid.rightNeutral
+    go side (S k) = trans (cong (* quarterTurn side) (go side k)) (sym configurationMonoid.associative)
 
 ||| 回転の列を行うことは、solved にその列を行った Configuration を右から掛けることである
 export
 turnAllIsProduct : (moves : List Move) -> (config : Configuration) ->
                    turnAll moves config = config * turnAll moves Configuration.solved
-turnAllIsProduct []              config = sym (productSolved config)
+turnAllIsProduct []              config = sym configurationMonoid.rightNeutral
 turnAllIsProduct (move :: moves) config =
   trans (turnAllIsProduct moves (turn move config))
     (trans (cong (* turnAll moves solved) (turnIsProduct move config))
-      (trans (sym (productAssociative config (turn move solved) (turnAll moves solved)))
+      (trans (sym configurationMonoid.associative)
         (cong (config *) (sym (turnAllIsProduct moves (turn move solved))))))
