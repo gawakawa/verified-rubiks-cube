@@ -19,13 +19,16 @@
 ├── nix
 ├── src
 │   ├── Configuration.idr
+│   ├── Cyclic.idr
 │   ├── Main.idr
 │   ├── MoveTable.idr
-│   ├── Preservation.idr
+│   ├── Permutation.idr
 │   ├── Progress.idr
 │   ├── RubiksCube.idr
+│   ├── Solvable.idr
 │   ├── Solve.idr
-│   └── WellFormed.idr
+│   ├── WellFormed.idr
+│   └── WellFormedIffSolvable.idr
 ├── flake.nix
 └── verified-rubiks-cube.ipkg
 ```
