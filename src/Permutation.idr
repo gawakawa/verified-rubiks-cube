@@ -1,4 +1,3 @@
-||| 置換群と、置換の符号
 module Permutation
 
 import public Cyclic
