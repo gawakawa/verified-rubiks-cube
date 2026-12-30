@@ -77,16 +77,20 @@ button {
   font: inherit;
   font-size: 1.1rem;
   padding: 0.6rem 1.6rem;
-  border: none;
+  border: 1px solid #eee;
   border-radius: 0.5rem;
-  background: #3b82f6;
-  color: #fff;
+  background: transparent;
+  color: #eee;
   cursor: pointer;
 }
 
+button:not(:disabled):hover,
+button:not(:disabled):active {
+  background: rgba(238, 238, 238, 0.1);
+}
+
 button:disabled {
-  background: #555;
-  color: #aaa;
+  opacity: 0.4;
   cursor: default;
 }
 
