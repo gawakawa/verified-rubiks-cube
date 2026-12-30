@@ -30,7 +30,7 @@ parse text = do
     readPositions : {n : Nat} -> Cast String (Maybe piece) => Cast piece (Fin n) => List String -> Maybe (Permutation n)
     readPositions names = do
       positions <- toVect n =<< traverse (cast {to = Maybe piece}) names
-      let Yes distinct = decEq (isInjective (map (cast {to = Fin n}) positions)) True
+      let Yes distinct = decEq (isYes (isInjective (map (cast {to = Fin n}) positions))) True
         | No _ => Nothing
       Just (arrange positions)
 

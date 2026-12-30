@@ -20,6 +20,7 @@
 ├── src
 │   ├── Configuration.idr
 │   ├── Cyclic.idr
+│   ├── Decidability.idr
 │   ├── Main.idr
 │   ├── MoveTable.idr
 │   ├── Permutation.idr

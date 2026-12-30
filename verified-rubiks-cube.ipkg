@@ -4,6 +4,7 @@ sourcedir = "src"
 depends = contrib
         , algebra
 modules = Cyclic
+        , Decidability
         , Permutation
         , Configuration
         , WellFormed

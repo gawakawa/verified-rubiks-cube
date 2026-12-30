@@ -164,12 +164,12 @@ swapAt i j k = if k == i then j else if k == j then i else k
 
 ||| 2 つの異なる元の入れ替えが奇置換になるか
 isOddSwap : {n : Nat} -> (i, j : Fin n) -> Bool
-isOddSwap i j = i == j || cast {to = Cyclic 2} (multiplyPairs pairSign (map (swapAt i j) (allFins n))) == 1
+isOddSwap i j = i == j || cast {to = Cyclic 2} (multiplyPairs pairSign (tabulate (swapAt i j))) == 1
 
 ||| 恒等置換は偶置換である
 fixedIsEven : {n : Nat} -> (p : Permutation n) -> ((k : Fin n) -> index k p.images = k) -> parity p = 0
 fixedIsEven p fixed =
-  trans (cong parity (samePermutation p identity (vectorExtensionality _ _ (\k => trans (fixed k) (sym (indexAllFins k))))))
+  trans (cong parity (samePermutation p identity (vectorExtensionality _ _ (\k => trans (fixed k) (sym (indexRange k))))))
         (cong cast (signIdentity n))
 
 ||| 2 つの元だけを入れ替える置換は奇置換である
@@ -190,8 +190,8 @@ swapIsOdd p i j odd differs toJ toI fixed with (i == j) proof compared
                             (\eq => absurd (trans (sym second) (rewrite eq in equalsItself j)))
 
     ||| 置換の像の列は、i と j の入れ替えの像の列に等しい
-    same : (k : Fin n) -> index k p.images = index k (map (swapAt i j) (allFins n))
-    same k = trans (image k) (sym (trans (indexNaturality k (swapAt i j) (allFins n)) (cong (swapAt i j) (indexAllFins k))))
+    same : (k : Fin n) -> index k p.images = index k (tabulate (swapAt i j))
+    same k = trans (image k) (sym (indexTabulate (swapAt i j) k))
 
 ||| 面を回して、ほかのピースをすべて solved での位置に戻したとき、最後の 2 個のピースだけが入れ替わっていることはない
 export

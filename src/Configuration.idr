@@ -112,7 +112,7 @@ CornerPermutation = Permutation cornerCount
 ||| ピースのある位置の名前を番号順に並べた列から作った、位置の置換
 public export
 arrange : Cast piece (Fin n) => (positions : Vect n piece) ->
-          {auto 0 distinct : isInjective (map (cast {to = Fin n}) positions) = True} -> Permutation n
+          {auto 0 distinct : isYes (isInjective (map (cast {to = Fin n}) positions)) = True} -> Permutation n
 arrange positions = MkPermutation (map cast positions) distinct
 
 ||| エッジピースの裏返りを表す、位数 2 の巡回群
@@ -302,7 +302,7 @@ allAlignedImpliesIdentity : {n, m : Nat} -> (positions : Permutation n) -> (turn
                             ((i : Fin n) -> isAligned positions turns i = True) ->
                             (positions = Permutation.identity, turns = replicate n 0)
 allAlignedImpliesIdentity positions turns yes =
-  ( samePermutation _ _ (vectorExtensionality _ _ (\i => trans (fst (useAligned positions turns i (yes i))) (sym (indexAllFins i))))
+  ( samePermutation _ _ (vectorExtensionality _ _ (\i => trans (fst (useAligned positions turns i (yes i))) (sym (indexRange i))))
   , vectorExtensionality _ _ (\i => trans (snd (useAligned positions turns i (yes i))) (sym (indexReplicate i 0))))
 
 ------------------------------------------------------------
@@ -339,7 +339,7 @@ addTurnsToZero : {n, m : Nat} -> (xs : Vect n (Cyclic (S m))) -> addTurns Permut
 addTurnsToZero xs = vectorExtensionality _ _ $ \i =>
   rewrite indexTurns identity (replicate n 0) xs i in
   rewrite indexReplicate i (the (Cyclic (S m)) 0) in
-  cong (\j => index j xs) (indexAllFins i)
+  cong (\j => index j xs) (indexRange i)
 
 ||| 4 つの成分がそれぞれ等しい 2 つの Configuration は等しい
 sameConfiguration : {0 p, p' : EdgePermutation} -> {0 xs, xs' : Vect Configuration.edgeCount EdgeFlip} ->

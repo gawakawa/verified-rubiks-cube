@@ -110,7 +110,7 @@ isElsewhere positions turns earlier one yes new with (isListed earlier (index on
   _ | True  =
     let home = fst (useAligned positions turns _ (useListed (isAligned positions turns) earlier yes _ listed))
         0 same : (index one positions.images = one)
-          = indexInjective positions.images positions.injective _ _ home
+          = inj (\i => index i positions.images) @{indexInjective positions} home
     in absurd (irrelevantEq (trans (sym listed) (trans (cong (isListed earlier) same) new)))
 
 ||| 位置と、裏返りやひねりが指定したものである行が表にあるとき、その行を、指定したものであることの証明と一緒に取り出す
@@ -317,7 +317,7 @@ rejectSwap config wellFormed yes with (index (cast ULB) config.cornerPositions.i
 
     ||| UFL は UFL の位置にはない
     apart : Not (index (cast UFL) config.cornerPositions.images = cast UFL)
-    apart home = absurd (irrelevantEq (indexInjective config.cornerPositions.images config.cornerPositions.injective (cast ULB) (cast UFL) (trans atUFL (sym home))))
+    apart home = absurd (inj (\i => index i config.cornerPositions.images) @{indexInjective config.cornerPositions} {x = cast ULB, y = cast UFL} (trans atUFL (sym home)))
 
     ||| 先頭の 6 個の位置でも UFL の位置でもなければ、ULB の位置である
     remaining : (i : Fin Configuration.cornerCount) -> isListed (take 6 MoveTable.cornerOrder) i = False -> Not (i = cast UFL) -> i = cast ULB
