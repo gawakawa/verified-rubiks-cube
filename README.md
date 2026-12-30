@@ -17,7 +17,7 @@ A Rubik's cube solver with a proof of total correctness.
 
 Open https://gawakawa.github.io/verified-rubiks-cube/.
 
-- Drag a face to turn it. Drag outside the cube to rotate the view.
+- Tap a face to turn it clockwise. Drag to rotate the view.
 - Scramble turns the cube 20 times at random. Solve plays the solver's moves one by one.
 
 The page keeps only the current state of the cube, not the moves, so the solver solves from that state alone.
@@ -26,26 +26,10 @@ The page keeps only the current state of the cube, not the moves, so the solver 
 
 ```
 .
-├── docs
-│   └── DESIGN.md
-├── nix
-├── src
-│   ├── Configuration.idr
-│   ├── Cyclic.idr
-│   ├── Decidability.idr
-│   ├── Main.idr
-│   ├── MoveTable.idr
-│   ├── Permutation.idr
-│   ├── Progress.idr
-│   ├── RubiksCube.idr
-│   ├── Solvable.idr
-│   ├── Solve.idr
-│   ├── WellFormed.idr
-│   └── WellFormedIffSolvable.idr
-├── web
-│   ├── index.html
-│   ├── main.js
-│   └── style.css
-├── flake.nix
-└── verified-rubiks-cube.ipkg
+├── src/              Idris2 source: definitions, proofs and the solver
+│   ├── Solve.idr     solve, with a proof that its moves solve the cube
+│   └── Main.idr      functions exported to JavaScript
+├── web/              the page that draws the cube
+├── docs/DESIGN.md    design and proof outline
+└── nix/              Nix configuration
 ```
