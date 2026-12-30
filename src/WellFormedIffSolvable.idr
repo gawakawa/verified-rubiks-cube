@@ -20,7 +20,8 @@ joinTurns []              second config = Refl
 joinTurns (move :: first) second config = joinTurns first second (turn move config)
 
 ||| 20 以下のどの n についても、WellFormed な Configuration には、先頭から n 個のピースを aligned にする回転の列がある
-solveUpTo : (n : Nat) -> (0 atMost20 : LTE n 20) -> (config : Configuration) -> (0 wellFormed : WellFormed config) ->
+solveUpTo : (n : Nat) -> (0 atMost20 : LTE n (Configuration.edgeCount + Configuration.cornerCount)) ->
+            (config : Configuration) -> (0 wellFormed : WellFormed config) ->
             (moves : List Move ** AlignedUpTo n (turnAll moves config))
 solveUpTo Z     _        config wellFormed = ([] ** Refl)
 solveUpTo (S n) atMost20 config wellFormed =
@@ -36,7 +37,7 @@ solveUpTo (S n) atMost20 config wellFormed =
 export
 wellFormedIsSolvable : {config : Configuration} -> (0 _ : WellFormed config) -> Solvable config
 wellFormedIsSolvable wellFormed =
-  let (moves ** yes) = solveUpTo 20 reflexive config wellFormed
+  let (moves ** yes) = solveUpTo (edgeCount + cornerCount) reflexive config wellFormed
   in (moves ** finishAll _ yes)
 
 ------------------------------------------------------------

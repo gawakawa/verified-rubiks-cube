@@ -36,9 +36,19 @@ data EdgePiece = DF | DR | DB | DL | FR | BR | BL | FL | UF | UR | UB | UL
 public export
 data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
 
-||| エッジピースの番号
+||| エッジピースの個数
 public export
-Cast EdgePiece (Fin 12) where
+edgeCount : Nat
+edgeCount = 12
+
+||| コーナーピースの個数
+public export
+cornerCount : Nat
+cornerCount = 8
+
+||| エッジピースの番号。置換には整数を使うので、名前を整数に直す
+public export
+Cast EdgePiece (Fin Configuration.edgeCount) where
   cast DF = 0
   cast DR = 1
   cast DB = 2
@@ -52,9 +62,9 @@ Cast EdgePiece (Fin 12) where
   cast UB = 10
   cast UL = 11
 
-||| コーナーピースの番号
+||| コーナーピースの番号。置換には整数を使うので、名前を整数に直す
 public export
-Cast CornerPiece (Fin 8) where
+Cast CornerPiece (Fin Configuration.cornerCount) where
   cast DFR = 0
   cast DRB = 1
   cast DBL = 2
@@ -64,31 +74,51 @@ Cast CornerPiece (Fin 8) where
   cast ULB = 6
   cast UFL = 7
 
+||| エッジピースの位置を表す置換
+public export
+EdgePermutation : Type
+EdgePermutation = Permutation edgeCount
+
+||| コーナーピースの位置を表す置換
+public export
+CornerPermutation : Type
+CornerPermutation = Permutation cornerCount
+
 ||| ピースのある位置の名前を番号順に並べた列から作った、位置の置換
 public export
 arrange : Cast piece (Fin n) => (positions : Vect n piece) ->
           {auto 0 distinct : isInjective (map (cast {to = Fin n}) positions) = True} -> Permutation n
 arrange positions = MkPermutation (map cast positions) distinct
 
+||| エッジピースの裏返りを表す、位数 2 の巡回群
+public export
+EdgeFlip : Type
+EdgeFlip = Cyclic 2
+
+||| コーナーピースのひねりを表す、位数 3 の巡回群
+public export
+CornerTwist : Type
+CornerTwist = Cyclic 3
+
 ||| 裏返りもひねりもないこと
 public export
-Oriented : {n : Nat} -> Cyclic (S n)
-Oriented = 0
+oriented : {n : Nat} -> Cyclic (S n)
+oriented = 0
 
 ||| エッジピースの裏返り
 public export
-Flipped : Cyclic 2
-Flipped = 1
+flipped : EdgeFlip
+flipped = 1
 
 ||| コーナーピースの右ひねり
 public export
-TwistedRight : Cyclic 3
-TwistedRight = 1
+twistedRight : CornerTwist
+twistedRight = 1
 
 ||| コーナーピースの左ひねり
 public export
-TwistedLeft : Cyclic 3
-TwistedLeft = 2
+twistedLeft : CornerTwist
+twistedLeft = 2
 
 ------------------------------------------------------------
 -- Configuration
@@ -99,13 +129,13 @@ public export
 record Configuration where
   constructor MkConfiguration
   ||| エッジピースの位置。ピースの番号を、位置の番号に写す
-  edgePositions   : Permutation 12
+  edgePositions   : EdgePermutation
   ||| エッジピースの裏返り
-  edgeFlips       : Vect 12 (Cyclic 2)
+  edgeFlips       : Vect Configuration.edgeCount EdgeFlip
   ||| コーナーピースの位置。ピースの番号を、位置の番号に写す
-  cornerPositions : Permutation 8
+  cornerPositions : CornerPermutation
   ||| コーナーピースのひねり
-  cornerTwists    : Vect 8 (Cyclic 3)
+  cornerTwists    : Vect Configuration.cornerCount CornerTwist
 
 ||| i 番目のピースが aligned かどうか
 public export
@@ -115,7 +145,7 @@ isAligned positions turns i = index i positions.images == i && index i turns == 
 ||| 20 個のピースがどれも aligned である Configuration
 public export
 solved : Configuration
-solved = MkConfiguration identity (replicate 12 0) identity (replicate 8 0)
+solved = MkConfiguration identity (replicate edgeCount 0) identity (replicate cornerCount 0)
 
 ||| 面を回したあとの裏返りやひねり。今の裏返りやひねりに、それぞれのピースが今ある位置で加わる分を足す
 public export
@@ -252,9 +282,10 @@ makeAligned positions turns i home oriented = rewrite home in rewrite oriented i
 
 ||| どのピースも aligned なら、位置の置換は恒等置換で、裏返りやひねりはどれも 0 である
 export
-alignedMeansSolved : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) ->
-                     ((i : Fin n) -> isAligned positions turns i = True) -> (positions = Permutation.identity, turns = replicate n 0)
-alignedMeansSolved positions turns yes =
+allAlignedImpliesIdentity : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) ->
+                            ((i : Fin n) -> isAligned positions turns i = True) ->
+                            (positions = Permutation.identity, turns = replicate n 0)
+allAlignedImpliesIdentity positions turns yes =
   ( samePermutation _ _ (vectorExtensionality _ _ (\i => trans (fst (useAligned positions turns i (yes i))) (sym (indexAllFins i))))
   , vectorExtensionality _ _ (\i => trans (snd (useAligned positions turns i (yes i))) (sym (indexReplicate i 0))))
 
@@ -288,8 +319,8 @@ addTurnsZero p xs = vectorExtensionality _ _ $ \i =>
   addZeroRight _
 
 ||| 4 つの成分がそれぞれ等しい 2 つの Configuration は等しい
-sameConfiguration : {0 p, p' : Permutation 12} -> {0 xs, xs' : Vect 12 (Cyclic 2)} ->
-                    {0 q, q' : Permutation 8} -> {0 ys, ys' : Vect 8 (Cyclic 3)} ->
+sameConfiguration : {0 p, p' : EdgePermutation} -> {0 xs, xs' : Vect Configuration.edgeCount EdgeFlip} ->
+                    {0 q, q' : CornerPermutation} -> {0 ys, ys' : Vect Configuration.cornerCount CornerTwist} ->
                     p = p' -> xs = xs' -> q = q' -> ys = ys' -> MkConfiguration p xs q ys = MkConfiguration p' xs' q' ys'
 sameConfiguration Refl Refl Refl Refl = Refl
 
@@ -306,13 +337,13 @@ productSolved (MkConfiguration p xs q ys) =
 
 ||| どの Configuration も、すべてのピースが aligned なら solved である
 export
-allAlignedIsSolved : (config : Configuration) ->
-                     ((i : Fin 12) -> isAligned config.edgePositions config.edgeFlips i = True) ->
-                     ((i : Fin 8) -> isAligned config.cornerPositions config.cornerTwists i = True) ->
-                     config = Configuration.solved
-allAlignedIsSolved (MkConfiguration p xs q ys) edges corners =
-  let (sameP, sameXs) = alignedMeansSolved p xs edges
-      (sameQ, sameYs) = alignedMeansSolved q ys corners
+allAlignedImpliesSolved : (config : Configuration) ->
+                          ((i : Fin Configuration.edgeCount) -> isAligned config.edgePositions config.edgeFlips i = True) ->
+                          ((i : Fin Configuration.cornerCount) -> isAligned config.cornerPositions config.cornerTwists i = True) ->
+                          config = Configuration.solved
+allAlignedImpliesSolved (MkConfiguration p xs q ys) edges corners =
+  let (sameP, sameXs) = allAlignedImpliesIdentity p xs edges
+      (sameQ, sameYs) = allAlignedImpliesIdentity q ys corners
   in sameConfiguration sameP sameXs sameQ sameYs
 
 ||| 回転を 1 回行うことは、solved にその回転を行った Configuration を右から掛けることである

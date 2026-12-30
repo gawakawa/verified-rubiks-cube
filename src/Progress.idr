@@ -157,18 +157,18 @@ cornerIsAligned config corner = isAligned config.cornerPositions config.cornerTw
 alignedEdges : (n : Nat) -> (config : Configuration) -> AlignedUpTo n config ->
                holdsOnAll (edgeIsAligned config) (take n MoveTable.edgeOrder) = True
 alignedEdges n config =
-  andLeft (holdsOnAll (edgeIsAligned config) (take n edgeOrder)) (holdsOnAll (cornerIsAligned config) (take (minus n 12) cornerOrder))
+  andLeft (holdsOnAll (edgeIsAligned config) (take n edgeOrder)) (holdsOnAll (cornerIsAligned config) (take (minus n edgeCount) cornerOrder))
 
 ||| 先頭から n 個のピースが aligned なら、そのうちのコーナーピースはどれも aligned である
 alignedCorners : (n : Nat) -> (config : Configuration) -> AlignedUpTo n config ->
-                 holdsOnAll (cornerIsAligned config) (take (minus n 12) MoveTable.cornerOrder) = True
+                 holdsOnAll (cornerIsAligned config) (take (minus n Configuration.edgeCount) MoveTable.cornerOrder) = True
 alignedCorners n config =
-  andRight (holdsOnAll (edgeIsAligned config) (take n edgeOrder)) (holdsOnAll (cornerIsAligned config) (take (minus n 12) cornerOrder))
+  andRight (holdsOnAll (edgeIsAligned config) (take n edgeOrder)) (holdsOnAll (cornerIsAligned config) (take (minus n edgeCount) cornerOrder))
 
 ||| 先頭から n 個のうち、エッジピースもコーナーピースもどれも aligned なら、先頭から n 個のピースが aligned である
 alignedBoth : (n : Nat) -> (config : Configuration) ->
               holdsOnAll (edgeIsAligned config) (take n MoveTable.edgeOrder) = True ->
-              holdsOnAll (cornerIsAligned config) (take (minus n 12) MoveTable.cornerOrder) = True -> AlignedUpTo n config
+              holdsOnAll (cornerIsAligned config) (take (minus n Configuration.edgeCount) MoveTable.cornerOrder) = True -> AlignedUpTo n config
 alignedBoth n config edges corners = rewrite edges in corners
 
 ||| 先頭から n 個のエッジピースは、回転の列 moves を行ったあとも aligned である
@@ -182,10 +182,10 @@ edgesStay n config moves yes keeps =
 ||| 先頭から n 個のうちのコーナーピースは、回転の列 moves を行ったあとも aligned である
 cornersStay : (n : Nat) -> (config : Configuration) -> (moves : List Move) -> AlignedUpTo n config ->
               AlignedUpTo n (turnAll moves Configuration.solved) ->
-              holdsOnAll (cornerIsAligned (turnAll moves config)) (take (minus n 12) MoveTable.cornerOrder) = True
+              holdsOnAll (cornerIsAligned (turnAll moves config)) (take (minus n Configuration.edgeCount) MoveTable.cornerOrder) = True
 cornersStay n config moves yes keeps =
   rewrite turnAllIsProduct moves config in
-  combineAll _ _ _ (\corner => staysAligned _ _ _ _ (cast corner)) (take (minus n 12) cornerOrder)
+  combineAll _ _ _ (\corner => staysAligned _ _ _ _ (cast corner)) (take (minus n edgeCount) cornerOrder)
     (alignedCorners n config yes) (alignedCorners n _ keeps)
 
 ||| WellFormed で、先頭から n 個が aligned のどの Configuration にも、先頭から n + 1 個を aligned にする回転の列がある
@@ -198,12 +198,13 @@ SolvesNext n = (config : Configuration) -> (0 wellFormed : WellFormed config) ->
 ||| extra は、ありえる位置と裏返りを絞る条件である。holds は、config が WellFormed で先頭から n 個が aligned なら、
 ||| edge の今の位置と裏返りがその条件に合うことの証明である
 useEdgeTable : {n : Nat} -> {edge : EdgePiece} -> (table : List (Row (.edgePositions) (.edgeFlips) n edge)) ->
-               (extra : Fin 12 -> Cyclic 2 -> Bool) ->
+               (extra : Fin Configuration.edgeCount -> EdgeFlip -> Bool) ->
                (0 holds : (config : Configuration) -> WellFormed config -> AlignedUpTo n config ->
                           extra (index (cast edge) config.edgePositions.images) (index (cast edge) config.edgeFlips) = True) ->
                {auto 0 isNext : take (S n) MoveTable.edgeOrder = take n MoveTable.edgeOrder ++ [edge]} ->
-               {auto 0 sameCorners : take (minus (S n) 12) MoveTable.cornerOrder = take (minus n 12) MoveTable.cornerOrder} ->
-               {auto 0 isNew : isListed (take n MoveTable.edgeOrder) (the (Fin 12) (cast edge)) = False} ->
+               {auto 0 sameCorners : take (minus (S n) Configuration.edgeCount) MoveTable.cornerOrder =
+                         take (minus n Configuration.edgeCount) MoveTable.cornerOrder} ->
+               {auto 0 isNew : isListed (take n MoveTable.edgeOrder) (the (Fin Configuration.edgeCount) (cast edge)) = False} ->
                {auto 0 covers : coversAll (take n MoveTable.edgeOrder) extra table = True} -> SolvesNext n
 useEdgeTable table extra holds config wellFormed yes =
   let 0 elsewhere = isElsewhere config.edgePositions config.edgeFlips (take n MoveTable.edgeOrder) (cast edge) (alignedEdges n config yes) isNew
@@ -216,24 +217,26 @@ useEdgeTable table extra holds config wellFormed yes =
       0 edges : (holdsOnAll (edgeIsAligned (turnAll row.moves config)) (take (S n) MoveTable.edgeOrder) = True)
         = trans (cong (holdsOnAll (edgeIsAligned (turnAll row.moves config))) isNext)
             (addLast _ _ edge (edgesStay n config row.moves yes row.keeps) arrived)
-      0 corners : (holdsOnAll (cornerIsAligned (turnAll row.moves config)) (take (minus (S n) 12) MoveTable.cornerOrder) = True)
+      0 corners : (holdsOnAll (cornerIsAligned (turnAll row.moves config)) (take (minus (S n) Configuration.edgeCount) MoveTable.cornerOrder) = True)
         = trans (cong (holdsOnAll (cornerIsAligned (turnAll row.moves config))) sameCorners) (cornersStay n config row.moves yes row.keeps)
   in (row.moves ** irrelevantEq (alignedBoth (S n) _ edges corners))
 
 ||| 順番の n + 1 個目がコーナーピース corner のとき、そのピースの表から SolvesNext n を作る。
 ||| extra と holds の意味は useEdgeTable と同じである
 useCornerTable : {n : Nat} -> {corner : CornerPiece} -> (table : List (Row (.cornerPositions) (.cornerTwists) n corner)) ->
-                 (extra : Fin 8 -> Cyclic 3 -> Bool) ->
+                 (extra : Fin Configuration.cornerCount -> CornerTwist -> Bool) ->
                  (0 holds : (config : Configuration) -> WellFormed config -> AlignedUpTo n config ->
                             extra (index (cast corner) config.cornerPositions.images) (index (cast corner) config.cornerTwists) = True) ->
                  {auto 0 sameEdges : take (S n) MoveTable.edgeOrder = take n MoveTable.edgeOrder} ->
-                 {auto 0 isNext : take (minus (S n) 12) MoveTable.cornerOrder = take (minus n 12) MoveTable.cornerOrder ++ [corner]} ->
-                 {auto 0 isNew : isListed (take (minus n 12) MoveTable.cornerOrder) (the (Fin 8) (cast corner)) = False} ->
-                 {auto 0 covers : coversAll (take (minus n 12) MoveTable.cornerOrder) extra table = True} -> SolvesNext n
+                 {auto 0 isNext : take (minus (S n) Configuration.edgeCount) MoveTable.cornerOrder =
+                           take (minus n Configuration.edgeCount) MoveTable.cornerOrder ++ [corner]} ->
+                 {auto 0 isNew : isListed (take (minus n Configuration.edgeCount) MoveTable.cornerOrder) (the (Fin Configuration.cornerCount) (cast corner)) =
+                           False} ->
+                 {auto 0 covers : coversAll (take (minus n Configuration.edgeCount) MoveTable.cornerOrder) extra table = True} -> SolvesNext n
 useCornerTable table extra holds config wellFormed yes =
-  let 0 elsewhere = isElsewhere config.cornerPositions config.cornerTwists (take (minus n 12) MoveTable.cornerOrder) (cast corner)
+  let 0 elsewhere = isElsewhere config.cornerPositions config.cornerTwists (take (minus n edgeCount) MoveTable.cornerOrder) (cast corner)
                       (alignedCorners n config yes) isNew
-      0 possible : (isPossible (take (minus n 12) MoveTable.cornerOrder) extra
+      0 possible : (isPossible (take (minus n Configuration.edgeCount) MoveTable.cornerOrder) extra
                       (index (cast corner) config.cornerPositions.images) (index (cast corner) config.cornerTwists) = True)
         = rewrite elsewhere in holds config wellFormed yes
       (row ** new) = useTable {extra} table config.cornerPositions config.cornerTwists covers possible
@@ -241,7 +244,7 @@ useCornerTable table extra holds config wellFormed yes =
         = rewrite turnAllIsProduct row.moves config in new
       0 edges : (holdsOnAll (edgeIsAligned (turnAll row.moves config)) (take (S n) MoveTable.edgeOrder) = True)
         = trans (cong (holdsOnAll (edgeIsAligned (turnAll row.moves config))) sameEdges) (edgesStay n config row.moves yes row.keeps)
-      0 corners : (holdsOnAll (cornerIsAligned (turnAll row.moves config)) (take (minus (S n) 12) MoveTable.cornerOrder) = True)
+      0 corners : (holdsOnAll (cornerIsAligned (turnAll row.moves config)) (take (minus (S n) Configuration.edgeCount) MoveTable.cornerOrder) = True)
         = trans (cong (holdsOnAll (cornerIsAligned (turnAll row.moves config))) isNext)
             (addLast _ _ corner (cornersStay n config row.moves yes row.keeps) arrived)
   in (row.moves ** irrelevantEq (alignedBoth (S n) _ edges corners))
@@ -269,7 +272,7 @@ rejectFlip config wellFormed yes =
       (skipFalse _ _ (isDifferent other 11 differs) (useEvery (\i => i == 11 || isListed (take 11 edgeOrder) i) Refl other))))
   where
     ||| 裏返りでなければ、裏返りなしである
-    notFlipped : (flip : Cyclic 2) -> Not (flip = Flipped) -> flip == 0 = True
+    notFlipped : (flip : EdgeFlip) -> Not (flip = Configuration.flipped) -> flip == 0 = True
     notFlipped FZ      _       = Refl
     notFlipped (FS FZ) differs = absurd (differs Refl)
 
@@ -281,7 +284,7 @@ rejectTwist config wellFormed yes =
       (skipFalse _ _ (isDifferent other 7 differs) (useEvery (\i => i == 7 || isListed (take 7 cornerOrder) i) Refl other))))
   where
     ||| 右ひねりでも左ひねりでもなければ、ひねりなしである
-    notTwisted : (twist : Cyclic 3) -> Not (Either (twist = TwistedRight) (twist = TwistedLeft)) -> twist == 0 = True
+    notTwisted : (twist : CornerTwist) -> Not (Either (twist = Configuration.twistedRight) (twist = Configuration.twistedLeft)) -> twist == 0 = True
     notTwisted FZ           _       = Refl
     notTwisted (FS FZ)      differs = absurd (differs (Left Refl))
     notTwisted (FS (FS FZ)) differs = absurd (differs (Right Refl))
@@ -299,7 +302,8 @@ rejectSwap config wellFormed yes with (index 6 config.cornerPositions.images == 
     atUFL = equalsMeansSame _ _ same
 
     ||| ULB と UFL のほかのピースは、どれも solved での位置にある
-    others : (other : Either (Fin 12) (Fin 8)) -> Not (other = Right 6) -> Not (other = Right 7) -> positionOf config other = other
+    others : (other : Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)) ->
+             Not (other = Right 6) -> Not (other = Right 7) -> positionOf config other = other
     others (Left edge) _ _ = cong Left (fst (useAligned _ _ edge
       (useListed (isAligned config.edgePositions config.edgeFlips) edgeOrder (alignedEdges 18 config yes) edge
         (useEvery (isListed edgeOrder) Refl edge))))
@@ -318,14 +322,14 @@ rejectSwap config wellFormed yes with (index 6 config.cornerPositions.images == 
     apart home = absurd (irrelevantEq (indexInjective config.cornerPositions.images config.cornerPositions.injective 6 7 (trans atUFL (sym home))))
 
     ||| 先頭の 6 個の位置でも UFL の位置でもなければ、ULB の位置である
-    remaining : (i : Fin 8) -> isListed (take 6 MoveTable.cornerOrder) i = False -> Not (i = 7) -> i = 6
+    remaining : (i : Fin Configuration.cornerCount) -> isListed (take 6 MoveTable.cornerOrder) i = False -> Not (i = 7) -> i = 6
     remaining i free notUFL = equalsMeansSame i 6
       (skipFalse _ _ (isDifferent i 7 notUFL) (skipFalse _ _ free
         (useEvery (\j => isListed (take 6 cornerOrder) j || (j == 7 || j == 6)) Refl i)))
 
 ||| WellFormed で、先頭から n 個が aligned の Configuration について、n + 1 個目も aligned にする回転の列を、そのピースの表から求める
 export
-solveNext : (n : Fin 20) -> SolvesNext (finToNat n)
+solveNext : (n : Fin (Configuration.edgeCount + Configuration.cornerCount)) -> SolvesNext (finToNat n)
 solveNext 0  = useEdgeTable downFrontEdge (\_, _ => True) (\_, _, _ => Refl)
 solveNext 1  = useEdgeTable downRightEdge (\_, _ => True) (\_, _, _ => Refl)
 solveNext 2  = useEdgeTable downBackEdge (\_, _ => True) (\_, _, _ => Refl)
@@ -349,9 +353,9 @@ solveNext 19 = useCornerTable upFrontLeftCorner (\_, twist => twist == 0) reject
 
 ||| 20 個のピースがどれも aligned なら、その Configuration は solved である
 export
-finishAll : (config : Configuration) -> AlignedUpTo 20 config -> config = Configuration.solved
-finishAll config yes = allAlignedIsSolved config
-  (\i => useListed (isAligned config.edgePositions config.edgeFlips) edgeOrder (alignedEdges 20 config yes) i
+finishAll : (config : Configuration) -> AlignedUpTo (Configuration.edgeCount + Configuration.cornerCount) config -> config = Configuration.solved
+finishAll config yes = allAlignedImpliesSolved config
+  (\i => useListed (isAligned config.edgePositions config.edgeFlips) edgeOrder (alignedEdges (edgeCount + cornerCount) config yes) i
           (useEvery (isListed edgeOrder) Refl i))
-  (\i => useListed (isAligned config.cornerPositions config.cornerTwists) cornerOrder (alignedCorners 20 config yes) i
+  (\i => useListed (isAligned config.cornerPositions config.cornerTwists) cornerOrder (alignedCorners (edgeCount + cornerCount) config yes) i
           (useEvery (isListed cornerOrder) Refl i))

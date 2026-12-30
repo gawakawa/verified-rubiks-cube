@@ -27,11 +27,11 @@ public export
 AlignedUpTo : Nat -> Configuration -> Type
 AlignedUpTo n config =
   (holdsOnAll (\edge => isAligned config.edgePositions config.edgeFlips (cast edge)) (take n MoveTable.edgeOrder) &&
-   holdsOnAll (\corner => isAligned config.cornerPositions config.cornerTwists (cast corner)) (take (minus n 12) MoveTable.cornerOrder)) = True
+   holdsOnAll (\corner => isAligned config.cornerPositions config.cornerTwists (cast corner)) (take (minus n Configuration.edgeCount) MoveTable.cornerOrder)) = True
 
 ||| 表の 1 行。先頭から count 個のピースが aligned で、次のピース goal が、位置 position に、裏返りかひねり turned であるときに使う。
 ||| moves の回転を先頭から順に行うと、goal も aligned になり、先頭の count 個は aligned のままである。
-||| たとえば、DF の表の MkRow FR Flipped [F] Refl Refl は、DF のピースが FR の位置で裏返っているとき、F を回すと
+||| たとえば、DF の表の MkRow FR flipped [F] Refl Refl は、DF のピースが FR の位置で裏返っているとき、F を回すと
 ||| aligned になることを表す
 public export
 record Row {n, m : Nat} {0 piece : Type} {auto number : Cast piece (Fin n)}
@@ -54,220 +54,220 @@ record Row {n, m : Nat} {0 piece : Type} {auto number : Cast piece (Fin n)}
 public export
 downFrontEdge : List (Row (.edgePositions) (.edgeFlips) 0 DF)
 downFrontEdge =
-  [ MkRow DF Oriented [] Refl Refl
-  , MkRow DR Oriented [D'] Refl Refl
-  , MkRow DB Oriented [D2] Refl Refl
-  , MkRow DL Oriented [D] Refl Refl
-  , MkRow FR Flipped [F] Refl Refl
-  , MkRow FL Flipped [F'] Refl Refl
-  , MkRow UF Oriented [F2] Refl Refl
-  , MkRow DR Flipped [R, F] Refl Refl
-  , MkRow DL Flipped [L', F'] Refl Refl
-  , MkRow FR Oriented [R', D'] Refl Refl
-  , MkRow BR Oriented [R, D'] Refl Refl
-  , MkRow BR Flipped [B', D2] Refl Refl
-  , MkRow BL Oriented [L', D] Refl Refl
-  , MkRow BL Flipped [L2, F'] Refl Refl
-  , MkRow FL Oriented [L, D] Refl Refl
-  , MkRow UR Oriented [U, F2] Refl Refl
-  , MkRow UR Flipped [R', F] Refl Refl
-  , MkRow UB Oriented [U2, F2] Refl Refl
-  , MkRow UL Oriented [L2, D] Refl Refl
-  , MkRow UL Flipped [L, F'] Refl Refl
-  , MkRow DF Flipped [D', L', F'] Refl Refl
-  , MkRow DB Flipped [B', L', D] Refl Refl
-  , MkRow UF Flipped [U, L, F'] Refl Refl
-  , MkRow UB Flipped [B, L', D] Refl Refl
+  [ MkRow DF oriented [] Refl Refl
+  , MkRow DR oriented [D'] Refl Refl
+  , MkRow DB oriented [D2] Refl Refl
+  , MkRow DL oriented [D] Refl Refl
+  , MkRow FR flipped [F] Refl Refl
+  , MkRow FL flipped [F'] Refl Refl
+  , MkRow UF oriented [F2] Refl Refl
+  , MkRow DR flipped [R, F] Refl Refl
+  , MkRow DL flipped [L', F'] Refl Refl
+  , MkRow FR oriented [R', D'] Refl Refl
+  , MkRow BR oriented [R, D'] Refl Refl
+  , MkRow BR flipped [B', D2] Refl Refl
+  , MkRow BL oriented [L', D] Refl Refl
+  , MkRow BL flipped [L2, F'] Refl Refl
+  , MkRow FL oriented [L, D] Refl Refl
+  , MkRow UR oriented [U, F2] Refl Refl
+  , MkRow UR flipped [R', F] Refl Refl
+  , MkRow UB oriented [U2, F2] Refl Refl
+  , MkRow UL oriented [L2, D] Refl Refl
+  , MkRow UL flipped [L, F'] Refl Refl
+  , MkRow DF flipped [D', L', F'] Refl Refl
+  , MkRow DB flipped [B', L', D] Refl Refl
+  , MkRow UF flipped [U, L, F'] Refl Refl
+  , MkRow UB flipped [B, L', D] Refl Refl
   ]
 
 ||| 白と橙のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downRightEdge : List (Row (.edgePositions) (.edgeFlips) 1 DR)
 downRightEdge =
-  [ MkRow DR Oriented [] Refl Refl
-  , MkRow FR Oriented [R'] Refl Refl
-  , MkRow BR Oriented [R] Refl Refl
-  , MkRow UR Oriented [R2] Refl Refl
-  , MkRow DB Flipped [B, R] Refl Refl
-  , MkRow BL Oriented [B2, R] Refl Refl
-  , MkRow UF Oriented [U', R2] Refl Refl
-  , MkRow UB Oriented [U, R2] Refl Refl
-  , MkRow UB Flipped [B', R] Refl Refl
-  , MkRow UL Oriented [U2, R2] Refl Refl
-  , MkRow DB Oriented [F', D', F] Refl Refl
-  , MkRow DL Oriented [F', D2, F] Refl Refl
-  , MkRow FR Flipped [D', F, D] Refl Refl
-  , MkRow BR Flipped [D, B', D'] Refl Refl
-  , MkRow BL Flipped [D, B, D'] Refl Refl
-  , MkRow FL Oriented [D2, L, D2] Refl Refl
-  , MkRow FL Flipped [F', D, F] Refl Refl
-  , MkRow UF Flipped [F, R', F'] Refl Refl
-  , MkRow UR Flipped [U', B', R] Refl Refl
-  , MkRow UL Flipped [U, B', R] Refl Refl
-  , MkRow DR Flipped [D, B, D', R] Refl Refl
-  , MkRow DL Flipped [L', F', D, F] Refl Refl
+  [ MkRow DR oriented [] Refl Refl
+  , MkRow FR oriented [R'] Refl Refl
+  , MkRow BR oriented [R] Refl Refl
+  , MkRow UR oriented [R2] Refl Refl
+  , MkRow DB flipped [B, R] Refl Refl
+  , MkRow BL oriented [B2, R] Refl Refl
+  , MkRow UF oriented [U', R2] Refl Refl
+  , MkRow UB oriented [U, R2] Refl Refl
+  , MkRow UB flipped [B', R] Refl Refl
+  , MkRow UL oriented [U2, R2] Refl Refl
+  , MkRow DB oriented [F', D', F] Refl Refl
+  , MkRow DL oriented [F', D2, F] Refl Refl
+  , MkRow FR flipped [D', F, D] Refl Refl
+  , MkRow BR flipped [D, B', D'] Refl Refl
+  , MkRow BL flipped [D, B, D'] Refl Refl
+  , MkRow FL oriented [D2, L, D2] Refl Refl
+  , MkRow FL flipped [F', D, F] Refl Refl
+  , MkRow UF flipped [F, R', F'] Refl Refl
+  , MkRow UR flipped [U', B', R] Refl Refl
+  , MkRow UL flipped [U, B', R] Refl Refl
+  , MkRow DR flipped [D, B, D', R] Refl Refl
+  , MkRow DL flipped [L', F', D, F] Refl Refl
   ]
 
 ||| 白と青のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downBackEdge : List (Row (.edgePositions) (.edgeFlips) 2 DB)
 downBackEdge =
-  [ MkRow DB Oriented [] Refl Refl
-  , MkRow BR Flipped [B'] Refl Refl
-  , MkRow BL Flipped [B] Refl Refl
-  , MkRow UB Oriented [B2] Refl Refl
-  , MkRow DL Flipped [L, B] Refl Refl
-  , MkRow FL Flipped [L2, B] Refl Refl
-  , MkRow UF Oriented [U2, B2] Refl Refl
-  , MkRow UR Oriented [U', B2] Refl Refl
-  , MkRow UL Oriented [U, B2] Refl Refl
-  , MkRow UL Flipped [L', B] Refl Refl
-  , MkRow DL Oriented [L2, U, B2] Refl Refl
-  , MkRow FR Oriented [D', R', D] Refl Refl
-  , MkRow FR Flipped [R2, B', R2] Refl Refl
-  , MkRow BR Oriented [D', R, D] Refl Refl
-  , MkRow BL Oriented [D, L', D'] Refl Refl
-  , MkRow FL Oriented [D, L, D'] Refl Refl
-  , MkRow UF Flipped [U, L', B] Refl Refl
-  , MkRow UR Flipped [R, B', R'] Refl Refl
-  , MkRow UB Flipped [U', L', B] Refl Refl
-  , MkRow DB Flipped [D', R', D, B'] Refl Refl
+  [ MkRow DB oriented [] Refl Refl
+  , MkRow BR flipped [B'] Refl Refl
+  , MkRow BL flipped [B] Refl Refl
+  , MkRow UB oriented [B2] Refl Refl
+  , MkRow DL flipped [L, B] Refl Refl
+  , MkRow FL flipped [L2, B] Refl Refl
+  , MkRow UF oriented [U2, B2] Refl Refl
+  , MkRow UR oriented [U', B2] Refl Refl
+  , MkRow UL oriented [U, B2] Refl Refl
+  , MkRow UL flipped [L', B] Refl Refl
+  , MkRow DL oriented [L2, U, B2] Refl Refl
+  , MkRow FR oriented [D', R', D] Refl Refl
+  , MkRow FR flipped [R2, B', R2] Refl Refl
+  , MkRow BR oriented [D', R, D] Refl Refl
+  , MkRow BL oriented [D, L', D'] Refl Refl
+  , MkRow FL oriented [D, L, D'] Refl Refl
+  , MkRow UF flipped [U, L', B] Refl Refl
+  , MkRow UR flipped [R, B', R'] Refl Refl
+  , MkRow UB flipped [U', L', B] Refl Refl
+  , MkRow DB flipped [D', R', D, B'] Refl Refl
   ]
 
 ||| 白と赤のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downLeftEdge : List (Row (.edgePositions) (.edgeFlips) 3 DL)
 downLeftEdge =
-  [ MkRow DL Oriented [] Refl Refl
-  , MkRow BL Oriented [L'] Refl Refl
-  , MkRow FL Oriented [L] Refl Refl
-  , MkRow UL Oriented [L2] Refl Refl
-  , MkRow UF Oriented [U, L2] Refl Refl
-  , MkRow UR Oriented [U2, L2] Refl Refl
-  , MkRow UB Oriented [U', L2] Refl Refl
-  , MkRow FR Oriented [F2, L, F2] Refl Refl
-  , MkRow FR Flipped [D, F, D'] Refl Refl
-  , MkRow BR Oriented [D2, R, D2] Refl Refl
-  , MkRow BR Flipped [D', B', D] Refl Refl
-  , MkRow BL Flipped [D', B, D] Refl Refl
-  , MkRow FL Flipped [D, F', D'] Refl Refl
-  , MkRow UF Flipped [F', L, F] Refl Refl
-  , MkRow UB Flipped [B, L', B'] Refl Refl
-  , MkRow DL Flipped [D, F, D', L] Refl Refl
-  , MkRow UR Flipped [F, U, F', L] Refl Refl
-  , MkRow UL Flipped [L, D, F', D'] Refl Refl
+  [ MkRow DL oriented [] Refl Refl
+  , MkRow BL oriented [L'] Refl Refl
+  , MkRow FL oriented [L] Refl Refl
+  , MkRow UL oriented [L2] Refl Refl
+  , MkRow UF oriented [U, L2] Refl Refl
+  , MkRow UR oriented [U2, L2] Refl Refl
+  , MkRow UB oriented [U', L2] Refl Refl
+  , MkRow FR oriented [F2, L, F2] Refl Refl
+  , MkRow FR flipped [D, F, D'] Refl Refl
+  , MkRow BR oriented [D2, R, D2] Refl Refl
+  , MkRow BR flipped [D', B', D] Refl Refl
+  , MkRow BL flipped [D', B, D] Refl Refl
+  , MkRow FL flipped [D, F', D'] Refl Refl
+  , MkRow UF flipped [F', L, F] Refl Refl
+  , MkRow UB flipped [B, L', B'] Refl Refl
+  , MkRow DL flipped [D, F, D', L] Refl Refl
+  , MkRow UR flipped [F, U, F', L] Refl Refl
+  , MkRow UL flipped [L, D, F', D'] Refl Refl
   ]
 
 ||| 緑と橙のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 frontRightEdge : List (Row (.edgePositions) (.edgeFlips) 4 FR)
 frontRightEdge =
-  [ MkRow FR Oriented [] Refl Refl
-  , MkRow UF Oriented [R, U', R'] Refl Refl
-  , MkRow UR Flipped [F', U, F] Refl Refl
-  , MkRow UB Oriented [R, U, R'] Refl Refl
-  , MkRow UB Flipped [F', U2, F] Refl Refl
-  , MkRow UL Oriented [R, U2, R'] Refl Refl
-  , MkRow UL Flipped [F', U', F] Refl Refl
-  , MkRow BR Oriented [R2, F2, R2, F2] Refl Refl
-  , MkRow BL Oriented [R2, B2, R2, B2] Refl Refl
-  , MkRow FL Oriented [F2, R', F2, R] Refl Refl
-  , MkRow UF Flipped [U', F', U, F] Refl Refl
-  , MkRow UR Oriented [R', F2, R, F2] Refl Refl
-  , MkRow BR Flipped [F', R', U, R, F] Refl Refl
-  , MkRow BL Flipped [F', L, U', L', F] Refl Refl
-  , MkRow FL Flipped [L', F', U', F, L] Refl Refl
-  , MkRow FR Flipped [R, U', R', F', U2, F] Refl Refl
+  [ MkRow FR oriented [] Refl Refl
+  , MkRow UF oriented [R, U', R'] Refl Refl
+  , MkRow UR flipped [F', U, F] Refl Refl
+  , MkRow UB oriented [R, U, R'] Refl Refl
+  , MkRow UB flipped [F', U2, F] Refl Refl
+  , MkRow UL oriented [R, U2, R'] Refl Refl
+  , MkRow UL flipped [F', U', F] Refl Refl
+  , MkRow BR oriented [R2, F2, R2, F2] Refl Refl
+  , MkRow BL oriented [R2, B2, R2, B2] Refl Refl
+  , MkRow FL oriented [F2, R', F2, R] Refl Refl
+  , MkRow UF flipped [U', F', U, F] Refl Refl
+  , MkRow UR oriented [R', F2, R, F2] Refl Refl
+  , MkRow BR flipped [F', R', U, R, F] Refl Refl
+  , MkRow BL flipped [F', L, U', L', F] Refl Refl
+  , MkRow FL flipped [L', F', U', F, L] Refl Refl
+  , MkRow FR flipped [R, U', R', F', U2, F] Refl Refl
   ]
 
 ||| 青と橙のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 backRightEdge : List (Row (.edgePositions) (.edgeFlips) 5 BR)
 backRightEdge =
-  [ MkRow BR Oriented [] Refl Refl
-  , MkRow UF Oriented [R', U', R] Refl Refl
-  , MkRow UF Flipped [B, U2, B'] Refl Refl
-  , MkRow UR Flipped [B, U', B'] Refl Refl
-  , MkRow UB Oriented [R', U, R] Refl Refl
-  , MkRow UL Oriented [R', U2, R] Refl Refl
-  , MkRow UL Flipped [B, U, B'] Refl Refl
-  , MkRow BL Oriented [L2, B2, L2, B2] Refl Refl
-  , MkRow FL Oriented [B2, L2, B2, L2] Refl Refl
-  , MkRow UR Oriented [R, B2, R', B2] Refl Refl
-  , MkRow UB Flipped [U2, B, U2, B'] Refl Refl
-  , MkRow BL Flipped [R, D, B, D', R'] Refl Refl
-  , MkRow FL Flipped [F, R', U', R, F'] Refl Refl
-  , MkRow BR Flipped [B, U2, B', R', U', R] Refl Refl
+  [ MkRow BR oriented [] Refl Refl
+  , MkRow UF oriented [R', U', R] Refl Refl
+  , MkRow UF flipped [B, U2, B'] Refl Refl
+  , MkRow UR flipped [B, U', B'] Refl Refl
+  , MkRow UB oriented [R', U, R] Refl Refl
+  , MkRow UL oriented [R', U2, R] Refl Refl
+  , MkRow UL flipped [B, U, B'] Refl Refl
+  , MkRow BL oriented [L2, B2, L2, B2] Refl Refl
+  , MkRow FL oriented [B2, L2, B2, L2] Refl Refl
+  , MkRow UR oriented [R, B2, R', B2] Refl Refl
+  , MkRow UB flipped [U2, B, U2, B'] Refl Refl
+  , MkRow BL flipped [R, D, B, D', R'] Refl Refl
+  , MkRow FL flipped [F, R', U', R, F'] Refl Refl
+  , MkRow BR flipped [B, U2, B', R', U', R] Refl Refl
   ]
 
 ||| 青と赤のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 backLeftEdge : List (Row (.edgePositions) (.edgeFlips) 6 BL)
 backLeftEdge =
-  [ MkRow BL Oriented [] Refl Refl
-  , MkRow UF Oriented [L, U, L'] Refl Refl
-  , MkRow UF Flipped [B', U2, B] Refl Refl
-  , MkRow UR Oriented [L, U2, L'] Refl Refl
-  , MkRow UR Flipped [B', U', B] Refl Refl
-  , MkRow UB Oriented [L, U', L'] Refl Refl
-  , MkRow UL Flipped [B', U, B] Refl Refl
-  , MkRow FL Oriented [F', L2, F, L2] Refl Refl
-  , MkRow UB Flipped [B, L2, B', L2] Refl Refl
-  , MkRow UL Oriented [U, L, U', L'] Refl Refl
-  , MkRow FL Flipped [F', D', L, D, F] Refl Refl
-  , MkRow BL Flipped [F', L2, F, L', U, L'] Refl Refl
+  [ MkRow BL oriented [] Refl Refl
+  , MkRow UF oriented [L, U, L'] Refl Refl
+  , MkRow UF flipped [B', U2, B] Refl Refl
+  , MkRow UR oriented [L, U2, L'] Refl Refl
+  , MkRow UR flipped [B', U', B] Refl Refl
+  , MkRow UB oriented [L, U', L'] Refl Refl
+  , MkRow UL flipped [B', U, B] Refl Refl
+  , MkRow FL oriented [F', L2, F, L2] Refl Refl
+  , MkRow UB flipped [B, L2, B', L2] Refl Refl
+  , MkRow UL oriented [U, L, U', L'] Refl Refl
+  , MkRow FL flipped [F', D', L, D, F] Refl Refl
+  , MkRow BL flipped [F', L2, F, L', U, L'] Refl Refl
   ]
 
 ||| 緑と赤のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 frontLeftEdge : List (Row (.edgePositions) (.edgeFlips) 7 FL)
 frontLeftEdge =
-  [ MkRow FL Oriented [] Refl Refl
-  , MkRow UF Oriented [L', U, L] Refl Refl
-  , MkRow UR Oriented [L', U2, L] Refl Refl
-  , MkRow UR Flipped [F, U, F'] Refl Refl
-  , MkRow UB Oriented [L', U', L] Refl Refl
-  , MkRow UB Flipped [F, U2, F'] Refl Refl
-  , MkRow UL Flipped [F, U', F'] Refl Refl
-  , MkRow UF Flipped [F', L, F, L'] Refl Refl
-  , MkRow UL Oriented [L, F', L', F] Refl Refl
-  , MkRow FL Flipped [L', U2, L, F, U, F'] Refl Refl
+  [ MkRow FL oriented [] Refl Refl
+  , MkRow UF oriented [L', U, L] Refl Refl
+  , MkRow UR oriented [L', U2, L] Refl Refl
+  , MkRow UR flipped [F, U, F'] Refl Refl
+  , MkRow UB oriented [L', U', L] Refl Refl
+  , MkRow UB flipped [F, U2, F'] Refl Refl
+  , MkRow UL flipped [F, U', F'] Refl Refl
+  , MkRow UF flipped [F', L, F, L'] Refl Refl
+  , MkRow UL oriented [L, F', L', F] Refl Refl
+  , MkRow FL flipped [L', U2, L, F, U, F'] Refl Refl
   ]
 
 ||| 黄と緑のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upFrontEdge : List (Row (.edgePositions) (.edgeFlips) 8 UF)
 upFrontEdge =
-  [ MkRow UF Oriented [] Refl Refl
-  , MkRow UR Oriented [U] Refl Refl
-  , MkRow UB Oriented [U2] Refl Refl
-  , MkRow UL Oriented [U'] Refl Refl
-  , MkRow UR Flipped [F', L', U2, L, U2, F] Refl Refl
-  , MkRow UB Flipped [F', L', U', L, U, F] Refl Refl
-  , MkRow UL Flipped [F', U2, L', U2, L, F] Refl Refl
-  , MkRow UF Flipped [U, F', U2, L', U2, L, F] Refl Refl
+  [ MkRow UF oriented [] Refl Refl
+  , MkRow UR oriented [U] Refl Refl
+  , MkRow UB oriented [U2] Refl Refl
+  , MkRow UL oriented [U'] Refl Refl
+  , MkRow UR flipped [F', L', U2, L, U2, F] Refl Refl
+  , MkRow UB flipped [F', L', U', L, U, F] Refl Refl
+  , MkRow UL flipped [F', U2, L', U2, L, F] Refl Refl
+  , MkRow UF flipped [U, F', U2, L', U2, L, F] Refl Refl
   ]
 
 ||| 黄と橙のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upRightEdge : List (Row (.edgePositions) (.edgeFlips) 9 UR)
 upRightEdge =
-  [ MkRow UR Oriented [] Refl Refl
-  , MkRow UB Oriented [L', B', U', B, U, L] Refl Refl
-  , MkRow UB Flipped [R, U, B, U', B', R'] Refl Refl
-  , MkRow UL Oriented [B', U2, R', U2, R, B] Refl Refl
-  , MkRow UL Flipped [L', U', B', U, B, L] Refl Refl
-  , MkRow UR Flipped [U, R', U', F', U, F, R] Refl Refl
+  [ MkRow UR oriented [] Refl Refl
+  , MkRow UB oriented [L', B', U', B, U, L] Refl Refl
+  , MkRow UB flipped [R, U, B, U', B', R'] Refl Refl
+  , MkRow UL oriented [B', U2, R', U2, R, B] Refl Refl
+  , MkRow UL flipped [L', U', B', U, B, L] Refl Refl
+  , MkRow UR flipped [U, R', U', F', U, F, R] Refl Refl
   ]
 
 ||| 黄と青のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upBackEdge : List (Row (.edgePositions) (.edgeFlips) 10 UB)
 upBackEdge =
-  [ MkRow UB Oriented [] Refl Refl
-  , MkRow UB Flipped [L, U', F, U', F', U, L', U] Refl Refl
-  , MkRow UL Oriented [F2, U, F2, U, F2, U2, F2, U] Refl Refl
-  , MkRow UL Flipped [B2, L', B, L, B, L', B, L] Refl Refl
+  [ MkRow UB oriented [] Refl Refl
+  , MkRow UB flipped [L, U', F, U', F', U, L', U] Refl Refl
+  , MkRow UL oriented [F2, U, F2, U, F2, U2, F2, U] Refl Refl
+  , MkRow UL flipped [B2, L', B, L, B, L', B, L] Refl Refl
   ]
 
 ||| 黄と赤のエッジピースの表。ほかのエッジピースがどれも aligned のとき、このピースが裏返っていることはないので、
@@ -275,142 +275,142 @@ upBackEdge =
 public export
 upLeftEdge : List (Row (.edgePositions) (.edgeFlips) 11 UL)
 upLeftEdge =
-  [ MkRow UL Oriented [] Refl Refl
+  [ MkRow UL oriented [] Refl Refl
   ]
 
 ||| 白と緑と橙のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downFrontRightCorner : List (Row (.cornerPositions) (.cornerTwists) 12 DFR)
 downFrontRightCorner =
-  [ MkRow DFR Oriented [] Refl Refl
-  , MkRow DRB Oriented [F2, U, B2, U', F2, U, B2, U'] Refl Refl
-  , MkRow DRB TwistedLeft [R, D', L2, D, R', D', L2, D] Refl Refl
-  , MkRow DBL Oriented [B', U2, B, D2, B', U2, B, D2] Refl Refl
-  , MkRow DBL TwistedRight [R, F', L2, F, R', F', L2, F] Refl Refl
-  , MkRow DBL TwistedLeft [F2, U, B', U', F2, U, B, U'] Refl Refl
-  , MkRow DLF Oriented [L', U', L, D', L', U, L, D] Refl Refl
-  , MkRow DLF TwistedRight [F', D, B, D', F, D, B', D'] Refl Refl
-  , MkRow URF TwistedRight [R, B, R', F', R, B', R', F] Refl Refl
-  , MkRow URF TwistedLeft [R', D', L2, D, R, D', L2, D] Refl Refl
-  , MkRow UBR Oriented [R2, D', L2, D, R2, D', L2, D] Refl Refl
-  , MkRow UBR TwistedRight [F', R, B, R', F, R, B', R'] Refl Refl
-  , MkRow UBR TwistedLeft [U', F2, U, B, U', F2, U, B'] Refl Refl
-  , MkRow ULB Oriented [B, U', F2, U, B', U', F2, U] Refl Refl
-  , MkRow ULB TwistedRight [D, R', U, R, D', R', U', R] Refl Refl
-  , MkRow ULB TwistedLeft [F2, U, B, U', F2, U, B', U'] Refl Refl
-  , MkRow UFL Oriented [U, B, U', F2, U, B', U', F2] Refl Refl
-  , MkRow UFL TwistedRight [D, R', U2, R, D', R', U2, R] Refl Refl
-  , MkRow UFL TwistedLeft [R, F', L', F, R', F', L, F] Refl Refl
-  , MkRow DRB TwistedRight [F, D2, F, U, F', D2, F, U', F2] Refl Refl
-  , MkRow DLF TwistedLeft [R', D2, R', U, R, D2, R', U', R2] Refl Refl
-  , MkRow URF Oriented [U2, B, U', F2, U, B', U', F2, U'] Refl Refl
-  , MkRow DFR TwistedRight [D, F', R2, U2, F', D', B, U', L2, F2, U', B'] Refl Refl
-  , MkRow DFR TwistedLeft [B, U, F2, L2, U, B', D, F, U2, R2, F, D'] Refl Refl
+  [ MkRow DFR oriented [] Refl Refl
+  , MkRow DRB oriented [F2, U, B2, U', F2, U, B2, U'] Refl Refl
+  , MkRow DRB twistedLeft [R, D', L2, D, R', D', L2, D] Refl Refl
+  , MkRow DBL oriented [B', U2, B, D2, B', U2, B, D2] Refl Refl
+  , MkRow DBL twistedRight [R, F', L2, F, R', F', L2, F] Refl Refl
+  , MkRow DBL twistedLeft [F2, U, B', U', F2, U, B, U'] Refl Refl
+  , MkRow DLF oriented [L', U', L, D', L', U, L, D] Refl Refl
+  , MkRow DLF twistedRight [F', D, B, D', F, D, B', D'] Refl Refl
+  , MkRow URF twistedRight [R, B, R', F', R, B', R', F] Refl Refl
+  , MkRow URF twistedLeft [R', D', L2, D, R, D', L2, D] Refl Refl
+  , MkRow UBR oriented [R2, D', L2, D, R2, D', L2, D] Refl Refl
+  , MkRow UBR twistedRight [F', R, B, R', F, R, B', R'] Refl Refl
+  , MkRow UBR twistedLeft [U', F2, U, B, U', F2, U, B'] Refl Refl
+  , MkRow ULB oriented [B, U', F2, U, B', U', F2, U] Refl Refl
+  , MkRow ULB twistedRight [D, R', U, R, D', R', U', R] Refl Refl
+  , MkRow ULB twistedLeft [F2, U, B, U', F2, U, B', U'] Refl Refl
+  , MkRow UFL oriented [U, B, U', F2, U, B', U', F2] Refl Refl
+  , MkRow UFL twistedRight [D, R', U2, R, D', R', U2, R] Refl Refl
+  , MkRow UFL twistedLeft [R, F', L', F, R', F', L, F] Refl Refl
+  , MkRow DRB twistedRight [F, D2, F, U, F', D2, F, U', F2] Refl Refl
+  , MkRow DLF twistedLeft [R', D2, R', U, R, D2, R', U', R2] Refl Refl
+  , MkRow URF oriented [U2, B, U', F2, U, B', U', F2, U'] Refl Refl
+  , MkRow DFR twistedRight [D, F', R2, U2, F', D', B, U', L2, F2, U', B'] Refl Refl
+  , MkRow DFR twistedLeft [B, U, F2, L2, U, B', D, F, U2, R2, F, D'] Refl Refl
   ]
 
 ||| 白と橙と青のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downRightBackCorner : List (Row (.cornerPositions) (.cornerTwists) 13 DRB)
 downRightBackCorner =
-  [ MkRow DRB Oriented [] Refl Refl
-  , MkRow DBL Oriented [F', R, F, L', F', R', F, L] Refl Refl
-  , MkRow DBL TwistedLeft [B, R, F', R', B', R, F, R'] Refl Refl
-  , MkRow DLF Oriented [L', U', L, D2, L', U, L, D2] Refl Refl
-  , MkRow DLF TwistedRight [D', R', D, L, D', R, D, L'] Refl Refl
-  , MkRow DLF TwistedLeft [L', B2, L, F, L', B2, L, F'] Refl Refl
-  , MkRow URF Oriented [F', L2, F, R2, F', L2, F, R2] Refl Refl
-  , MkRow URF TwistedRight [D', F, D, B', D', F', D, B] Refl Refl
-  , MkRow URF TwistedLeft [B, R', F', R, B', R', F, R] Refl Refl
-  , MkRow UBR TwistedRight [D2, L', U2, L, D2, L', U2, L] Refl Refl
-  , MkRow UBR TwistedLeft [R', F', R, B, R', F, R, B'] Refl Refl
-  , MkRow ULB Oriented [L, F, L', B2, L, F', L', B2] Refl Refl
-  , MkRow ULB TwistedRight [R2, F', L, F, R2, F', L', F] Refl Refl
-  , MkRow ULB TwistedLeft [F', R, F, L2, F', R', F, L2] Refl Refl
-  , MkRow UFL Oriented [B2, L, F, L', B2, L, F', L'] Refl Refl
-  , MkRow UFL TwistedRight [F, L', B2, L, F', L', B2, L] Refl Refl
-  , MkRow UFL TwistedLeft [U2, F', D2, F, U2, F', D2, F] Refl Refl
-  , MkRow DBL TwistedRight [L2, F, L', B2, L, F', L', B2, L'] Refl Refl
-  , MkRow UBR Oriented [D', R2, D', L, D, R2, D', L', D2] Refl Refl
-  , MkRow DRB TwistedRight [D2, U', L', U', B2, L, U', D2, R', U', F2, R] Refl Refl
-  , MkRow DRB TwistedLeft [R', F2, U, R, D2, U, L', B2, U, L, U, D2] Refl Refl
+  [ MkRow DRB oriented [] Refl Refl
+  , MkRow DBL oriented [F', R, F, L', F', R', F, L] Refl Refl
+  , MkRow DBL twistedLeft [B, R, F', R', B', R, F, R'] Refl Refl
+  , MkRow DLF oriented [L', U', L, D2, L', U, L, D2] Refl Refl
+  , MkRow DLF twistedRight [D', R', D, L, D', R, D, L'] Refl Refl
+  , MkRow DLF twistedLeft [L', B2, L, F, L', B2, L, F'] Refl Refl
+  , MkRow URF oriented [F', L2, F, R2, F', L2, F, R2] Refl Refl
+  , MkRow URF twistedRight [D', F, D, B', D', F', D, B] Refl Refl
+  , MkRow URF twistedLeft [B, R', F', R, B', R', F, R] Refl Refl
+  , MkRow UBR twistedRight [D2, L', U2, L, D2, L', U2, L] Refl Refl
+  , MkRow UBR twistedLeft [R', F', R, B, R', F, R, B'] Refl Refl
+  , MkRow ULB oriented [L, F, L', B2, L, F', L', B2] Refl Refl
+  , MkRow ULB twistedRight [R2, F', L, F, R2, F', L', F] Refl Refl
+  , MkRow ULB twistedLeft [F', R, F, L2, F', R', F, L2] Refl Refl
+  , MkRow UFL oriented [B2, L, F, L', B2, L, F', L'] Refl Refl
+  , MkRow UFL twistedRight [F, L', B2, L, F', L', B2, L] Refl Refl
+  , MkRow UFL twistedLeft [U2, F', D2, F, U2, F', D2, F] Refl Refl
+  , MkRow DBL twistedRight [L2, F, L', B2, L, F', L', B2, L'] Refl Refl
+  , MkRow UBR oriented [D', R2, D', L, D, R2, D', L', D2] Refl Refl
+  , MkRow DRB twistedRight [D2, U', L', U', B2, L, U', D2, R', U', F2, R] Refl Refl
+  , MkRow DRB twistedLeft [R', F2, U, R, D2, U, L', B2, U, L, U, D2] Refl Refl
   ]
 
 ||| 白と青と赤のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downBackLeftCorner : List (Row (.cornerPositions) (.cornerTwists) 14 DBL)
 downBackLeftCorner =
-  [ MkRow DBL Oriented [] Refl Refl
-  , MkRow DLF Oriented [D', L, U', L', D, L, U, L'] Refl Refl
-  , MkRow DLF TwistedLeft [F', R2, F, L', F', R2, F, L] Refl Refl
-  , MkRow URF Oriented [B2, R', F', R, B2, R', F, R] Refl Refl
-  , MkRow URF TwistedRight [L', D', L, U2, L', D, L, U2] Refl Refl
-  , MkRow URF TwistedLeft [L, U2, L', D', L, U2, L', D] Refl Refl
-  , MkRow UBR Oriented [R', F', R, B2, R', F, R, B2] Refl Refl
-  , MkRow UBR TwistedRight [L', F', R2, F, L, F', R2, F] Refl Refl
-  , MkRow UBR TwistedLeft [L, U', L', D', L, U, L', D] Refl Refl
-  , MkRow ULB TwistedRight [L, F, L', B', L, F', L', B] Refl Refl
-  , MkRow ULB TwistedLeft [B', U', B, D', B', U, B, D] Refl Refl
-  , MkRow UFL Oriented [L2, D', R2, D, L2, D', R2, D] Refl Refl
-  , MkRow UFL TwistedRight [B', L, F, L', B, L, F', L'] Refl Refl
-  , MkRow UFL TwistedLeft [R', D2, R, U', R', D2, R, U] Refl Refl
-  , MkRow DLF TwistedRight [F2, U2, F, D2, F', U2, F, D2, F] Refl Refl
-  , MkRow ULB Oriented [D', B2, D', F2, D, B2, D', F2, D2] Refl Refl
-  , MkRow DBL TwistedRight [R', U', L2, F2, U', R, D', L', U2, B2, L', D] Refl Refl
-  , MkRow DBL TwistedLeft [D', L, B2, U2, L, D, R', U, F2, L2, U, R] Refl Refl
+  [ MkRow DBL oriented [] Refl Refl
+  , MkRow DLF oriented [D', L, U', L', D, L, U, L'] Refl Refl
+  , MkRow DLF twistedLeft [F', R2, F, L', F', R2, F, L] Refl Refl
+  , MkRow URF oriented [B2, R', F', R, B2, R', F, R] Refl Refl
+  , MkRow URF twistedRight [L', D', L, U2, L', D, L, U2] Refl Refl
+  , MkRow URF twistedLeft [L, U2, L', D', L, U2, L', D] Refl Refl
+  , MkRow UBR oriented [R', F', R, B2, R', F, R, B2] Refl Refl
+  , MkRow UBR twistedRight [L', F', R2, F, L, F', R2, F] Refl Refl
+  , MkRow UBR twistedLeft [L, U', L', D', L, U, L', D] Refl Refl
+  , MkRow ULB twistedRight [L, F, L', B', L, F', L', B] Refl Refl
+  , MkRow ULB twistedLeft [B', U', B, D', B', U, B, D] Refl Refl
+  , MkRow UFL oriented [L2, D', R2, D, L2, D', R2, D] Refl Refl
+  , MkRow UFL twistedRight [B', L, F, L', B, L, F', L'] Refl Refl
+  , MkRow UFL twistedLeft [R', D2, R, U', R', D2, R, U] Refl Refl
+  , MkRow DLF twistedRight [F2, U2, F, D2, F', U2, F, D2, F] Refl Refl
+  , MkRow ULB oriented [D', B2, D', F2, D, B2, D', F2, D2] Refl Refl
+  , MkRow DBL twistedRight [R', U', L2, F2, U', R, D', L', U2, B2, L', D] Refl Refl
+  , MkRow DBL twistedLeft [D', L, B2, U2, L, D, R', U, F2, L2, U, R] Refl Refl
   ]
 
 ||| 白と赤と緑のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 downLeftFrontCorner : List (Row (.cornerPositions) (.cornerTwists) 15 DLF)
 downLeftFrontCorner =
-  [ MkRow DLF Oriented [] Refl Refl
-  , MkRow URF Oriented [F2, D', B2, D, F2, D', B2, D] Refl Refl
-  , MkRow URF TwistedRight [B, D', B', U2, B, D, B', U2] Refl Refl
-  , MkRow URF TwistedLeft [U', R', D, R, U, R', D', R] Refl Refl
-  , MkRow UBR Oriented [F, L', B, L, F', L', B', L] Refl Refl
-  , MkRow UBR TwistedRight [B, D', B', U', B, D, B', U] Refl Refl
-  , MkRow UBR TwistedLeft [R', D, R, U, R', D', R, U'] Refl Refl
-  , MkRow ULB Oriented [L2, F', R2, F, L2, F', R2, F] Refl Refl
-  , MkRow ULB TwistedRight [D', B, D, F2, D', B', D, F2] Refl Refl
-  , MkRow ULB TwistedLeft [F, L', B', L, F', L', B, L] Refl Refl
-  , MkRow UFL TwistedRight [L, F', R2, F, L', F', R2, F] Refl Refl
-  , MkRow UFL TwistedLeft [L', B', L, F, L', B, L, F'] Refl Refl
-  , MkRow UFL Oriented [D', L2, D', R, D, L2, D', R', D2] Refl Refl
-  , MkRow DLF TwistedRight [R', B', L, F', D2, R2, F', L', B, R', U2, F2] Refl Refl
-  , MkRow DLF TwistedLeft [F2, U2, R, B', L, F, R2, D2, F, L', B, R] Refl Refl
+  [ MkRow DLF oriented [] Refl Refl
+  , MkRow URF oriented [F2, D', B2, D, F2, D', B2, D] Refl Refl
+  , MkRow URF twistedRight [B, D', B', U2, B, D, B', U2] Refl Refl
+  , MkRow URF twistedLeft [U', R', D, R, U, R', D', R] Refl Refl
+  , MkRow UBR oriented [F, L', B, L, F', L', B', L] Refl Refl
+  , MkRow UBR twistedRight [B, D', B', U', B, D, B', U] Refl Refl
+  , MkRow UBR twistedLeft [R', D, R, U, R', D', R, U'] Refl Refl
+  , MkRow ULB oriented [L2, F', R2, F, L2, F', R2, F] Refl Refl
+  , MkRow ULB twistedRight [D', B, D, F2, D', B', D, F2] Refl Refl
+  , MkRow ULB twistedLeft [F, L', B', L, F', L', B, L] Refl Refl
+  , MkRow UFL twistedRight [L, F', R2, F, L', F', R2, F] Refl Refl
+  , MkRow UFL twistedLeft [L', B', L, F, L', B, L, F'] Refl Refl
+  , MkRow UFL oriented [D', L2, D', R, D, L2, D', R', D2] Refl Refl
+  , MkRow DLF twistedRight [R', B', L, F', D2, R2, F', L', B, R', U2, F2] Refl Refl
+  , MkRow DLF twistedLeft [F2, U2, R, B', L, F, R2, D2, F, L', B, R] Refl Refl
   ]
 
 ||| 黄と橙と緑のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upRightFrontCorner : List (Row (.cornerPositions) (.cornerTwists) 16 URF)
 upRightFrontCorner =
-  [ MkRow URF Oriented [] Refl Refl
-  , MkRow UBR Oriented [B', R', F', R, B, R', F, R] Refl Refl
-  , MkRow UBR TwistedRight [R', F', L', F, R, F', L, F] Refl Refl
-  , MkRow ULB TwistedRight [R', F', R, B', R', F, R, B] Refl Refl
-  , MkRow ULB TwistedLeft [F, R, F', L, F, R', F', L'] Refl Refl
-  , MkRow UFL Oriented [F', L', F, R', F', L, F, R] Refl Refl
-  , MkRow UFL TwistedLeft [F, U', B', U, F', U', B, U] Refl Refl
-  , MkRow UBR TwistedLeft [F', U2, F', D', F, U2, F', D, F2] Refl Refl
-  , MkRow ULB Oriented [F2, L2, F', R', F, L2, F', R, F'] Refl Refl
-  , MkRow UFL TwistedRight [L2, D', L, U2, L', D, L, U2, L] Refl Refl
-  , MkRow URF TwistedRight [U2, B, R', D2, R, B', U2, B, R', D2, R, B'] Refl Refl
-  , MkRow URF TwistedLeft [B, R', D2, R, B', U2, B, R', D2, R, B', U2] Refl Refl
+  [ MkRow URF oriented [] Refl Refl
+  , MkRow UBR oriented [B', R', F', R, B, R', F, R] Refl Refl
+  , MkRow UBR twistedRight [R', F', L', F, R, F', L, F] Refl Refl
+  , MkRow ULB twistedRight [R', F', R, B', R', F, R, B] Refl Refl
+  , MkRow ULB twistedLeft [F, R, F', L, F, R', F', L'] Refl Refl
+  , MkRow UFL oriented [F', L', F, R', F', L, F, R] Refl Refl
+  , MkRow UFL twistedLeft [F, U', B', U, F', U', B, U] Refl Refl
+  , MkRow UBR twistedLeft [F', U2, F', D', F, U2, F', D, F2] Refl Refl
+  , MkRow ULB oriented [F2, L2, F', R', F, L2, F', R, F'] Refl Refl
+  , MkRow UFL twistedRight [L2, D', L, U2, L', D, L, U2, L] Refl Refl
+  , MkRow URF twistedRight [U2, B, R', D2, R, B', U2, B, R', D2, R, B'] Refl Refl
+  , MkRow URF twistedLeft [B, R', D2, R, B', U2, B, R', D2, R, B', U2] Refl Refl
   ]
 
 ||| 黄と青と橙のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export
 upBackRightCorner : List (Row (.cornerPositions) (.cornerTwists) 17 UBR)
 upBackRightCorner =
-  [ MkRow UBR Oriented [] Refl Refl
-  , MkRow ULB Oriented [F, R', F', L, F, R, F', L'] Refl Refl
-  , MkRow ULB TwistedRight [L, F, L', B, L, F', L', B'] Refl Refl
-  , MkRow UFL TwistedRight [B, L, F, L', B', L, F', L'] Refl Refl
-  , MkRow UFL TwistedLeft [B, U', F', U, B', U', F, U] Refl Refl
-  , MkRow ULB TwistedLeft [R, B2, R, F2, R', B2, R, F2, R2] Refl Refl
-  , MkRow UFL Oriented [R2, F2, R', B2, R, F2, R', B2, R'] Refl Refl
-  , MkRow UBR TwistedRight [F', R, D2, R', F, U2, F', R, D2, R', F, U2] Refl Refl
-  , MkRow UBR TwistedLeft [U2, F', R, D2, R', F, U2, F', R, D2, R', F] Refl Refl
+  [ MkRow UBR oriented [] Refl Refl
+  , MkRow ULB oriented [F, R', F', L, F, R, F', L'] Refl Refl
+  , MkRow ULB twistedRight [L, F, L', B, L, F', L', B'] Refl Refl
+  , MkRow UFL twistedRight [B, L, F, L', B', L, F', L'] Refl Refl
+  , MkRow UFL twistedLeft [B, U', F', U, B', U', F, U] Refl Refl
+  , MkRow ULB twistedLeft [R, B2, R, F2, R', B2, R, F2, R2] Refl Refl
+  , MkRow UFL oriented [R2, F2, R', B2, R, F2, R', B2, R'] Refl Refl
+  , MkRow UBR twistedRight [F', R, D2, R', F, U2, F', R, D2, R', F, U2] Refl Refl
+  , MkRow UBR twistedLeft [U2, F', R, D2, R', F, U2, F', R, D2, R', F] Refl Refl
   ]
 
 ||| 黄と赤と青のコーナーピースの表。このピースが取りうる位置とひねりの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる。
@@ -418,9 +418,9 @@ upBackRightCorner =
 public export
 upLeftBackCorner : List (Row (.cornerPositions) (.cornerTwists) 18 ULB)
 upLeftBackCorner =
-  [ MkRow ULB Oriented [] Refl Refl
-  , MkRow ULB TwistedRight [B', U2, B', L, D2, L', B, U2, B', L, D2, L', B2] Refl Refl
-  , MkRow ULB TwistedLeft [B2, L, D2, L', B, U2, B', L, D2, L', B, U2, B] Refl Refl
+  [ MkRow ULB oriented [] Refl Refl
+  , MkRow ULB twistedRight [B', U2, B', L, D2, L', B, U2, B', L, D2, L', B2] Refl Refl
+  , MkRow ULB twistedLeft [B2, L, D2, L', B, U2, B', L, D2, L', B, U2, B] Refl Refl
   ]
 
 ||| 黄と緑と赤のコーナーピースの表。ほかのコーナーピースがどれも aligned のとき、このピースがひねられていることはないので、
@@ -428,5 +428,5 @@ upLeftBackCorner =
 public export
 upFrontLeftCorner : List (Row (.cornerPositions) (.cornerTwists) 19 UFL)
 upFrontLeftCorner =
-  [ MkRow UFL Oriented [] Refl Refl
+  [ MkRow UFL oriented [] Refl Refl
   ]
