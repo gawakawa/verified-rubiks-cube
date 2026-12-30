@@ -17,7 +17,7 @@ A Rubik's cube solver with a proof of total correctness.
 
 Open https://gawakawa.github.io/verified-rubiks-cube/.
 
-- Drag a face to turn it. Drag outside the cube to rotate the view.
+- Tap a face to turn it clockwise. Drag to rotate the view.
 - Scramble turns the cube 20 times at random. Solve plays the solver's moves one by one.
 
 The page keeps only the current state of the cube, not the moves, so the solver solves from that state alone.
