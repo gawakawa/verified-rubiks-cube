@@ -97,19 +97,6 @@ turnAllKeepsWellFormed (move :: moves) wellFormed = turnAllKeepsWellFormed moves
 -- 条件からわかること
 ------------------------------------------------------------
 
-||| 1 つを除いてどの項も 0 なら、総和は残りの 1 項に等しい
-sumIsLastTerm : {m : Nat} -> (xs : Vect k (Cyclic (S m))) -> (last : Fin k) ->
-                ((other : Fin k) -> Not (other = last) -> index other xs = 0) -> addAll xs = index last xs
-sumIsLastTerm (x :: xs) FZ zeros = trans (cong (add x) (allZero xs (\i => zeros (FS i) absurd))) cyclicGroup.rightNeutral
-  where
-    ||| どの項も 0 なら、総和は 0 である
-    allZero : (ys : Vect j (Cyclic (S m))) -> ((i : Fin j) -> index i ys = 0) -> addAll ys = 0
-    allZero []        _     = Refl
-    allZero (y :: ys) every = rewrite the (y = 0) (every FZ) in allZero ys (\i => every (FS i))
-sumIsLastTerm (x :: xs) (FS last) zeros =
-  rewrite the (x = 0) (zeros FZ absurd) in
-  sumIsLastTerm xs last (\i, differs => zeros (FS i) (\same => differs (injective same)))
-
 ||| 面を回して、ほかのエッジピースをすべて aligned にしたとき、最後の 1 個のエッジピースだけが裏返っていることはない
 export
 lastEdgeIsNotFlipped :
@@ -118,7 +105,7 @@ lastEdgeIsNotFlipped :
     Aligned (turnAll moves config).edgePositions (turnAll moves config).edgeFlips other) ->
   Not (index last (turnAll moves config).edgeFlips = Configuration.flipped)
 lastEdgeIsNotFlipped moves wellFormed last others flipped =
-  let sum   = sumIsLastTerm (turnAll moves config).edgeFlips last (\i, differs => cong snd (others i differs))
+  let sum   = sumIsSingleTerm (turnAll moves config).edgeFlips last (\i, differs => cong snd (others i differs))
   in absurd (trans (sym (flipsSumToZero (turnAllKeepsWellFormed moves wellFormed))) (trans sum flipped))
 
 ||| 面を回して、ほかのコーナーピースをすべて aligned にしたとき、最後の 1 個のコーナーピースだけがひねられていることはない
@@ -130,7 +117,7 @@ lastCornerIsNotTwisted :
   Not (Either (index last (turnAll moves config).cornerTwists = Configuration.twistedRight)
               (index last (turnAll moves config).cornerTwists = Configuration.twistedLeft))
 lastCornerIsNotTwisted moves wellFormed last others twisted =
-  let sum   = sumIsLastTerm (turnAll moves config).cornerTwists last (\i, differs => cong snd (others i differs))
+  let sum   = sumIsSingleTerm (turnAll moves config).cornerTwists last (\i, differs => cong snd (others i differs))
       zero  = trans (sym (twistsSumToZero (turnAllKeepsWellFormed moves wellFormed))) sum
   in case twisted of
        Left right => absurd (trans zero right)
@@ -142,46 +129,11 @@ positionOf : Configuration -> Either (Fin Configuration.edgeCount) (Fin Configur
              Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)
 positionOf config = bimap (\edge => index edge config.edgePositions.images) (\corner => index corner config.cornerPositions.images)
 
-||| i と j を入れ替え、ほかの元を動かさない写像による像
-swapAt : (i, j, k : Fin n) -> Fin n
-swapAt i j k = case decEq k i of
-  Yes _ => j
-  No _  => case decEq k j of
-    Yes _ => i
-    No _  => k
-
-||| 異なる 2 つの元 i と j の入れ替えが奇置換であること
-OddSwap : {n : Nat} -> (i, j : Fin n) -> Type
-OddSwap i j = Not (i = j) -> cast {to = Cyclic 2} (multiplyPairs Permutation.pairSign (tabulate (swapAt i j))) = 1
-
-||| 異なる 2 つの元 i と j の入れ替えが奇置換であるかは決定可能である
-isOddSwap : {n : Nat} -> (i, j : Fin n) -> Dec (OddSwap i j)
-isOddSwap i j = implies (negateDec (decEq i j)) (decEq _ _)
-
 ||| 恒等置換は偶置換である
 fixedIsEven : {n : Nat} -> (p : Permutation n) -> ((k : Fin n) -> index k p.images = k) -> parity p = 0
 fixedIsEven p fixed =
   trans (cong parity (samePermutation p identity (vectorExtensionality _ _ (\k => trans (fixed k) (sym (indexRange k))))))
         (cong cast (signIdentity n))
-
-||| 2 つの元だけを入れ替える置換は奇置換である
-swapIsOdd : {n : Nat} -> (p : Permutation n) -> (i, j : Fin n) -> OddSwap i j -> Not (i = j) ->
-            index i p.images = j -> index j p.images = i ->
-            ((k : Fin n) -> Not (k = i) -> Not (k = j) -> index k p.images = k) -> parity p = 1
-swapIsOdd p i j odd differs toJ toI fixed =
-  trans (cong (\xs => cast {to = Cyclic 2} (multiplyPairs pairSign xs)) (vectorExtensionality _ _ same)) (odd differs)
-  where
-    ||| どの元の像も、i と j の入れ替えによる像に等しい
-    image : (k : Fin n) -> index k p.images = swapAt i j k
-    image k with (decEq k i)
-      _ | Yes first = rewrite first in toJ
-      _ | No notI with (decEq k j)
-        _ | Yes second = rewrite second in toI
-        _ | No notJ    = fixed k notI notJ
-
-    ||| p による k の像は、i と j の入れ替えによる像を順に並べたものの k 番目に等しい
-    same : (k : Fin n) -> index k p.images = index k (tabulate (swapAt i j))
-    same k = trans (image k) (sym (indexTabulate (swapAt i j) k))
 
 ||| 面を回して、ほかのピースをすべて solved での位置に戻したとき、最後の 2 個のピースだけが入れ替わっていることはない
 export

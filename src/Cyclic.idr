@@ -165,3 +165,22 @@ addAllZip : {n : Nat} -> (xs, ys : Vect k (Cyclic (S n))) ->
 addAllZip []        []        = Refl
 addAllZip (x :: xs) (y :: ys) =
   rewrite addAllZip xs ys in irrelevantEq (lemma1324 cyclicGroup.csgrp)
+
+||| 0 でない項が 1 つしかなければ、総和はその項に等しい。
+||| たとえば、4 つの項 0、0、2、0 の総和は 2 である
+export
+sumIsSingleTerm :
+  {m : Nat} -> (terms : Vect k (Cyclic (S m))) -> (i : Fin k) ->
+  ((other : Fin k) ->           -- どの番号 other についても、
+    Not (other = i) ->          -- other が i でないなら、
+    index other terms = 0) ->   -- other 番目の項は 0 である
+  addAll terms = index i terms  -- このとき、総和は i 番目の項に等しい
+sumIsSingleTerm (x :: xs) FZ zeros = trans (cong (add x) (allZero xs (\i => zeros (FS i) absurd))) cyclicGroup.rightNeutral
+  where
+    ||| どの項も 0 なら、総和は 0 である
+    allZero : (ys : Vect j (Cyclic (S m))) -> ((i : Fin j) -> index i ys = 0) -> addAll ys = 0
+    allZero []        _     = Refl
+    allZero (y :: ys) every = rewrite the (y = 0) (every FZ) in allZero ys (\i => every (FS i))
+sumIsSingleTerm (x :: xs) (FS i) zeros =
+  rewrite the (x = 0) (zeros FZ absurd) in
+  sumIsSingleTerm xs i (\other, differs => zeros (FS other) (\same => differs (injective same)))

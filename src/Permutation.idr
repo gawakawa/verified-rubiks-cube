@@ -391,3 +391,46 @@ export
 parityIsHomomorphism : (p, q : Permutation n) -> parity (compose p q) = add (parity p) (parity q)
 parityIsHomomorphism p q =
   trans (cong cast (signIsHomomorphism p q)) (castIsHomomorphism (sign p) (sign q))
+
+------------------------------------------------------------
+-- 2 つの元の入れ替え
+------------------------------------------------------------
+
+||| i と j を入れ替え、ほかの元を動かさない写像による像
+public export
+swapAt : (i, j, k : Fin n) -> Fin n
+swapAt i j k = case decEq k i of
+  Yes _ => j
+  No _  => case decEq k j of
+    Yes _ => i
+    No _  => k
+
+||| 異なる 2 つの元 i と j の入れ替えが奇置換であること
+public export
+OddSwap : {n : Nat} -> (i, j : Fin n) -> Type
+OddSwap i j = Not (i = j) -> cast {to = Cyclic 2} (multiplyPairs Permutation.pairSign (tabulate (swapAt i j))) = 1
+
+||| 異なる 2 つの元 i と j の入れ替えが奇置換であるかは決定可能である
+public export
+isOddSwap : {n : Nat} -> (i, j : Fin n) -> Dec (OddSwap i j)
+isOddSwap i j = implies (negateDec (decEq i j)) (decEq _ _)
+
+||| 2 つの元だけを入れ替える置換は奇置換である
+export
+swapIsOdd : {n : Nat} -> (p : Permutation n) -> (i, j : Fin n) -> OddSwap i j -> Not (i = j) ->
+            index i p.images = j -> index j p.images = i ->
+            ((k : Fin n) -> Not (k = i) -> Not (k = j) -> index k p.images = k) -> parity p = 1
+swapIsOdd p i j odd differs toJ toI fixed =
+  trans (cong (\xs => cast {to = Cyclic 2} (multiplyPairs pairSign xs)) (vectorExtensionality _ _ same)) (odd differs)
+  where
+    ||| どの元の像も、i と j の入れ替えによる像に等しい
+    image : (k : Fin n) -> index k p.images = swapAt i j k
+    image k with (decEq k i)
+      _ | Yes first = rewrite first in toJ
+      _ | No notI with (decEq k j)
+        _ | Yes second = rewrite second in toI
+        _ | No notJ    = fixed k notI notJ
+
+    ||| p による k の像は、i と j の入れ替えによる像を順に並べたものの k 番目に等しい
+    same : (k : Fin n) -> index k p.images = index k (tabulate (swapAt i j))
+    same k = trans (image k) (sym (indexTabulate (swapAt i j) k))
