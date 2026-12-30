@@ -108,7 +108,8 @@ ulIsNotFlipped :
   index (cast UL) config.edgeFlips = 0                                           -- UL は裏返っていない
 ulIsNotFlipped config wellFormed before = lastEdgeIsNotFlipped wellFormed (cast UL) (\other, differs =>
   cong snd (before other
-    (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast UL))) (isLT (finToNat i) 11))) Refl other differs)))
+    (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast UL)))
+      (isLT (finToNat i) (finToNat {n = Configuration.edgeCount} (cast UL))))) Refl other differs)))
 
 ||| ほかのコーナーピースがどれも aligned なら、UFL はひねられていない
 uflIsNotTwisted :
@@ -117,7 +118,8 @@ uflIsNotTwisted :
   index (cast UFL) config.cornerTwists = 0                                            -- UFL はひねられていない
 uflIsNotTwisted config wellFormed before = lastCornerIsNotTwisted wellFormed (cast UFL) (\other, differs =>
   cong snd (before other
-    (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast UFL))) (isLT (finToNat i) 7))) Refl other differs)))
+    (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast UFL)))
+      (isLT (finToNat i) (finToNat {n = Configuration.cornerCount} (cast UFL))))) Refl other differs)))
 
 ||| ULB と UFL のほかのピースがどれも aligned なら、ULB は UFL の位置にはない
 ulbIsNotAtUFL :
@@ -128,19 +130,23 @@ ulbIsNotAtUFL :
 ulbIsNotAtUFL config wellFormed edges before atUFL =
   let edgesHome = fst (allAlignedImpliesIdentity config.edgePositions config.edgeFlips
                         (\edge => edges edge (elemSmallerThanBound edge)))
-      elsewhere = isElsewhere {n = 6} config.cornerPositions config.cornerTwists (cast UFL) before
-                    (fromYes (negateDec (isLT 7 6)) Refl)
+      elsewhere = isElsewhere config.cornerPositions config.cornerTwists (cast UFL) before
+                    (fromYes (negateDec (isBeforeULB (cast UFL))) Refl)
       0 apart : Not (index (cast UFL) config.cornerPositions.images = cast UFL)
       apart = \home => absurd (inj (\i => index i config.cornerPositions.images) @{indexInjective config.cornerPositions}
                 {x = cast ULB, y = cast UFL} (trans atUFL (sym home)))
       0 atULB : (index (cast UFL) config.cornerPositions.images = cast ULB)
-      atULB = fromYes (finiteDecAll (\i => implies (negateDec (isLT (finToNat i) 6))
+      atULB = fromYes (finiteDecAll (\i => implies (negateDec (isBeforeULB i))
                 (implies (negateDec (decEq i (cast UFL))) (decEq i (cast ULB))))) Refl _ elsewhere apart
   in void (lastTwoCornersAreNotSwapped wellFormed edgesHome (cast ULB) (cast UFL) (\case Refl impossible)
        (\other, notULB, notUFL => cong fst (before other
          (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast ULB)))
-           (implies (negateDec (decEq i (cast UFL))) (isLT (finToNat i) 6)))) Refl other notULB notUFL)))
+           (implies (negateDec (decEq i (cast UFL))) (isBeforeULB i)))) Refl other notULB notUFL)))
        (atUFL, atULB))
+  where
+    ||| 番号順で ULB より前のコーナーピースであるかは決定可能である
+    isBeforeULB : (i : Fin Configuration.cornerCount) -> Dec (LT (finToNat i) (finToNat {n = Configuration.cornerCount} (cast ULB)))
+    isBeforeULB i = isLT _ _
 
 ------------------------------------------------------------
 -- 4. 次の 1 個を aligned にする
