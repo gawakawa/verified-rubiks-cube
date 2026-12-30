@@ -3,7 +3,9 @@ package verified-rubiks-cube
 sourcedir = "src"
 depends = contrib
         , algebra
-modules = Configuration
+modules = Cyclic
+        , Permutation
+        , Configuration
         , WellFormed
         , RubiksCube
         , Preservation
