@@ -10,5 +10,5 @@ record RubiksCube where
   constructor MkRubiksCube
   ||| 20 個のピースの位置と、裏返りやひねり
   config       : Configuration
-  ||| config が WellFormed を満たす証明
+  ||| Configuration が WellFormed を満たす証明
   0 wellFormed : WellFormed config
