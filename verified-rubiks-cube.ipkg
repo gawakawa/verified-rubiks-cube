@@ -1,0 +1,18 @@
+package verified-rubiks-cube
+
+sourcedir = "src"
+depends = contrib
+        , algebra
+modules = Cyclic
+        , Decidability
+        , Permutation
+        , Configuration
+        , WellFormed
+        , Solvable
+        , MoveTable
+        , Progress
+        , WellFormedIffSolvable
+        , RubiksCube
+        , Solve
+main = Main
+executable = verified-rubiks-cube

@@ -7,6 +7,10 @@
       url = "github:cachix/git-hooks.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    idris2-algebra = {
+      url = "github:stefan-hoeck/idris2-algebra";
+      flake = false;
+    };
   };
 
   outputs =
