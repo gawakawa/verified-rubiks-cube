@@ -226,7 +226,7 @@ solveButton.addEventListener("click", async () => {
     status.textContent = `Move ${i + 1} / ${moves.length}: ${move}`;
     await playMove(move);
   }
-  status.textContent = `Solved in ${moves.length} moves`;
+  status.textContent = `Solved in ${moves.length} ${moves.length === 1 ? "move" : "moves"}`;
   solving = false;
   updateButtons();
 });
