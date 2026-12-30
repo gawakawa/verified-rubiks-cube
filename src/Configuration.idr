@@ -282,6 +282,7 @@ turnAll moves config = foldl (flip turn) config moves
 ------------------------------------------------------------
 
 ||| どのピースも aligned なら、位置の置換は恒等置換で、裏返りやひねりはどれも 0 である
+export
 allAlignedImpliesIdentity : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) ->
                             ((i : Fin n) -> Aligned positions turns i) ->
                             (positions = Permutation.identity, turns = replicate n 0)

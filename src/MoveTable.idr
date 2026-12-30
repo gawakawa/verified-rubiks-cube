@@ -1,64 +1,103 @@
 module MoveTable
 
 import public Configuration
-import public Data.List
-import public Data.List.Quantifiers
+import Data.Nat
 
 %default total
 
-||| エッジピースを aligned にしていく順番。12 個のエッジピースを、すべてのコーナーピースより先に aligned にする
-public export
-edgeOrder : List EdgePiece
-edgeOrder = [DF, DR, DB, DL, FR, BR, BL, FL, UF, UR, UB, UL]
+------------------------------------------------------------
+-- 先頭から n 個のピースが aligned であること
+------------------------------------------------------------
 
-||| コーナーピースを aligned にしていく順番。12 個のエッジピースをすべて aligned にしてから始める
+||| 番号順で先頭から n 個のエッジピースが aligned であること
 public export
-cornerOrder : List CornerPiece
-cornerOrder = [DFR, DRB, DBL, DLF, URF, UBR, ULB, UFL]
+EdgesAlignedUpTo : Nat -> Configuration -> Type
+EdgesAlignedUpTo n config =
+  (i : Fin Configuration.edgeCount) -> LT (finToNat i) n -> Aligned config.edgePositions config.edgeFlips i
 
-||| 先頭から n 個のピースが aligned である
-public export
-AlignedUpTo : Nat -> Configuration -> Type
-AlignedUpTo n config =
-  ( All (Aligned config.edgePositions config.edgeFlips)
-        (map Prelude.cast (take n MoveTable.edgeOrder))
-  , All (Aligned config.cornerPositions config.cornerTwists)
-        (map Prelude.cast (take (minus n Configuration.edgeCount) MoveTable.cornerOrder)) )
-
-||| 先頭から n 個のピースが aligned であるかは決定可能である
+||| 番号順で先頭から n 個のエッジピースが aligned であるかは決定可能である
 export
-isAlignedUpTo : (n : Nat) -> (config : Configuration) -> Dec (AlignedUpTo n config)
-isAlignedUpTo n config =
-  case ( all (\i => decEq (index i config.edgePositions.images, index i config.edgeFlips) (i, 0)) (map cast (take n edgeOrder))
-       , all (\i => decEq (index i config.cornerPositions.images, index i config.cornerTwists) (i, 0))
-             (map cast (take (minus n edgeCount) cornerOrder)) ) of
-    (Yes edges, Yes corners) => Yes (edges, corners)
-    (No differs, _)          => No (\aligned => differs (fst aligned))
-    (_, No differs)          => No (\aligned => differs (snd aligned))
+areEdgesAlignedUpTo : (n : Nat) -> (config : Configuration) -> Dec (EdgesAlignedUpTo n config)
+areEdgesAlignedUpTo n config = finiteDecAll (\i =>
+  implies (isLT (finToNat i) n) (decEq (index i config.edgePositions.images, index i config.edgeFlips) (i, 0)))
 
-||| 回転の表の 1 行。ピースがどの位置で、どう裏返ったりひねられたりしているときに、どの回転で aligned になるかを表す。
-||| たとえば、DF の表にある次の行は、DF が FR の位置で裏返っているとき、F を回すと aligned になることを表す。
-|||
-|||     MkRow FR flipped [F] Refl Refl
-|||
-||| 2 つの Refl は、この回転でピースが aligned になることと、先に aligned にしたピースが aligned のままであることの証明である
+||| 番号順で先頭から n 個のコーナーピースが aligned であること
 public export
-record Row {n, m : Nat} {0 piece : Type} {auto number : Cast piece (Fin n)}
-           (positions : Configuration -> Permutation n) (turns : Configuration -> Vect n (Cyclic (S m)))
-           (count : Nat) (goal : piece) where
-  constructor MkRow
-  position : piece
-  turned   : Cyclic (S m)
-  moves    : List Move
-  ||| この回転を行うと、ピースは aligned になる
-  0 solves : ( index (cast position) (positions (turnAll moves Configuration.solved)).images
-             , Cyclic.add turned (index (cast position) (turns (turnAll moves Configuration.solved))) ) = (cast goal, 0)
-  ||| この回転を行っても、先に aligned にしたピースは aligned のままである
-  0 keeps  : isYes (isAlignedUpTo count (turnAll moves Configuration.solved)) = True
+CornersAlignedUpTo : Nat -> Configuration -> Type
+CornersAlignedUpTo n config =
+  (i : Fin Configuration.cornerCount) -> LT (finToNat i) n -> Aligned config.cornerPositions config.cornerTwists i
+
+||| 番号順で先頭から n 個のコーナーピースが aligned であるかは決定可能である
+export
+areCornersAlignedUpTo : (n : Nat) -> (config : Configuration) -> Dec (CornersAlignedUpTo n config)
+areCornersAlignedUpTo n config = finiteDecAll (\i =>
+  implies (isLT (finToNat i) n) (decEq (index i config.cornerPositions.images, index i config.cornerTwists) (i, 0)))
+
+------------------------------------------------------------
+-- 表の行
+------------------------------------------------------------
+
+||| 回転の列を行うと、エッジピースの位置と裏返りがどう変わるか。
+||| たとえば、FR の位置で裏返っているエッジピースは、F を回すと、DF の位置に移り、裏返っていない
+public export
+turnEdge : List Move -> (Fin Configuration.edgeCount, EdgeFlip) -> (Fin Configuration.edgeCount, EdgeFlip)
+turnEdge moves (position, flip) =
+  ( index position (turnAll moves Configuration.solved).edgePositions.images
+  , Cyclic.add flip (index position (turnAll moves Configuration.solved).edgeFlips) )
+
+||| 回転の列を行うと、コーナーピースの位置とひねりがどう変わるか。
+||| たとえば、DFR の位置で右にひねられているコーナーピースは、R を回すと、URF の位置に移り、ひねられていない
+public export
+turnCorner : List Move -> (Fin Configuration.cornerCount, CornerTwist) -> (Fin Configuration.cornerCount, CornerTwist)
+turnCorner moves (position, twist) =
+  ( index position (turnAll moves Configuration.solved).cornerPositions.images
+  , Cyclic.add twist (index position (turnAll moves Configuration.solved).cornerTwists) )
+
+namespace Edge
+  ||| エッジピースの表の 1 行。エッジピースがどの位置にあり、裏返っているかどうかによって、どの回転で aligned になるかを表す。
+  ||| たとえば、DF の表にある次の行は、DF が FR の位置で裏返っているとき、F を回すと aligned になることを表す。
+  |||
+  |||     MkRow FR flipped [F] Refl Refl
+  |||
+  ||| 2 つの Refl は、この回転でピースが aligned になることと、先に aligned にしたピースが aligned のままであることの証明である
+  public export
+  record EdgeRow (edge : Fin Configuration.edgeCount) where
+    constructor MkRow
+    position : EdgePiece
+    flip     : EdgeFlip
+    moves    : List Move
+    ||| この回転を行うと、エッジピースは aligned になる
+    0 solves : turnEdge moves (cast position, flip) = (edge, 0)
+    ||| この回転を行っても、先に aligned にしたエッジピースは aligned のままである
+    0 keeps  : isYes (areEdgesAlignedUpTo (finToNat edge) (turnAll moves Configuration.solved)) = True
+
+namespace Corner
+  ||| コーナーピースの表の 1 行。コーナーピースがどの位置にあり、どうひねられているかによって、どの回転で aligned になるかを表す。
+  ||| たとえば、DFR の表にある次の行は、DFR が DRB の位置で左にひねられているとき、
+  ||| R、D'、L2、D、R'、D'、L2、D を順に回すと aligned になることを表す。
+  |||
+  |||     MkRow DRB twistedLeft [R, D', L2, D, R', D', L2, D] Refl Refl
+  |||
+  ||| 2 つの Refl は、この回転でピースが aligned になることと、先に aligned にしたピースが aligned のままであることの証明である
+  public export
+  record CornerRow (corner : Fin Configuration.cornerCount) where
+    constructor MkRow
+    position : CornerPiece
+    twist    : CornerTwist
+    moves    : List Move
+    ||| この回転を行うと、コーナーピースは aligned になる
+    0 solves : turnCorner moves (cast position, twist) = (corner, 0)
+    ||| この回転を行っても、すべてのエッジピースと、先に aligned にしたコーナーピースは aligned のままである
+    0 keeps  : ( isYes (areEdgesAlignedUpTo Configuration.edgeCount (turnAll moves Configuration.solved))
+               , isYes (areCornersAlignedUpTo (finToNat corner) (turnAll moves Configuration.solved)) ) = (True, True)
+
+------------------------------------------------------------
+-- エッジピースの表
+------------------------------------------------------------
 
 ||| DF を aligned にする回転の表
 public export
-tableDF : List (Row (.edgePositions) (.edgeFlips) 0 DF)
+tableDF : List (EdgeRow (cast DF))
 tableDF =
   [ MkRow DF oriented [] Refl Refl
   , MkRow DR oriented [D'] Refl Refl
@@ -88,7 +127,7 @@ tableDF =
 
 ||| DR を aligned にする回転の表
 public export
-tableDR : List (Row (.edgePositions) (.edgeFlips) 1 DR)
+tableDR : List (EdgeRow (cast DR))
 tableDR =
   [ MkRow DR oriented [] Refl Refl
   , MkRow FR oriented [R'] Refl Refl
@@ -116,7 +155,7 @@ tableDR =
 
 ||| DB を aligned にする回転の表
 public export
-tableDB : List (Row (.edgePositions) (.edgeFlips) 2 DB)
+tableDB : List (EdgeRow (cast DB))
 tableDB =
   [ MkRow DB oriented [] Refl Refl
   , MkRow BR flipped [B'] Refl Refl
@@ -142,7 +181,7 @@ tableDB =
 
 ||| DL を aligned にする回転の表
 public export
-tableDL : List (Row (.edgePositions) (.edgeFlips) 3 DL)
+tableDL : List (EdgeRow (cast DL))
 tableDL =
   [ MkRow DL oriented [] Refl Refl
   , MkRow BL oriented [L'] Refl Refl
@@ -166,7 +205,7 @@ tableDL =
 
 ||| FR を aligned にする回転の表
 public export
-tableFR : List (Row (.edgePositions) (.edgeFlips) 4 FR)
+tableFR : List (EdgeRow (cast FR))
 tableFR =
   [ MkRow FR oriented [] Refl Refl
   , MkRow UF oriented [R, U', R'] Refl Refl
@@ -188,7 +227,7 @@ tableFR =
 
 ||| BR を aligned にする回転の表
 public export
-tableBR : List (Row (.edgePositions) (.edgeFlips) 5 BR)
+tableBR : List (EdgeRow (cast BR))
 tableBR =
   [ MkRow BR oriented [] Refl Refl
   , MkRow UF oriented [R', U', R] Refl Refl
@@ -208,7 +247,7 @@ tableBR =
 
 ||| BL を aligned にする回転の表
 public export
-tableBL : List (Row (.edgePositions) (.edgeFlips) 6 BL)
+tableBL : List (EdgeRow (cast BL))
 tableBL =
   [ MkRow BL oriented [] Refl Refl
   , MkRow UF oriented [L, U, L'] Refl Refl
@@ -226,7 +265,7 @@ tableBL =
 
 ||| FL を aligned にする回転の表
 public export
-tableFL : List (Row (.edgePositions) (.edgeFlips) 7 FL)
+tableFL : List (EdgeRow (cast FL))
 tableFL =
   [ MkRow FL oriented [] Refl Refl
   , MkRow UF oriented [L', U, L] Refl Refl
@@ -242,7 +281,7 @@ tableFL =
 
 ||| UF を aligned にする回転の表
 public export
-tableUF : List (Row (.edgePositions) (.edgeFlips) 8 UF)
+tableUF : List (EdgeRow (cast UF))
 tableUF =
   [ MkRow UF oriented [] Refl Refl
   , MkRow UR oriented [U] Refl Refl
@@ -256,7 +295,7 @@ tableUF =
 
 ||| UR を aligned にする回転の表
 public export
-tableUR : List (Row (.edgePositions) (.edgeFlips) 9 UR)
+tableUR : List (EdgeRow (cast UR))
 tableUR =
   [ MkRow UR oriented [] Refl Refl
   , MkRow UB oriented [L', B', U', B, U, L] Refl Refl
@@ -268,7 +307,7 @@ tableUR =
 
 ||| UB を aligned にする回転の表
 public export
-tableUB : List (Row (.edgePositions) (.edgeFlips) 10 UB)
+tableUB : List (EdgeRow (cast UB))
 tableUB =
   [ MkRow UB oriented [] Refl Refl
   , MkRow UB flipped [L, U', F, U', F', U, L', U] Refl Refl
@@ -279,14 +318,34 @@ tableUB =
 ||| UL を aligned にする回転の表。
 ||| ほかのエッジピースがどれも aligned なら、UL が裏返っていることはないので、裏返っているときの行はない
 public export
-tableUL : List (Row (.edgePositions) (.edgeFlips) 11 UL)
+tableUL : List (EdgeRow (cast UL))
 tableUL =
   [ MkRow UL oriented [] Refl Refl
   ]
 
+||| エッジピース edge の表
+public export
+edgeTable : (edge : Fin Configuration.edgeCount) -> List (EdgeRow edge)
+edgeTable 0  = tableDF
+edgeTable 1  = tableDR
+edgeTable 2  = tableDB
+edgeTable 3  = tableDL
+edgeTable 4  = tableFR
+edgeTable 5  = tableBR
+edgeTable 6  = tableBL
+edgeTable 7  = tableFL
+edgeTable 8  = tableUF
+edgeTable 9  = tableUR
+edgeTable 10 = tableUB
+edgeTable 11 = tableUL
+
+------------------------------------------------------------
+-- コーナーピースの表
+------------------------------------------------------------
+
 ||| DFR を aligned にする回転の表
 public export
-tableDFR : List (Row (.cornerPositions) (.cornerTwists) 12 DFR)
+tableDFR : List (CornerRow (cast DFR))
 tableDFR =
   [ MkRow DFR oriented [] Refl Refl
   , MkRow DRB oriented [F2, U, B2, U', F2, U, B2, U'] Refl Refl
@@ -316,7 +375,7 @@ tableDFR =
 
 ||| DRB を aligned にする回転の表
 public export
-tableDRB : List (Row (.cornerPositions) (.cornerTwists) 13 DRB)
+tableDRB : List (CornerRow (cast DRB))
 tableDRB =
   [ MkRow DRB oriented [] Refl Refl
   , MkRow DBL oriented [F', R, F, L', F', R', F, L] Refl Refl
@@ -343,7 +402,7 @@ tableDRB =
 
 ||| DBL を aligned にする回転の表
 public export
-tableDBL : List (Row (.cornerPositions) (.cornerTwists) 14 DBL)
+tableDBL : List (CornerRow (cast DBL))
 tableDBL =
   [ MkRow DBL oriented [] Refl Refl
   , MkRow DLF oriented [D', L, U', L', D, L, U, L'] Refl Refl
@@ -367,7 +426,7 @@ tableDBL =
 
 ||| DLF を aligned にする回転の表
 public export
-tableDLF : List (Row (.cornerPositions) (.cornerTwists) 15 DLF)
+tableDLF : List (CornerRow (cast DLF))
 tableDLF =
   [ MkRow DLF oriented [] Refl Refl
   , MkRow URF oriented [F2, D', B2, D, F2, D', B2, D] Refl Refl
@@ -388,7 +447,7 @@ tableDLF =
 
 ||| URF を aligned にする回転の表
 public export
-tableURF : List (Row (.cornerPositions) (.cornerTwists) 16 URF)
+tableURF : List (CornerRow (cast URF))
 tableURF =
   [ MkRow URF oriented [] Refl Refl
   , MkRow UBR oriented [B', R', F', R, B, R', F, R] Refl Refl
@@ -406,7 +465,7 @@ tableURF =
 
 ||| UBR を aligned にする回転の表
 public export
-tableUBR : List (Row (.cornerPositions) (.cornerTwists) 17 UBR)
+tableUBR : List (CornerRow (cast UBR))
 tableUBR =
   [ MkRow UBR oriented [] Refl Refl
   , MkRow ULB oriented [F, R', F', L, F, R, F', L'] Refl Refl
@@ -422,7 +481,7 @@ tableUBR =
 ||| ULB を aligned にする回転の表。
 ||| ULB と UFL だけが入れ替わっていることはないので、ULB が UFL の位置にあるときの行はない
 public export
-tableULB : List (Row (.cornerPositions) (.cornerTwists) 18 ULB)
+tableULB : List (CornerRow (cast ULB))
 tableULB =
   [ MkRow ULB oriented [] Refl Refl
   , MkRow ULB twistedRight [B', U2, B', L, D2, L', B, U2, B', L, D2, L', B2] Refl Refl
@@ -432,7 +491,19 @@ tableULB =
 ||| UFL を aligned にする回転の表。
 ||| ほかのコーナーピースがどれも aligned なら、UFL がひねられていることはないので、ひねられているときの行はない
 public export
-tableUFL : List (Row (.cornerPositions) (.cornerTwists) 19 UFL)
+tableUFL : List (CornerRow (cast UFL))
 tableUFL =
   [ MkRow UFL oriented [] Refl Refl
   ]
+
+||| コーナーピース corner の表
+public export
+cornerTable : (corner : Fin Configuration.cornerCount) -> List (CornerRow corner)
+cornerTable 0 = tableDFR
+cornerTable 1 = tableDRB
+cornerTable 2 = tableDBL
+cornerTable 3 = tableDLF
+cornerTable 4 = tableURF
+cornerTable 5 = tableUBR
+cornerTable 6 = tableULB
+cornerTable 7 = tableUFL

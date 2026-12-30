@@ -2,6 +2,7 @@ module WellFormedIffSolvable
 
 import public WellFormed
 import public Solvable
+import Data.List
 import Progress
 
 %default total
@@ -14,8 +15,9 @@ import Progress
 export
 wellFormedIsSolvable : {config : Configuration} -> (0 _ : WellFormed config) -> Solvable config
 wellFormedIsSolvable wellFormed =
-  let Element moves yes = solveUpTo (edgeCount + cornerCount) reflexive config wellFormed
-  in (moves ** irrelevantEq (finishAll _ yes))
+  let Element first edges = solveEdges edgeCount reflexive config wellFormed
+      Element next all = solveCorners cornerCount reflexive (turnAll first config) (turnAllKeepsWellFormed first wellFormed) edges
+  in (first ++ next ** irrelevantEq (rewrite foldlAppend (flip turn) config first next in finishAll _ (fst all) (snd all)))
 
 ------------------------------------------------------------
 -- Solvable ならば WellFormed

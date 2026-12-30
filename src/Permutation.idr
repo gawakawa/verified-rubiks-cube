@@ -335,7 +335,6 @@ zeroRow []        = Refl
 zeroRow (_ :: xs) = zeroRow xs
 
 ||| 恒等置換の符号は 1 である
-export
 signIdentity : (n : Nat) -> sign (Permutation.identity {n}) = Plus
 signIdentity Z     = Refl
 signIdentity (S n) =

@@ -5,8 +5,9 @@ import public MoveTable
 import Data.Bool.Decidable
 import public Data.DPair
 import Data.Fin.Extra
-import Data.List.Elem
-import Data.Nat
+import Data.List
+import Data.List.Quantifiers
+import Data.Nat.Order.Properties
 
 %default total
 
@@ -14,253 +15,232 @@ import Data.Nat
 -- 1. 面を回したあとも aligned であること
 ------------------------------------------------------------
 
-||| 今の位置と裏返りやひねりが、回転の列で goal の位置に移り、裏返りもひねりもなくなるピースは、回したあとに aligned である
-arrives : {m : Nat} -> (p, q : Permutation n) -> (xs, ys : Vect n (Cyclic (S m))) -> (i : Fin n) ->
-          (index (index i p.images) q.images, Cyclic.add (index i xs) (index (index i p.images) ys)) = (i, 0) ->
-          Aligned (compose p q) (addTurns p xs ys) i
-arrives p q xs ys i same = trans (cong2 MkPair (indexCompose p q i) (indexTurns p xs ys i)) same
+||| エッジピース edge の、今の位置と裏返り
+edgeState : Configuration -> Fin Configuration.edgeCount -> (Fin Configuration.edgeCount, EdgeFlip)
+edgeState config edge = (index edge config.edgePositions.images, index edge config.edgeFlips)
 
-||| 今 aligned で、solved に回転の列を行っても aligned のままであるピースは、回したあとも aligned である
-staysAligned : {m : Nat} -> (p, q : Permutation n) -> (xs, ys : Vect n (Cyclic (S m))) -> (i : Fin n) ->
-               Aligned p xs i -> Aligned q ys i -> Aligned (compose p q) (addTurns p xs ys) i
-staysAligned p q xs ys i before keeps = arrives p q xs ys i
-  (trans (cong (\at => (index (fst at) q.images, Cyclic.add (snd at) (index (fst at) ys))) before) keeps)
+||| コーナーピース corner の、今の位置とひねり
+cornerState : Configuration -> Fin Configuration.cornerCount -> (Fin Configuration.cornerCount, CornerTwist)
+cornerState config corner = (index corner config.cornerPositions.images, index corner config.cornerTwists)
 
-------------------------------------------------------------
--- 2. 次のピースの位置と、裏返りやひねりは、どれも表に載っている
-------------------------------------------------------------
+||| 面を回したあとのエッジピースの位置と裏返りは、回す前の位置と裏返りだけで決まる
+edgeStateAfter :
+  (moves : List Move) -> (config : Configuration) -> (edge : Fin Configuration.edgeCount) ->
+  edgeState (turnAll moves config) edge = turnEdge moves (edgeState config edge)
+edgeStateAfter moves config edge = rewrite turnAllIsProduct moves config in
+  cong2 MkPair (indexCompose config.edgePositions _ edge) (indexTurns config.edgePositions config.edgeFlips _ edge)
 
-||| 位置と、裏返りやひねりが指定したものである行であること
-RowFor : Cast piece (Fin n) => {0 positions : Configuration -> Permutation n} -> {0 turns : Configuration -> Vect n (Cyclic (S m))} ->
-         {0 count : Nat} -> {0 goal : piece} -> Fin n -> Cyclic (S m) -> Row positions turns count goal -> Type
-RowFor position turned row = (cast row.position, row.turned) = (position, turned)
+||| 面を回したあとのコーナーピースの位置とひねりは、回す前の位置とひねりだけで決まる
+cornerStateAfter :
+  (moves : List Move) -> (config : Configuration) -> (corner : Fin Configuration.cornerCount) ->
+  cornerState (turnAll moves config) corner = turnCorner moves (cornerState config corner)
+cornerStateAfter moves config corner = rewrite turnAllIsProduct moves config in
+  cong2 MkPair (indexCompose config.cornerPositions _ corner) (indexTurns config.cornerPositions config.cornerTwists _ corner)
 
-||| 指定した位置と、裏返りやひねりの行が、表にあるかは決定可能である
-hasRow : {m : Nat} -> Cast piece (Fin n) => {0 positions : Configuration -> Permutation n} -> {0 turns : Configuration -> Vect n (Cyclic (S m))} ->
-         {0 count : Nat} -> {0 goal : piece} -> (table : List (Row positions turns count goal)) ->
-         (position : Fin n) -> (turned : Cyclic (S m)) -> Dec (Any (RowFor position turned) table)
-hasRow table position turned = any (\row => decEq (cast row.position, row.turned) (position, turned)) table
+||| 回転が先頭から n 個のエッジピースを aligned に保つかどうかは、solved で確かめれば十分である
+0 edgesStay :
+  (moves : List Move) -> (config : Configuration) ->
+  EdgesAlignedUpTo n (turnAll moves Configuration.solved) ->  -- solved を回しても、先頭から n 個のエッジピースが aligned のままなら、
+  EdgesAlignedUpTo n config ->                                -- その n 個が aligned な Configuration は、
+  EdgesAlignedUpTo n (turnAll moves config)                   -- 回しても、その n 個が aligned のままである
+edgesStay moves config keeps before edge less =
+  trans (edgeStateAfter moves config edge) (trans (cong (turnEdge moves) (before edge less)) (keeps edge less))
 
-||| 位置が earlier のどれとも違い、条件 possible にも合うなら、その位置と、裏返りやひねりの行が表にあること。
-||| possible は、最後のエッジピースと最後の 2 個のコーナーピースで、WellFormed からわかることを加えるのに使う
-Covered : Cast piece (Fin n) => {0 positions : Configuration -> Permutation n} -> {0 turns : Configuration -> Vect n (Cyclic (S m))} ->
-          {0 count : Nat} -> {0 goal : piece} -> (earlier : List (Fin n)) -> (possible : Fin n -> Cyclic (S m) -> Type) ->
-          List (Row positions turns count goal) -> Fin n -> Cyclic (S m) -> Type
-Covered earlier possible table position turned =
-  Not (Elem position earlier) -> possible position turned -> Any (RowFor position turned) table
-
-||| 次のピースとしてありえる位置と、裏返りやひねりのどの組にも、表に行があるかは決定可能である
-coversAll : {n, m : Nat} -> Cast piece (Fin n) => {0 positions : Configuration -> Permutation n} ->
-            {0 turns : Configuration -> Vect n (Cyclic (S m))} -> {0 count : Nat} -> {0 goal : piece} ->
-            {0 possible : Fin n -> Cyclic (S m) -> Type} ->
-            (earlier : List (Fin n)) -> (isPossible : (position : Fin n) -> (turned : Cyclic (S m)) -> Dec (possible position turned)) ->
-            (table : List (Row positions turns count goal)) ->
-            Dec ((position : Fin n) -> (turned : Cyclic (S m)) -> Covered earlier possible table position turned)
-coversAll earlier isPossible table = finiteDecAll $ \position => finiteDecAll $ \turned =>
-  implies (negateDec (isElem position earlier)) (implies (isPossible position turned) (hasRow table position turned))
-
-||| earlier のどのピースも aligned で、次のピース one が earlier にないなら、one の位置は earlier のどのピースとも違う
-isElsewhere : {m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) -> (one : Fin n) ->
-              All (Aligned positions turns) earlier -> Not (Elem one earlier) -> Not (Elem (index one positions.images) earlier)
-isElsewhere positions turns one yes new listed =
-  let 0 same : (index one positions.images = one)
-        = injective @{indexInjective positions} (cong fst (indexAll listed yes))
-  in void (new (rewrite sym same in listed))
-
-||| 次のピース one の表から、今の位置と、裏返りやひねりに合う行を選ぶ。その行の回転を先頭から順に行うと、one は aligned になる
-useTable : {n, m : Nat} -> Cast piece (Fin n) => {0 positions : Configuration -> Permutation n} ->
-           {0 turns : Configuration -> Vect n (Cyclic (S m))} -> {0 count : Nat} -> {one : piece} ->
-           (table : List (Row positions turns count one)) -> (p : Permutation n) -> (xs : Vect n (Cyclic (S m))) ->
-           (0 found : Any (RowFor (index (cast one) p.images) (index (cast one) xs)) table) ->
-           Subset (Row positions turns count one) (\row =>
-             Aligned (compose p (positions (turnAll row.moves Configuration.solved)))
-                     (addTurns p xs (turns (turnAll row.moves Configuration.solved))) (cast one))
-useTable table p xs found =
-  let (row ** this) = toDPair (recompute (hasRow table (index (cast one) p.images) (index (cast one) xs)) found)
-  in Element row (arrives p _ xs _ (cast one)
-       (trans (cong (\at => ( index (fst at) (positions (turnAll row.moves Configuration.solved)).images
-                            , Cyclic.add (snd at) (index (fst at) (turns (turnAll row.moves Configuration.solved))) )) (sym this))
-         row.solves))
+||| 回転が先頭から n 個のコーナーピースを aligned に保つかどうかは、solved で確かめれば十分である
+0 cornersStay :
+  (moves : List Move) -> (config : Configuration) ->
+  CornersAlignedUpTo n (turnAll moves Configuration.solved) ->  -- solved を回しても、先頭から n 個のコーナーピースが aligned のままなら、
+  CornersAlignedUpTo n config ->                                -- その n 個が aligned な Configuration は、
+  CornersAlignedUpTo n (turnAll moves config)                   -- 回しても、その n 個が aligned のままである
+cornersStay moves config keeps before corner less =
+  trans (cornerStateAfter moves config corner) (trans (cong (turnCorner moves) (before corner less)) (keeps corner less))
 
 ------------------------------------------------------------
--- 3. 次の 1 個を aligned にする
+-- 2. 表は網羅的であること
 ------------------------------------------------------------
 
-||| 先頭から n 個のピースが aligned で、solved に回転の列 moves を行っても aligned のままなら、moves を行ったあとも aligned である
-0 allStay : (n : Nat) -> (moves : List Move) -> (config : Configuration) -> AlignedUpTo n config ->
-            AlignedUpTo n (turnAll moves Configuration.solved) -> AlignedUpTo n (turnAll moves config)
-allStay n moves config (edges, corners) (edges', corners') =
-  rewrite turnAllIsProduct moves config in
-  ( zipPropertyWith (staysAligned _ _ _ _ _) edges edges'
-  , zipPropertyWith (staysAligned _ _ _ _ _) corners corners' )
+||| エッジピースの表は、どれも網羅的である
+edgeTablesCover :
+  (edge : Fin Configuration.edgeCount) ->                           -- どのエッジピースの表にも、
+  (position : Fin Configuration.edgeCount) -> (flip : EdgeFlip) ->  -- どの位置と、どの裏返りについても、
+  Not (LT (finToNat position) (finToNat edge)) ->                   -- 先に aligned にしたピースの位置と、
+  (edge = cast UL -> flip = 0) ->                                   -- 裏返った UL を除いて、
+  Any (\row =>                                                      -- 対応する行がある
+    (cast row.position, row.flip) = (position, flip)) (edgeTable edge)
+edgeTablesCover = fromYes (finiteDecAll $ \edge => finiteDecAll $ \position => finiteDecAll $ \flip =>
+  implies (negateDec (isLT (finToNat position) (finToNat edge)))
+    (implies (implies (decEq edge (cast UL)) (decEq flip 0))
+      (any (\row => decEq (cast row.position, row.flip) (position, flip)) (edgeTable edge)))) Refl
 
-||| WellFormed で、先頭から n 個が aligned のどの Configuration にも、先頭から n + 1 個を aligned にする回転の列がある
-SolvesNext : Nat -> Type
-SolvesNext n = (config : Configuration) -> (0 wellFormed : WellFormed config) -> (0 yes : AlignedUpTo n config) ->
-               Subset (List Move) (\moves => AlignedUpTo (S n) (turnAll moves config))
-
-||| 順番の n + 1 個目がエッジピース edge のとき、そのピースの表から SolvesNext n を作る。
-||| possible は、ありえる位置と裏返りを絞る条件である。holds は、config が WellFormed で先頭から n 個が aligned なら、
-||| edge の今の位置と裏返りがその条件に合うことの証明である
-useEdgeTable : {n : Nat} -> {edge : EdgePiece} -> (table : List (Row (.edgePositions) (.edgeFlips) n edge)) ->
-               {0 possible : Fin Configuration.edgeCount -> EdgeFlip -> Type} ->
-               (0 isPossible : (position : Fin Configuration.edgeCount) -> (flip : EdgeFlip) -> Dec (possible position flip)) ->
-               (0 holds : (config : Configuration) -> WellFormed config -> AlignedUpTo n config ->
-                          possible (index (cast edge) config.edgePositions.images) (index (cast edge) config.edgeFlips)) ->
-               {auto 0 isNext : map Prelude.cast (take (S n) MoveTable.edgeOrder) =
-                         map Prelude.cast (take n MoveTable.edgeOrder) ++ [the (Fin Configuration.edgeCount) (cast edge)]} ->
-               {auto 0 sameCorners : map (Prelude.cast {to = Fin Configuration.cornerCount}) (take (minus (S n) Configuration.edgeCount) MoveTable.cornerOrder) =
-                         map Prelude.cast (take (minus n Configuration.edgeCount) MoveTable.cornerOrder)} ->
-               {auto 0 isNew : isYes (negateDec (isElem (the (Fin Configuration.edgeCount) (cast edge)) (map Prelude.cast (take n MoveTable.edgeOrder)))) = True} ->
-               {auto 0 covers : isYes (coversAll (map Prelude.cast (take n MoveTable.edgeOrder)) isPossible table) = True} -> SolvesNext n
-useEdgeTable table isPossible holds config wellFormed yes =
-  let 0 elsewhere = isElsewhere config.edgePositions config.edgeFlips (cast edge) (fst yes) (fromYes _ isNew)
-      Element row arrived = useTable table config.edgePositions config.edgeFlips
-                              (fromYes (coversAll _ isPossible table) covers _ _ elsewhere (holds config wellFormed yes))
-      0 stay = allStay n row.moves config yes (fromYes _ row.keeps)
-      0 new : Aligned (turnAll row.moves config).edgePositions (turnAll row.moves config).edgeFlips (cast edge)
-        = rewrite turnAllIsProduct row.moves config in arrived
-  in Element row.moves
-       ( replace {p = All _} (sym isNext) (fst stay ++ [new])
-       , replace {p = All _} (sym sameCorners) (snd stay) )
-
-||| 順番の n + 1 個目がコーナーピース corner のとき、そのピースの表から SolvesNext n を作る。
-||| possible は、ありえる位置とひねりを絞る条件である。holds は、config が WellFormed で先頭から n 個が aligned なら、
-||| corner の今の位置とひねりがその条件に合うことの証明である
-useCornerTable : {n : Nat} -> {corner : CornerPiece} -> (table : List (Row (.cornerPositions) (.cornerTwists) n corner)) ->
-                 {0 possible : Fin Configuration.cornerCount -> CornerTwist -> Type} ->
-                 (0 isPossible : (position : Fin Configuration.cornerCount) -> (twist : CornerTwist) -> Dec (possible position twist)) ->
-                 (0 holds : (config : Configuration) -> WellFormed config -> AlignedUpTo n config ->
-                            possible (index (cast corner) config.cornerPositions.images) (index (cast corner) config.cornerTwists)) ->
-                 {auto 0 sameEdges : map (Prelude.cast {to = Fin Configuration.edgeCount}) (take (S n) MoveTable.edgeOrder) =
-                           map Prelude.cast (take n MoveTable.edgeOrder)} ->
-                 {auto 0 isNext : map Prelude.cast (take (minus (S n) Configuration.edgeCount) MoveTable.cornerOrder) =
-                           map Prelude.cast (take (minus n Configuration.edgeCount) MoveTable.cornerOrder) ++
-                             [the (Fin Configuration.cornerCount) (cast corner)]} ->
-                 {auto 0 isNew : isYes (negateDec (isElem (the (Fin Configuration.cornerCount) (cast corner))
-                           (map Prelude.cast (take (minus n Configuration.edgeCount) MoveTable.cornerOrder)))) = True} ->
-                 {auto 0 covers : isYes (coversAll (map Prelude.cast (take (minus n Configuration.edgeCount) MoveTable.cornerOrder)) isPossible table) =
-                           True} -> SolvesNext n
-useCornerTable table isPossible holds config wellFormed yes =
-  let 0 elsewhere = isElsewhere config.cornerPositions config.cornerTwists (cast corner) (snd yes) (fromYes _ isNew)
-      Element row arrived = useTable table config.cornerPositions config.cornerTwists
-                              (fromYes (coversAll _ isPossible table) covers _ _ elsewhere (holds config wellFormed yes))
-      0 stay = allStay n row.moves config yes (fromYes _ row.keeps)
-      0 new : Aligned (turnAll row.moves config).cornerPositions (turnAll row.moves config).cornerTwists (cast corner)
-        = rewrite turnAllIsProduct row.moves config in arrived
-  in Element row.moves
-       ( replace {p = All _} (sym sameEdges) (fst stay)
-       , replace {p = All _} (sym isNext) (snd stay ++ [new]) )
+||| コーナーピースの表は、どれも網羅的である
+cornerTablesCover :
+  (corner : Fin Configuration.cornerCount) ->                             -- どのコーナーピースの表にも、
+  (position : Fin Configuration.cornerCount) -> (twist : CornerTwist) ->  -- どの位置と、どのひねりについても、
+  Not (LT (finToNat position) (finToNat corner)) ->                       -- 先に aligned にしたピースの位置と、
+  (corner = cast ULB -> Not (position = cast UFL)) ->                     -- UFL の位置にある ULB と、
+  (corner = cast UFL -> twist = 0) ->                                     -- ひねられた UFL を除いて、
+  Any (\row =>                                                            -- 対応する行がある
+    (cast row.position, row.twist) = (position, twist)) (cornerTable corner)
+cornerTablesCover = fromYes (finiteDecAll $ \corner => finiteDecAll $ \position => finiteDecAll $ \twist =>
+  implies (negateDec (isLT (finToNat position) (finToNat corner)))
+    (implies (implies (decEq corner (cast ULB)) (negateDec (decEq position (cast UFL))))
+      (implies (implies (decEq corner (cast UFL)) (decEq twist 0))
+        (any (\row => decEq (cast row.position, row.twist) (position, twist)) (cornerTable corner))))) Refl
 
 ------------------------------------------------------------
--- 4. 最後の数個では、WellFormed からわかることを使う
+-- 3. 表に行がない場合は起こらないこと
 ------------------------------------------------------------
 
-||| WellFormed で、先頭から 11 個が aligned なら、UL は裏返っていない
-rejectFlip : (config : Configuration) -> WellFormed config -> AlignedUpTo 11 config -> index (cast UL) config.edgeFlips = 0
-rejectFlip config wellFormed (edges, _) =
-  notFlipped (index (cast UL) config.edgeFlips) (lastEdgeIsNotFlipped [] wellFormed (cast UL) others)
-  where
-    ||| UL のほかのエッジピースは、どれも先頭の 11 個のどれかなので、aligned である
-    others : (other : Fin Configuration.edgeCount) -> Not (other = cast UL) -> Aligned config.edgePositions config.edgeFlips other
-    others other differs = indexAll
-      (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast UL))) (isElem i (map cast (take 11 edgeOrder))))) Refl other differs) edges
+||| 先頭から n 個のピースが aligned なら、ほかのピースは、その n 個の位置にはない
+isElsewhere :
+  (positions : Permutation k) -> (turns : Vect k (Cyclic (S m))) -> (piece : Fin k) ->
+  ((i : Fin k) -> LT (finToNat i) n -> Aligned positions turns i) ->  -- 先頭から n 個のピースが aligned で、
+  Not (LT (finToNat piece) n) ->                                      -- piece がその n 個に入っていないなら、
+  Not (LT (finToNat (index piece positions.images)) n)                -- piece は、その n 個の位置にはない
+isElsewhere positions turns piece before new listed =
+  let 0 same : (index piece positions.images = piece) = injective @{indexInjective positions} (cong fst (before _ listed))
+  in void (new (replace {p = \i => LT (finToNat i) n} same listed))
 
-    ||| 裏返りでなければ、裏返りなしである
-    notFlipped : (flip : EdgeFlip) -> Not (flip = Configuration.flipped) -> flip = 0
-    notFlipped FZ      _       = Refl
-    notFlipped (FS FZ) differs = absurd (differs Refl)
+||| ほかのエッジピースがどれも aligned なら、UL は裏返っていない
+ulIsNotFlipped :
+  (config : Configuration) -> WellFormed config ->
+  EdgesAlignedUpTo (finToNat {n = Configuration.edgeCount} (cast UL)) config ->  -- UL より前のエッジピースが aligned なら、
+  index (cast UL) config.edgeFlips = 0                                           -- UL は裏返っていない
+ulIsNotFlipped config wellFormed before = lastEdgeIsNotFlipped wellFormed (cast UL) (\other, differs =>
+  cong snd (before other
+    (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast UL))) (isLT (finToNat i) 11))) Refl other differs)))
 
-||| WellFormed で、先頭から 19 個が aligned なら、UFL はひねられていない
-rejectTwist : (config : Configuration) -> WellFormed config -> AlignedUpTo 19 config -> index (cast UFL) config.cornerTwists = 0
-rejectTwist config wellFormed (_, corners) =
-  notTwisted (index (cast UFL) config.cornerTwists) (lastCornerIsNotTwisted [] wellFormed (cast UFL) others)
-  where
-    ||| UFL のほかのコーナーピースは、どれも先頭の 7 個のどれかなので、aligned である
-    others : (other : Fin Configuration.cornerCount) -> Not (other = cast UFL) -> Aligned config.cornerPositions config.cornerTwists other
-    others other differs = indexAll
-      (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast UFL))) (isElem i (map cast (take 7 cornerOrder))))) Refl other differs) corners
+||| ほかのコーナーピースがどれも aligned なら、UFL はひねられていない
+uflIsNotTwisted :
+  (config : Configuration) -> WellFormed config ->
+  CornersAlignedUpTo (finToNat {n = Configuration.cornerCount} (cast UFL)) config ->  -- UFL より前のコーナーピースが aligned なら、
+  index (cast UFL) config.cornerTwists = 0                                            -- UFL はひねられていない
+uflIsNotTwisted config wellFormed before = lastCornerIsNotTwisted wellFormed (cast UFL) (\other, differs =>
+  cong snd (before other
+    (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast UFL))) (isLT (finToNat i) 7))) Refl other differs)))
 
-    ||| 右ひねりでも左ひねりでもなければ、ひねりなしである
-    notTwisted : (twist : CornerTwist) -> Not (Either (twist = Configuration.twistedRight) (twist = Configuration.twistedLeft)) -> twist = 0
-    notTwisted FZ           _       = Refl
-    notTwisted (FS FZ)      differs = absurd (differs (Left Refl))
-    notTwisted (FS (FS FZ)) differs = absurd (differs (Right Refl))
+||| ULB と UFL のほかのピースがどれも aligned なら、ULB は UFL の位置にはない
+ulbIsNotAtUFL :
+  (config : Configuration) -> WellFormed config ->
+  EdgesAlignedUpTo Configuration.edgeCount config ->                                  -- すべてのエッジピースと、
+  CornersAlignedUpTo (finToNat {n = Configuration.cornerCount} (cast ULB)) config ->  -- ULB より前のコーナーピースが aligned なら、
+  Not (index (cast ULB) config.cornerPositions.images = cast UFL)                     -- ULB は UFL の位置にはない
+ulbIsNotAtUFL config wellFormed edges before atUFL =
+  let edgesHome = fst (allAlignedImpliesIdentity config.edgePositions config.edgeFlips
+                        (\edge => edges edge (elemSmallerThanBound edge)))
+      elsewhere = isElsewhere {n = 6} config.cornerPositions config.cornerTwists (cast UFL) before
+                    (fromYes (negateDec (isLT 7 6)) Refl)
+      0 apart : Not (index (cast UFL) config.cornerPositions.images = cast UFL)
+      apart = \home => absurd (inj (\i => index i config.cornerPositions.images) @{indexInjective config.cornerPositions}
+                {x = cast ULB, y = cast UFL} (trans atUFL (sym home)))
+      0 atULB : (index (cast UFL) config.cornerPositions.images = cast ULB)
+      atULB = fromYes (finiteDecAll (\i => implies (negateDec (isLT (finToNat i) 6))
+                (implies (negateDec (decEq i (cast UFL))) (decEq i (cast ULB))))) Refl _ elsewhere apart
+  in void (lastTwoCornersAreNotSwapped wellFormed edgesHome (cast ULB) (cast UFL) (\case Refl impossible)
+       (\other, notULB, notUFL => cong fst (before other
+         (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast ULB)))
+           (implies (negateDec (decEq i (cast UFL))) (isLT (finToNat i) 6)))) Refl other notULB notUFL)))
+       (atUFL, atULB))
 
-||| WellFormed で、先頭から 18 個が aligned なら、ULB は UFL の位置にない
-rejectSwap : (config : Configuration) -> WellFormed config -> AlignedUpTo 18 config ->
-             Not (index (cast ULB) config.cornerPositions.images = cast UFL)
-rejectSwap config wellFormed (edges, corners) atUFL =
-  lastTwoAreNotSwapped [] wellFormed (Right (cast ULB)) (Right (cast UFL)) (\case Refl impossible) others
-    (cong Right atUFL, cong Right atULB)
-  where
-    ||| ULB と UFL のほかのピースは、どれも solved での位置にある
-    others : (other : Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)) ->
-             Not (other = Right (cast ULB)) -> Not (other = Right (cast UFL)) -> positionOf config other = other
-    others (Left edge) _ _ = cong Left (cong fst (indexAll (fromYes (finiteDecAll (\i => isElem i (map cast edgeOrder))) Refl edge) edges))
-    others (Right corner) notULB notUFL = cong Right (cong fst (indexAll
-      (fromYes (finiteDecAll (\i => implies (negateDec (decEq i (cast ULB))) (implies (negateDec (decEq i (cast UFL)))
-                 (isElem i (map cast (take 6 cornerOrder)))))) Refl corner (\same => notULB (cong Right same)) (\same => notUFL (cong Right same)))
-      corners))
+------------------------------------------------------------
+-- 4. 次の 1 個を aligned にする
+------------------------------------------------------------
 
-    ||| UFL の位置は、先頭の 6 個のコーナーピースのどれとも違う
-    elsewhere : Not (Elem (index (cast UFL) config.cornerPositions.images) (map Prelude.cast (take 6 MoveTable.cornerOrder)))
-    elsewhere = isElsewhere config.cornerPositions config.cornerTwists (cast UFL) corners (fromYes (negateDec (isElem _ _)) Refl)
+||| 条件に合う行が表にあるなら、その行を選ぶ
+chooseRow :
+  {0 fits : row -> Type} -> (table : List row) ->
+  ((r : row) -> Dec (fits r)) ->  -- 行が条件に合うかどうかが決定可能で、
+  (0 found : Any fits table) ->   -- 条件に合う行が表にあるなら、
+  Subset row fits                 -- その行を選べる
+chooseRow table decide found = let (row ** this) = toDPair (recompute (any decide table) found) in Element row this
 
-    ||| UFL は UFL の位置にはない
-    apart : Not (index (cast UFL) config.cornerPositions.images = cast UFL)
-    apart home = absurd (inj (\i => index i config.cornerPositions.images) @{indexInjective config.cornerPositions} {x = cast ULB, y = cast UFL} (trans atUFL (sym home)))
+||| next より前のピースがどれも aligned で、next も aligned なら、next までのピースはどれも aligned である
+upToNext :
+  {0 aligned : Fin k -> Type} -> (next : Fin k) ->
+  ((i : Fin k) -> LT (finToNat i) (finToNat next) -> aligned i) ->  -- next より前のピースがどれも aligned で、
+  aligned next ->                                                   -- next も aligned なら、
+  (i : Fin k) -> LT (finToNat i) (S (finToNat next)) -> aligned i   -- next までのピースはどれも aligned である
+upToNext next before new i bound = case decomposeLte _ _ (fromLteSucc bound) of
+  Left less  => before i less
+  Right same => replace {p = aligned} (sym (injective {f = finToNat} same)) new
 
-    ||| 先頭の 6 個の位置でも UFL の位置でもないので、UFL は ULB の位置にある
-    atULB : index (cast UFL) config.cornerPositions.images = cast ULB
-    atULB = fromYes (finiteDecAll (\i => implies (negateDec (isElem i (map cast (take 6 cornerOrder))))
-              (implies (negateDec (decEq i (cast UFL))) (decEq i (cast ULB))))) Refl _ elsewhere apart
+||| 表から行を選んで回し、次のエッジピースを aligned にする
+solveEdge :
+  (edge : Fin Configuration.edgeCount) ->
+  (config : Configuration) -> (0 wellFormed : WellFormed config) ->
+  (0 before : EdgesAlignedUpTo (finToNat edge) config) ->         -- edge より前のエッジピースが aligned なら、
+  Subset (List Move) (\moves =>                                   -- 面を回して、
+    EdgesAlignedUpTo (S (finToNat edge)) (turnAll moves config))  -- edge も aligned にできる
+solveEdge edge config wellFormed before =
+  let 0 elsewhere = isElsewhere config.edgePositions config.edgeFlips edge before succNotLTEpred
+      Element row here = chooseRow (edgeTable edge) (\row => decEq (cast row.position, row.flip) (edgeState config edge))
+                           (edgeTablesCover edge _ _ elsewhere (\case Refl => ulIsNotFlipped config wellFormed before))
+      0 stay = edgesStay row.moves config (fromYes _ row.keeps) before
+      0 new = trans (edgeStateAfter row.moves config edge) (trans (cong (turnEdge row.moves) (sym here)) row.solves)
+  in Element row.moves (upToNext edge stay new)
 
-||| WellFormed で、先頭から n 個が aligned の Configuration について、n + 1 個目も aligned にする回転の列を、そのピースの表から求める
-solveNext : (n : Fin (Configuration.edgeCount + Configuration.cornerCount)) -> SolvesNext (finToNat n)
-solveNext 0  = useEdgeTable tableDF (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 1  = useEdgeTable tableDR (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 2  = useEdgeTable tableDB (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 3  = useEdgeTable tableDL (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 4  = useEdgeTable tableFR (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 5  = useEdgeTable tableBR (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 6  = useEdgeTable tableBL (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 7  = useEdgeTable tableFL (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 8  = useEdgeTable tableUF (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 9  = useEdgeTable tableUR (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 10 = useEdgeTable tableUB (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 11 = useEdgeTable tableUL (\_, flip => decEq flip oriented) rejectFlip
-solveNext 12 = useCornerTable tableDFR (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 13 = useCornerTable tableDRB (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 14 = useCornerTable tableDBL (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 15 = useCornerTable tableDLF (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 16 = useCornerTable tableURF (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 17 = useCornerTable tableUBR (\_, _ => Yes ()) (\_, _, _ => ())
-solveNext 18 = useCornerTable tableULB (\position, _ => negateDec (decEq position (cast UFL))) rejectSwap
-solveNext 19 = useCornerTable tableUFL (\_, twist => decEq twist oriented) rejectTwist
+||| 表から行を選んで回し、次のコーナーピースを aligned にする
+solveCorner :
+  (corner : Fin Configuration.cornerCount) ->
+  (config : Configuration) -> (0 wellFormed : WellFormed config) ->
+  (0 edges : EdgesAlignedUpTo Configuration.edgeCount config) ->          -- すべてのエッジピースと、
+  (0 before : CornersAlignedUpTo (finToNat corner) config) ->             -- corner より前のコーナーピースが aligned なら、
+  Subset (List Move) (\moves =>                                           -- 面を回して、
+    ( EdgesAlignedUpTo Configuration.edgeCount (turnAll moves config)     -- エッジピースを aligned に保ったまま、
+    , CornersAlignedUpTo (S (finToNat corner)) (turnAll moves config) ))  -- corner も aligned にできる
+solveCorner corner config wellFormed edges before =
+  let 0 elsewhere = isElsewhere config.cornerPositions config.cornerTwists corner before succNotLTEpred
+      Element row here = chooseRow (cornerTable corner) (\row => decEq (cast row.position, row.twist) (cornerState config corner))
+                           (cornerTablesCover corner _ _ elsewhere
+                             (\case Refl => ulbIsNotAtUFL config wellFormed edges before)
+                             (\case Refl => uflIsNotTwisted config wellFormed before))
+      0 stay = cornersStay row.moves config (fromYes _ (cong snd row.keeps)) before
+      0 new = trans (cornerStateAfter row.moves config corner) (trans (cong (turnCorner row.moves) (sym here)) row.solves)
+  in Element row.moves (edgesStay row.moves config (fromYes _ (cong fst row.keeps)) edges, upToNext corner stay new)
 
-||| 20 個のピースがどれも aligned なら、その Configuration は solved である
+------------------------------------------------------------
+-- 5. 番号の順に 1 個ずつ aligned にする
+------------------------------------------------------------
+
+||| どのルービックキューブも、面を回して、先頭から n 個のエッジピースを aligned にできる
 export
-finishAll : (config : Configuration) -> AlignedUpTo (Configuration.edgeCount + Configuration.cornerCount) config -> config = Configuration.solved
-finishAll config (edges, corners) = allAlignedImpliesSolved config
-  (\i => indexAll (fromYes (finiteDecAll (\j => isElem j (map cast edgeOrder))) Refl i) edges)
-  (\i => indexAll (fromYes (finiteDecAll (\j => isElem j (map cast cornerOrder))) Refl i) corners)
-
-------------------------------------------------------------
--- 5. 先頭から 1 個ずつ aligned にする
-------------------------------------------------------------
-
-||| 20 以下のどの n についても、WellFormed な Configuration には、先頭から n 個のピースを aligned にする回転の列がある
-export
-solveUpTo : (n : Nat) -> (0 atMost20 : LTE n (Configuration.edgeCount + Configuration.cornerCount)) ->
-            (config : Configuration) -> (0 wellFormed : WellFormed config) ->
-            Subset (List Move) (\moves => AlignedUpTo n (turnAll moves config))
-solveUpTo Z     _        config wellFormed = Element [] ([], [])
-solveUpTo (S n) atMost20 config wellFormed =
-  let Element first yes = solveUpTo n (lteSuccLeft atMost20) config wellFormed
-      0 same : (finToNat (natToFinLTE n atMost20) = n)
-             = natToFinToNat n atMost20
-      Element next more = solveNext (natToFinLTE n atMost20) (turnAll first config)
-                         (turnAllKeepsWellFormed first wellFormed) (rewrite same in yes)
+solveEdges :
+  (n : Nat) -> (0 atMost : LTE n Configuration.edgeCount) ->
+  (config : Configuration) -> (0 wellFormed : WellFormed config) ->
+  Subset (List Move) (\moves => EdgesAlignedUpTo n (turnAll moves config))
+solveEdges Z     _      config wellFormed = Element [] (\_, less => absurd less)
+solveEdges (S n) atMost config wellFormed =
+  let Element first edges = solveEdges n (lteSuccLeft atMost) config wellFormed
+      0 same : (finToNat (natToFinLTE n atMost) = n) = natToFinToNat n atMost
+      Element next more = solveEdge (natToFinLTE n atMost) (turnAll first config)
+                            (turnAllKeepsWellFormed first wellFormed) (rewrite same in edges)
   in Element (first ++ next) (rewrite foldlAppend (flip turn) config first next in
-        replace {p = \k => AlignedUpTo (S k) (turnAll next (turnAll first config))} same more)
+       replace {p = \k => EdgesAlignedUpTo (S k) (turnAll next (turnAll first config))} same more)
+
+||| すべてのエッジピースが aligned なルービックキューブは、面を回して、
+||| エッジピースを aligned に保ったまま、先頭から n 個のコーナーピースも aligned にできる
+export
+solveCorners :
+  (n : Nat) -> (0 atMost : LTE n Configuration.cornerCount) ->
+  (config : Configuration) -> (0 wellFormed : WellFormed config) ->
+  (0 edges : EdgesAlignedUpTo Configuration.edgeCount config) ->
+  Subset (List Move) (\moves =>
+    ( EdgesAlignedUpTo Configuration.edgeCount (turnAll moves config)
+    , CornersAlignedUpTo n (turnAll moves config) ))
+solveCorners Z     _      config wellFormed edges = Element [] (edges, \_, less => absurd less)
+solveCorners (S n) atMost config wellFormed edges =
+  let Element first yes = solveCorners n (lteSuccLeft atMost) config wellFormed edges
+      0 same : (finToNat (natToFinLTE n atMost) = n) = natToFinToNat n atMost
+      Element next more = solveCorner (natToFinLTE n atMost) (turnAll first config)
+                            (turnAllKeepsWellFormed first wellFormed) (fst yes) (rewrite same in snd yes)
+  in Element (first ++ next) (rewrite foldlAppend (flip turn) config first next in
+       ( fst more
+       , replace {p = \k => CornersAlignedUpTo (S k) (turnAll next (turnAll first config))} same (snd more) ))
+
+||| すべてのエッジピースとコーナーピースが aligned なら、その Configuration は solved である
+export
+finishAll :
+  (config : Configuration) -> EdgesAlignedUpTo Configuration.edgeCount config ->
+  CornersAlignedUpTo Configuration.cornerCount config -> config = Configuration.solved
+finishAll config edges corners = allAlignedImpliesSolved config
+  (\i => edges i (elemSmallerThanBound i)) (\i => corners i (elemSmallerThanBound i))

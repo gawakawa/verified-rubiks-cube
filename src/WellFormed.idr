@@ -1,8 +1,6 @@
 module WellFormed
 
 import public Configuration
-import Data.Either
-import Data.Vect.Properties
 
 %default total
 
@@ -97,67 +95,44 @@ turnAllKeepsWellFormed (move :: moves) wellFormed = turnAllKeepsWellFormed moves
 -- 条件からわかること
 ------------------------------------------------------------
 
-||| 面を回して、ほかのエッジピースをすべて aligned にしたとき、最後の 1 個のエッジピースだけが裏返っていることはない
+||| 1 個のエッジピースだけが裏返っているルービックキューブはない
 export
 lastEdgeIsNotFlipped :
-  {config : Configuration} -> (moves : List Move) -> WellFormed config -> (last : Fin Configuration.edgeCount) ->
-  ((other : Fin Configuration.edgeCount) -> Not (other = last) ->
-    Aligned (turnAll moves config).edgePositions (turnAll moves config).edgeFlips other) ->
-  Not (index last (turnAll moves config).edgeFlips = Configuration.flipped)
-lastEdgeIsNotFlipped moves wellFormed last others flipped =
-  let sum   = sumIsSingleTerm (turnAll moves config).edgeFlips last (\i, differs => cong snd (others i differs))
-  in absurd (trans (sym (flipsSumToZero (turnAllKeepsWellFormed moves wellFormed))) (trans sum flipped))
+  {config : Configuration} -> WellFormed config ->
+  (last : Fin Configuration.edgeCount) ->
+  ((other : Fin Configuration.edgeCount) ->  -- どのエッジピース other についても、
+    Not (other = last) ->                    -- other が last でないなら、
+    index other config.edgeFlips = 0) ->     -- other は裏返っていない
+  index last config.edgeFlips = 0            -- このとき、last も裏返っていない
+lastEdgeIsNotFlipped wellFormed last others =
+  trans (sym (sumIsSingleTerm config.edgeFlips last others)) (flipsSumToZero wellFormed)
 
-||| 面を回して、ほかのコーナーピースをすべて aligned にしたとき、最後の 1 個のコーナーピースだけがひねられていることはない
+||| 1 個のコーナーピースだけがひねられているルービックキューブはない
 export
 lastCornerIsNotTwisted :
-  {config : Configuration} -> (moves : List Move) -> WellFormed config -> (last : Fin Configuration.cornerCount) ->
-  ((other : Fin Configuration.cornerCount) -> Not (other = last) ->
-    Aligned (turnAll moves config).cornerPositions (turnAll moves config).cornerTwists other) ->
-  Not (Either (index last (turnAll moves config).cornerTwists = Configuration.twistedRight)
-              (index last (turnAll moves config).cornerTwists = Configuration.twistedLeft))
-lastCornerIsNotTwisted moves wellFormed last others twisted =
-  let sum   = sumIsSingleTerm (turnAll moves config).cornerTwists last (\i, differs => cong snd (others i differs))
-      zero  = trans (sym (twistsSumToZero (turnAllKeepsWellFormed moves wellFormed))) sum
-  in case twisted of
-       Left right => absurd (trans zero right)
-       Right left => absurd (trans zero left)
+  {config : Configuration} -> WellFormed config ->
+  (last : Fin Configuration.cornerCount) ->
+  ((other : Fin Configuration.cornerCount) ->  -- どのコーナーピース other についても、
+    Not (other = last) ->                      -- other が last でないなら、
+    index other config.cornerTwists = 0) ->    -- other はひねられていない
+  index last config.cornerTwists = 0           -- このとき、last もひねられていない
+lastCornerIsNotTwisted wellFormed last others =
+  trans (sym (sumIsSingleTerm config.cornerTwists last others)) (twistsSumToZero wellFormed)
 
-||| ピースのある位置。Left はエッジピースと、その位置を表す。Right はコーナーピースと、その位置を表す
-public export
-positionOf : Configuration -> Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount) ->
-             Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)
-positionOf config = bimap (\edge => index edge config.edgePositions.images) (\corner => index corner config.cornerPositions.images)
-
-||| 恒等置換は偶置換である
-fixedIsEven : {n : Nat} -> (p : Permutation n) -> ((k : Fin n) -> index k p.images = k) -> parity p = 0
-fixedIsEven p fixed =
-  trans (cong parity (samePermutation p identity (vectorExtensionality _ _ (\k => trans (fixed k) (sym (indexRange k))))))
-        (cong cast (signIdentity n))
-
-||| 面を回して、ほかのピースをすべて solved での位置に戻したとき、最後の 2 個のピースだけが入れ替わっていることはない
+||| 2 個のコーナーピースだけが入れ替わっているルービックキューブはない
 export
-lastTwoAreNotSwapped :
-  {config : Configuration} -> (moves : List Move) -> WellFormed config ->
-  (i, j : Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)) -> Not (i = j) ->
-  ((other : Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)) -> Not (other = i) -> Not (other = j) ->
-    positionOf (turnAll moves config) other = other) ->
-  Not (positionOf (turnAll moves config) i = j, positionOf (turnAll moves config) j = i)
-lastTwoAreNotSwapped moves wellFormed (Left i) (Left j) differs others (toJ, toI) =
-  let even = fixedIsEven (turnAll moves config).cornerPositions
-               (\k => injective (others (Right k) (\case Refl impossible) (\case Refl impossible)))
-      odd  = swapIsOdd (turnAll moves config).edgePositions i j
-               (fromYes (finiteDecAll (\a => finiteDecAll (isOddSwap {n = edgeCount} a))) Refl i j)
-               (\same => differs (cong Left same)) (injective toJ) (injective toI)
-               (\k, first, second => injective (others (Left k) (\same => first (injective same)) (\same => second (injective same))))
-  in absurd (trans (sym odd) (trans (paritiesAgree (turnAllKeepsWellFormed moves wellFormed)) even))
-lastTwoAreNotSwapped moves wellFormed (Right i) (Right j) differs others (toJ, toI) =
-  let even = fixedIsEven (turnAll moves config).edgePositions
-               (\k => injective (others (Left k) (\case Refl impossible) (\case Refl impossible)))
-      odd  = swapIsOdd (turnAll moves config).cornerPositions i j
-               (fromYes (finiteDecAll (\a => finiteDecAll (isOddSwap {n = cornerCount} a))) Refl i j)
-               (\same => differs (cong Right same)) (injective toJ) (injective toI)
-               (\k, first, second => injective (others (Right k) (\same => first (injective same)) (\same => second (injective same))))
-  in absurd (trans (sym even) (trans (paritiesAgree (turnAllKeepsWellFormed moves wellFormed)) odd))
-lastTwoAreNotSwapped _ _ (Left _)  (Right _) _ _ (toJ, _) = case toJ of Refl impossible
-lastTwoAreNotSwapped _ _ (Right _) (Left _)  _ _ (toJ, _) = case toJ of Refl impossible
+lastTwoCornersAreNotSwapped :
+  {config : Configuration} -> WellFormed config ->
+  config.edgePositions = Permutation.identity ->           -- エッジピースは、どれも solved での位置にある
+  (i, j : Fin Configuration.cornerCount) ->
+  Not (i = j) ->
+  ((other : Fin Configuration.cornerCount) ->              -- どのコーナーピース other についても、
+    Not (other = i) -> Not (other = j) ->                  -- other が i でも j でもないなら、
+    index other config.cornerPositions.images = other) ->  -- other は solved での位置にある
+  Not ( index i config.cornerPositions.images = j          -- このとき、i と j は入れ替わっていない
+      , index j config.cornerPositions.images = i )
+lastTwoCornersAreNotSwapped wellFormed edgesHome i j differs others (toJ, toI) =
+  let even : (parity config.edgePositions = 0) = cong parity edgesHome
+      odd = swapIsOdd config.cornerPositions i j
+              (fromYes (finiteDecAll (\a => finiteDecAll (isOddSwap {n = cornerCount} a))) Refl i j) differs toJ toI others
+  in absurd (trans (sym even) (trans (paritiesAgree wellFormed) odd))
