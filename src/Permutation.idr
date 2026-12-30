@@ -26,7 +26,7 @@ isInjective images =
     No refuted => No (\inj => refuted (\_, _, same => injective @{inj} same))
 
 ||| n 次の置換。0 から n - 1 までの像を順に並べて表す。
-||| 像の列が単射であることは等式で表す。標準ライブラリの IsYes で表すと、型検査に数倍の時間がかかるからである
+||| injective を IsYes で表さないのは、ItIsYes で証明すると、証明全体が書き出されて型検査が遅くなるからである
 public export
 record Permutation (n : Nat) where
   constructor MkPermutation
