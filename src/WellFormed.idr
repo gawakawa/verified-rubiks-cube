@@ -106,23 +106,23 @@ sumIsLastTerm (x :: xs) (FS last) zeros =
 ||| 面を回して、ほかのエッジピースをすべて aligned にしたとき、最後の 1 個のエッジピースだけが裏返っていることはない
 export
 lastEdgeIsNotFlipped :
-  {config : Configuration} -> WellFormed config -> (moves : List Move) -> (last : Fin Configuration.edgeCount) ->
+  {config : Configuration} -> (moves : List Move) -> WellFormed config -> (last : Fin Configuration.edgeCount) ->
   ((other : Fin Configuration.edgeCount) -> Not (other = last) ->
     isAligned (turnAll moves config).edgePositions (turnAll moves config).edgeFlips other = True) ->
   Not (index last (turnAll moves config).edgeFlips = Configuration.flipped)
-lastEdgeIsNotFlipped wellFormed moves last others flipped =
+lastEdgeIsNotFlipped moves wellFormed last others flipped =
   let sum   = sumIsLastTerm (turnAll moves config).edgeFlips last (\i, differs => snd (useAligned _ _ i (others i differs)))
   in absurd (trans (sym (flipsSumToZero (turnAllKeepsWellFormed moves wellFormed))) (trans sum flipped))
 
 ||| 面を回して、ほかのコーナーピースをすべて aligned にしたとき、最後の 1 個のコーナーピースだけがひねられていることはない
 export
 lastCornerIsNotTwisted :
-  {config : Configuration} -> WellFormed config -> (moves : List Move) -> (last : Fin Configuration.cornerCount) ->
+  {config : Configuration} -> (moves : List Move) -> WellFormed config -> (last : Fin Configuration.cornerCount) ->
   ((other : Fin Configuration.cornerCount) -> Not (other = last) ->
     isAligned (turnAll moves config).cornerPositions (turnAll moves config).cornerTwists other = True) ->
   Not (Either (index last (turnAll moves config).cornerTwists = Configuration.twistedRight)
               (index last (turnAll moves config).cornerTwists = Configuration.twistedLeft))
-lastCornerIsNotTwisted wellFormed moves last others twisted =
+lastCornerIsNotTwisted moves wellFormed last others twisted =
   let sum   = sumIsLastTerm (turnAll moves config).cornerTwists last (\i, differs => snd (useAligned _ _ i (others i differs)))
       zero  = trans (sym (twistsSumToZero (turnAllKeepsWellFormed moves wellFormed))) sum
   in case twisted of
@@ -174,12 +174,12 @@ swapIsOdd p i j odd differs toJ toI fixed with (i == j) proof compared
 ||| 面を回して、ほかのピースをすべて solved での位置に戻したとき、最後の 2 個のピースだけが入れ替わっていることはない
 export
 lastTwoAreNotSwapped :
-  {config : Configuration} -> WellFormed config -> (moves : List Move) ->
+  {config : Configuration} -> (moves : List Move) -> WellFormed config ->
   (i, j : Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)) -> Not (i = j) ->
   ((other : Either (Fin Configuration.edgeCount) (Fin Configuration.cornerCount)) -> Not (other = i) -> Not (other = j) ->
     positionOf (turnAll moves config) other = other) ->
   Not (positionOf (turnAll moves config) i = j, positionOf (turnAll moves config) j = i)
-lastTwoAreNotSwapped wellFormed moves (Left i) (Left j) differs others (toJ, toI) =
+lastTwoAreNotSwapped moves wellFormed (Left i) (Left j) differs others (toJ, toI) =
   let even = fixedIsEven (turnAll moves config).cornerPositions
                (\k => injective (others (Right k) (\case Refl impossible) (\case Refl impossible)))
       odd  = swapIsOdd (turnAll moves config).edgePositions i j
@@ -187,7 +187,7 @@ lastTwoAreNotSwapped wellFormed moves (Left i) (Left j) differs others (toJ, toI
                (\same => differs (cong Left same)) (injective toJ) (injective toI)
                (\k, first, second => injective (others (Left k) (\same => first (injective same)) (\same => second (injective same))))
   in absurd (trans (sym odd) (trans (paritiesAgree (turnAllKeepsWellFormed moves wellFormed)) even))
-lastTwoAreNotSwapped wellFormed moves (Right i) (Right j) differs others (toJ, toI) =
+lastTwoAreNotSwapped moves wellFormed (Right i) (Right j) differs others (toJ, toI) =
   let even = fixedIsEven (turnAll moves config).edgePositions
                (\k => injective (others (Left k) (\case Refl impossible) (\case Refl impossible)))
       odd  = swapIsOdd (turnAll moves config).cornerPositions i j

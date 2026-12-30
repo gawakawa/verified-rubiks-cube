@@ -112,14 +112,14 @@ isElsewhere positions turns earlier one yes new with (isListed earlier (index on
 
 ||| 位置と、裏返りやひねりが指定したものである行が表にあるとき、その行を、指定したものであることの証明と一緒に取り出す
 pickRow : Cast piece (Fin n) => {0 positions : Configuration -> Permutation n} -> {0 turns : Configuration -> Vect n (Cyclic (S m))} ->
-          {0 count : Nat} -> {0 goal : piece} -> (position : Fin n) -> (turned : Cyclic (S m)) -> (table : List (Row positions turns count goal)) ->
+          {0 count : Nat} -> {0 goal : piece} -> (table : List (Row positions turns count goal)) -> (position : Fin n) -> (turned : Cyclic (S m)) ->
           (0 found : hasRow table position turned = True) ->
           (row : Row positions turns count goal ** (cast row.position = position, row.turned = turned))
-pickRow position turned []            found = void (absurd found)
-pickRow position turned (row :: rows) found with (isRowFor position turned row) proof this
+pickRow []            position turned found = void (absurd found)
+pickRow (row :: rows) position turned found with (isRowFor position turned row) proof this
   _ | True  = (row ** ( equalsMeansSame _ _ (andLeft (cast row.position == position) (row.turned == turned) this)
                       , equalsMeansSame _ _ (andRight (cast row.position == position) (row.turned == turned) this)))
-  _ | False = pickRow position turned rows found
+  _ | False = pickRow rows position turned found
 
 ||| 次のピース one の表から、今の位置と、裏返りやひねりに合う行を選ぶ。その行の回転を先頭から順に行うと、one は aligned になる
 useTable : {n, m : Nat} -> Cast piece (Fin n) => {0 positions : Configuration -> Permutation n} ->
@@ -135,7 +135,7 @@ useTable table p xs covers possible =
   let 0 found = useImplied _ _ possible
                   (useEvery (isCovered earlier extra table (index (cast one) p.images))
                     (useEvery (\i => holdsOnEvery (isCovered earlier extra table i)) covers (index (cast one) p.images)) (index (cast one) xs))
-      (row ** (samePosition, sameTurn)) = pickRow (index (cast one) p.images) (index (cast one) xs) table found
+      (row ** (samePosition, sameTurn)) = pickRow table (index (cast one) p.images) (index (cast one) xs) found
   in (row ** irrelevantEq (arrives p _ xs _ (cast one)
        (trans (cong2 (\i, t => ( index i (positions (turnAll row.moves Configuration.solved)).images
                               , Cyclic.add t (index i (turns (turnAll row.moves Configuration.solved))) )) (sym samePosition) (sym sameTurn))
@@ -172,18 +172,18 @@ alignedBoth : (n : Nat) -> (config : Configuration) ->
 alignedBoth n config edges corners = rewrite edges in corners
 
 ||| 先頭から n 個のエッジピースは、回転の列 moves を行ったあとも aligned である
-edgesStay : (n : Nat) -> (config : Configuration) -> (moves : List Move) -> AlignedUpTo n config ->
+edgesStay : (n : Nat) -> (moves : List Move) -> (config : Configuration) -> AlignedUpTo n config ->
             AlignedUpTo n (turnAll moves Configuration.solved) ->
             holdsOnAll (edgeIsAligned (turnAll moves config)) (take n MoveTable.edgeOrder) = True
-edgesStay n config moves yes keeps =
+edgesStay n moves config yes keeps =
   rewrite turnAllIsProduct moves config in
   combineAll _ _ _ (\edge => staysAligned _ _ _ _ (cast edge)) (take n edgeOrder) (alignedEdges n config yes) (alignedEdges n _ keeps)
 
 ||| 先頭から n 個のうちのコーナーピースは、回転の列 moves を行ったあとも aligned である
-cornersStay : (n : Nat) -> (config : Configuration) -> (moves : List Move) -> AlignedUpTo n config ->
+cornersStay : (n : Nat) -> (moves : List Move) -> (config : Configuration) -> AlignedUpTo n config ->
               AlignedUpTo n (turnAll moves Configuration.solved) ->
               holdsOnAll (cornerIsAligned (turnAll moves config)) (take (minus n Configuration.edgeCount) MoveTable.cornerOrder) = True
-cornersStay n config moves yes keeps =
+cornersStay n moves config yes keeps =
   rewrite turnAllIsProduct moves config in
   combineAll _ _ _ (\corner => staysAligned _ _ _ _ (cast corner)) (take (minus n edgeCount) cornerOrder)
     (alignedCorners n config yes) (alignedCorners n _ keeps)
@@ -216,9 +216,9 @@ useEdgeTable table extra holds config wellFormed yes =
         = rewrite turnAllIsProduct row.moves config in new
       0 edges : (holdsOnAll (edgeIsAligned (turnAll row.moves config)) (take (S n) MoveTable.edgeOrder) = True)
         = trans (cong (holdsOnAll (edgeIsAligned (turnAll row.moves config))) isNext)
-            (addLast _ _ edge (edgesStay n config row.moves yes row.keeps) arrived)
+            (addLast _ _ edge (edgesStay n row.moves config yes row.keeps) arrived)
       0 corners : (holdsOnAll (cornerIsAligned (turnAll row.moves config)) (take (minus (S n) Configuration.edgeCount) MoveTable.cornerOrder) = True)
-        = trans (cong (holdsOnAll (cornerIsAligned (turnAll row.moves config))) sameCorners) (cornersStay n config row.moves yes row.keeps)
+        = trans (cong (holdsOnAll (cornerIsAligned (turnAll row.moves config))) sameCorners) (cornersStay n row.moves config yes row.keeps)
   in (row.moves ** irrelevantEq (alignedBoth (S n) _ edges corners))
 
 ||| 順番の n + 1 個目がコーナーピース corner のとき、そのピースの表から SolvesNext n を作る。
@@ -243,10 +243,10 @@ useCornerTable table extra holds config wellFormed yes =
       0 arrived : (cornerIsAligned (turnAll row.moves config) corner = True)
         = rewrite turnAllIsProduct row.moves config in new
       0 edges : (holdsOnAll (edgeIsAligned (turnAll row.moves config)) (take (S n) MoveTable.edgeOrder) = True)
-        = trans (cong (holdsOnAll (edgeIsAligned (turnAll row.moves config))) sameEdges) (edgesStay n config row.moves yes row.keeps)
+        = trans (cong (holdsOnAll (edgeIsAligned (turnAll row.moves config))) sameEdges) (edgesStay n row.moves config yes row.keeps)
       0 corners : (holdsOnAll (cornerIsAligned (turnAll row.moves config)) (take (minus (S n) Configuration.edgeCount) MoveTable.cornerOrder) = True)
         = trans (cong (holdsOnAll (cornerIsAligned (turnAll row.moves config))) isNext)
-            (addLast _ _ corner (cornersStay n config row.moves yes row.keeps) arrived)
+            (addLast _ _ corner (cornersStay n row.moves config yes row.keeps) arrived)
   in (row.moves ** irrelevantEq (alignedBoth (S n) _ edges corners))
 
 ------------------------------------------------------------
@@ -267,7 +267,7 @@ skipFalse True  _ no _   = absurd no
 ||| WellFormed で、先頭から 11 個が aligned なら、UL は裏返っていない
 rejectFlip : (config : Configuration) -> WellFormed config -> AlignedUpTo 11 config -> index 11 config.edgeFlips == 0 = True
 rejectFlip config wellFormed yes =
-  notFlipped (index 11 config.edgeFlips) (lastEdgeIsNotFlipped wellFormed [] 11 (\other, differs =>
+  notFlipped (index 11 config.edgeFlips) (lastEdgeIsNotFlipped [] wellFormed 11 (\other, differs =>
     useListed (isAligned config.edgePositions config.edgeFlips) (take 11 edgeOrder) (alignedEdges 11 config yes) other
       (skipFalse _ _ (isDifferent other 11 differs) (useEvery (\i => i == 11 || isListed (take 11 edgeOrder) i) Refl other))))
   where
@@ -279,7 +279,7 @@ rejectFlip config wellFormed yes =
 ||| WellFormed で、先頭から 19 個が aligned なら、UFL はひねられていない
 rejectTwist : (config : Configuration) -> WellFormed config -> AlignedUpTo 19 config -> index 7 config.cornerTwists == 0 = True
 rejectTwist config wellFormed yes =
-  notTwisted (index 7 config.cornerTwists) (lastCornerIsNotTwisted wellFormed [] 7 (\other, differs =>
+  notTwisted (index 7 config.cornerTwists) (lastCornerIsNotTwisted [] wellFormed 7 (\other, differs =>
     useListed (isAligned config.cornerPositions config.cornerTwists) (take 7 cornerOrder) (alignedCorners 19 config yes) other
       (skipFalse _ _ (isDifferent other 7 differs) (useEvery (\i => i == 7 || isListed (take 7 cornerOrder) i) Refl other))))
   where
@@ -294,7 +294,7 @@ rejectSwap : (config : Configuration) -> WellFormed config -> AlignedUpTo 18 con
              not (index 6 config.cornerPositions.images == 7) = True
 rejectSwap config wellFormed yes with (index 6 config.cornerPositions.images == 7) proof same
   _ | False = Refl
-  _ | True  = absurd (lastTwoAreNotSwapped wellFormed [] (Right 6) (Right 7) (\case Refl impossible) others
+  _ | True  = absurd (lastTwoAreNotSwapped [] wellFormed (Right 6) (Right 7) (\case Refl impossible) others
                        (cong Right atUFL, cong Right (remaining _ elsewhere apart)))
   where
     ||| ULB は UFL の位置にある
