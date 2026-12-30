@@ -37,6 +37,30 @@ data EdgePiece = DF | DR | DB | DL | FR | BR | BL | FL | UF | UR | UB | UL
 public export
 data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
 
+||| エッジピースを、その名前の文字列にする
+export
+%hint
+showEdgePiece : Show EdgePiece
+showEdgePiece = %runElab derive
+
+||| コーナーピースを、その名前の文字列にする
+export
+%hint
+showCornerPiece : Show CornerPiece
+showCornerPiece = %runElab derive
+
+||| 名前の文字列をエッジピースに直す。どのエッジピースの名前でもなければ Nothing を返す
+export
+Cast String (Maybe EdgePiece) where
+  cast word = Data.List.find (\piece => show piece == word)
+    [DF, DR, DB, DL, FR, BR, BL, FL, UF, UR, UB, UL]
+
+||| 名前の文字列をコーナーピースに直す。どのコーナーピースの名前でもなければ Nothing を返す
+export
+Cast String (Maybe CornerPiece) where
+  cast word = Data.List.find (\piece => show piece == word)
+    [DFR, DRB, DBL, DLF, URF, UBR, ULB, UFL]
+
 ||| エッジピースの個数
 public export
 edgeCount : Nat
@@ -222,13 +246,6 @@ export
 %hint
 showMove : Show Move
 showMove = %runElab derive
-
-||| 記法で書いた文字列を回転に直す。記法にない文字列なら Nothing を返す
-export
-Cast String (Maybe Move) where
-  cast word = Data.List.find (\move => show move == word)
-    [U, U2, U', D, D2, D', R, R2, R',
-     L, L2, L', F, F2, F', B, B2, B']
 
 ||| 回す面と、その面を時計回りに 90 度ずつ回す回数に直す
 public export

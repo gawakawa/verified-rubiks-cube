@@ -1,7 +1,5 @@
 module Main
 
-import Configuration
-import WellFormed
 import RubiksCube
 import Solve
 import Data.String
@@ -10,20 +8,14 @@ import System.File
 
 %default covering
 
-||| 1 行に書いた回転で solved を崩し、それを solved に戻す回転の列を返す。読めない回転があれば、そのことを知らせる文を返す
-answer : (line : String) -> String
-answer line = case the (Maybe (List Move)) (traverse cast (words line)) of
-  Nothing    => "読めない回転があります: " ++ line
-  Just moves =>
-    let cube = MkRubiksCube (turnAll moves solved) (turnAllKeepsWellFormed moves solvedIsWellFormed)
-        (solution ** _) = solve cube
-    in unwords (map show solution)
-
-||| 引数で渡されたファイルを読み、1 行ごとに answer の結果を出力する
+||| 引数で渡されたファイルからルービックキューブを読み、それを solved にする回転の列を出力する
 main : IO ()
 main = do
   [_, path] <- getArgs
-    | _ => die "回転を書いたファイルを 1 つ指定してください"
+    | _ => die "ルービックキューブを書いたファイルを 1 つ指定してください"
   Right contents <- readFile path
     | Left err => die ("ファイルを読めません: " ++ path ++ ": " ++ show err)
-  traverse_ (putStrLn . answer) (lines contents)
+  let Just cube = parse contents
+    | Nothing => die ("ルービックキューブとして読めません: " ++ path)
+  let (moves ** _) = solve cube
+  putStrLn (unwords (map show moves))
