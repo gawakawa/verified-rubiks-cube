@@ -33,7 +33,7 @@ const FACE_TRANSFORMS = {
   B: "rotateY(180deg)",
 };
 
-const SOLVE_QUARTER_MS = 300;
+const SOLVE_QUARTER_MS = 100;
 const DRAG_THRESHOLD_PX = 8;
 
 const add = (a, b) => a.map((v, i) => v + b[i]);
