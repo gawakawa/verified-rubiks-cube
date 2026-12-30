@@ -2,6 +2,7 @@ package verified-rubiks-cube
 
 sourcedir = "src"
 depends = contrib
+        , algebra
 modules = Configuration
         , WellFormed
         , RubiksCube
