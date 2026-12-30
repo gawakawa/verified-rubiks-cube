@@ -1,7 +1,8 @@
 module MoveTable
 
 import public Configuration
-import Data.List
+import public Data.List
+import public Data.List.Quantifiers
 
 %default total
 
@@ -15,19 +16,25 @@ public export
 cornerOrder : List CornerPiece
 cornerOrder = [DFR, DRB, DBL, DLF, URF, UBR, ULB, UFL]
 
-||| リストのどの要素も条件に合うか
-public export
-holdsOnAll : (a -> Bool) -> List a -> Bool
-holdsOnAll p []        = True
-holdsOnAll p (x :: xs) = p x && holdsOnAll p xs
-
-||| 先頭から n 個のピースが aligned である。n が 12 以下なら、エッジピースの n 個を調べる。
-||| 12 を超えたら、エッジピースの 12 個と、コーナーピースの n - 12 個を調べる
+||| 先頭から n 個のピースが aligned である
 public export
 AlignedUpTo : Nat -> Configuration -> Type
 AlignedUpTo n config =
-  (holdsOnAll (\edge => isAligned config.edgePositions config.edgeFlips (cast edge)) (take n MoveTable.edgeOrder) &&
-   holdsOnAll (\corner => isAligned config.cornerPositions config.cornerTwists (cast corner)) (take (minus n Configuration.edgeCount) MoveTable.cornerOrder)) = True
+  ( All (Aligned config.edgePositions config.edgeFlips)
+        (map Prelude.cast (take n MoveTable.edgeOrder))
+  , All (Aligned config.cornerPositions config.cornerTwists)
+        (map Prelude.cast (take (minus n Configuration.edgeCount) MoveTable.cornerOrder)) )
+
+||| 先頭から n 個のピースが aligned であるかは決定可能である
+public export
+isAlignedUpTo : (n : Nat) -> (config : Configuration) -> Dec (AlignedUpTo n config)
+isAlignedUpTo n config =
+  case ( all (\i => decEq (index i config.edgePositions.images, index i config.edgeFlips) (i, 0)) (map cast (take n edgeOrder))
+       , all (\i => decEq (index i config.cornerPositions.images, index i config.cornerTwists) (i, 0))
+             (map cast (take (minus n edgeCount) cornerOrder)) ) of
+    (Yes edges, Yes corners) => Yes (edges, corners)
+    (No differs, _)          => No (\aligned => differs (fst aligned))
+    (_, No differs)          => No (\aligned => differs (snd aligned))
 
 ||| 表の 1 行。先頭から count 個のピースが aligned で、次のピース goal が、位置 position に、裏返りかひねり turned であるときに使う。
 ||| moves の回転を先頭から順に行うと、goal も aligned になり、先頭の count 個は aligned のままである。
@@ -48,7 +55,7 @@ record Row {n, m : Nat} {0 piece : Type} {auto number : Cast piece (Fin n)}
   0 solves : ( index (cast position) (positions (turnAll moves Configuration.solved)).images
              , Cyclic.add turned (index (cast position) (turns (turnAll moves Configuration.solved))) ) = (cast goal, 0)
   ||| moves の回転を先頭から順に行っても、先頭から count 個のピースは aligned のままである
-  0 keeps  : AlignedUpTo count (turnAll moves Configuration.solved)
+  0 keeps  : isYes (isAlignedUpTo count (turnAll moves Configuration.solved)) = True
 
 ||| 白と緑のエッジピースの表。このピースが取りうる位置と裏返りの組ごとに、そのピースを aligned にする回転を 1 行ずつ載せる
 public export

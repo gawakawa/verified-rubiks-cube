@@ -38,13 +38,11 @@ public export
 data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
 
 ||| エッジピースを、その名前の文字列にする
-export
 %hint
 showEdgePiece : Show EdgePiece
 showEdgePiece = %runElab derive
 
 ||| コーナーピースを、その名前の文字列にする
-export
 %hint
 showCornerPiece : Show CornerPiece
 showCornerPiece = %runElab derive
@@ -162,10 +160,10 @@ record Configuration where
   ||| コーナーピースのひねり
   cornerTwists    : Vect Configuration.cornerCount CornerTwist
 
-||| i 番目のピースが aligned かどうか
+||| i 番目のピースが aligned であること
 public export
-isAligned : {m : Nat} -> Permutation n -> Vect n (Cyclic (S m)) -> Fin n -> Bool
-isAligned positions turns i = index i positions.images == i && index i turns == 0
+Aligned : {m : Nat} -> Permutation n -> Vect n (Cyclic (S m)) -> Fin n -> Type
+Aligned positions turns i = (index i positions.images, index i turns) = (i, 0)
 
 ||| 20 個のピースがどれも aligned である Configuration
 public export
@@ -283,27 +281,13 @@ turnAll moves config = foldl (flip turn) config moves
 -- aligned と solved の性質
 ------------------------------------------------------------
 
-||| aligned なピースは、自分と同じ名前の位置にあり、裏返りもひねりもない
-export
-useAligned : {m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) -> (i : Fin n) ->
-             isAligned positions turns i = True -> (index i positions.images = i, index i turns = 0)
-useAligned positions turns i yes =
-  ( equalsMeansSame _ _ (andLeft (index i positions.images == i) (index i turns == 0) yes)
-  , equalsMeansSame _ _ (andRight (index i positions.images == i) (index i turns == 0) yes))
-
-||| 自分と同じ名前の位置にあり、裏返りもひねりもないピースは、aligned である
-export
-makeAligned : {m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) -> (i : Fin n) ->
-              index i positions.images = i -> index i turns = 0 -> isAligned positions turns i = True
-makeAligned positions turns i home oriented = rewrite home in rewrite oriented in rewrite equalsItself i in Refl
-
 ||| どのピースも aligned なら、位置の置換は恒等置換で、裏返りやひねりはどれも 0 である
 allAlignedImpliesIdentity : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) ->
-                            ((i : Fin n) -> isAligned positions turns i = True) ->
+                            ((i : Fin n) -> Aligned positions turns i) ->
                             (positions = Permutation.identity, turns = replicate n 0)
 allAlignedImpliesIdentity positions turns yes =
-  ( samePermutation _ _ (vectorExtensionality _ _ (\i => trans (fst (useAligned positions turns i (yes i))) (sym (indexRange i))))
-  , vectorExtensionality _ _ (\i => trans (snd (useAligned positions turns i (yes i))) (sym (indexReplicate i 0))))
+  ( samePermutation _ _ (vectorExtensionality _ _ (\i => trans (cong fst (yes i)) (sym (indexRange i))))
+  , vectorExtensionality _ _ (\i => trans (cong snd (yes i)) (sym (indexReplicate i 0))))
 
 ------------------------------------------------------------
 -- 積の性質
@@ -370,8 +354,8 @@ configurationMonoid = MkMonoid (productAssociative _ _ _) (productSolved _) (sol
 ||| どの Configuration も、すべてのピースが aligned なら solved である
 export
 allAlignedImpliesSolved : (config : Configuration) ->
-                          ((i : Fin Configuration.edgeCount) -> isAligned config.edgePositions config.edgeFlips i = True) ->
-                          ((i : Fin Configuration.cornerCount) -> isAligned config.cornerPositions config.cornerTwists i = True) ->
+                          ((i : Fin Configuration.edgeCount) -> Aligned config.edgePositions config.edgeFlips i) ->
+                          ((i : Fin Configuration.cornerCount) -> Aligned config.cornerPositions config.cornerTwists i) ->
                           config = Configuration.solved
 allAlignedImpliesSolved (MkConfiguration p xs q ys) edges corners =
   let (sameP, sameXs) = allAlignedImpliesIdentity p xs edges

@@ -21,7 +21,7 @@ record WellFormed (config : Configuration) where
   ||| エッジピースの位置の置換と、コーナーピースの位置の置換は、parity が等しい
   paritiesAgree   : parity config.edgePositions = parity config.cornerPositions
 
-||| Configuration が WellFormed かどうかを判定する
+||| Configuration が WellFormed であるかは決定可能である
 export
 isWellFormed : (config : Configuration) -> Dec (WellFormed config)
 isWellFormed config =
@@ -94,22 +94,6 @@ turnAllKeepsWellFormed []              wellFormed = wellFormed
 turnAllKeepsWellFormed (move :: moves) wellFormed = turnAllKeepsWellFormed moves (turnKeepsWellFormed move wellFormed)
 
 ------------------------------------------------------------
--- 番号についての総当たり
-------------------------------------------------------------
-
-||| 0 から n - 1 までのどの番号も条件に合うか
-public export
-holdsOnEvery : {n : Nat} -> (Fin n -> Bool) -> Bool
-holdsOnEvery {n = Z}   p = True
-holdsOnEvery {n = S _} p = p FZ && holdsOnEvery (\i => p (FS i))
-
-||| どの番号も条件に合うと確かめたなら、それぞれの番号も条件に合う
-export
-useEvery : {n : Nat} -> (p : Fin n -> Bool) -> holdsOnEvery p = True -> (i : Fin n) -> p i = True
-useEvery p yes FZ     = andLeft (p FZ) (holdsOnEvery (\i => p (FS i))) yes
-useEvery p yes (FS i) = useEvery (\j => p (FS j)) (andRight (p FZ) (holdsOnEvery (\j => p (FS j))) yes) i
-
-------------------------------------------------------------
 -- 条件からわかること
 ------------------------------------------------------------
 
@@ -131,10 +115,10 @@ export
 lastEdgeIsNotFlipped :
   {config : Configuration} -> (moves : List Move) -> WellFormed config -> (last : Fin Configuration.edgeCount) ->
   ((other : Fin Configuration.edgeCount) -> Not (other = last) ->
-    isAligned (turnAll moves config).edgePositions (turnAll moves config).edgeFlips other = True) ->
+    Aligned (turnAll moves config).edgePositions (turnAll moves config).edgeFlips other) ->
   Not (index last (turnAll moves config).edgeFlips = Configuration.flipped)
 lastEdgeIsNotFlipped moves wellFormed last others flipped =
-  let sum   = sumIsLastTerm (turnAll moves config).edgeFlips last (\i, differs => snd (useAligned _ _ i (others i differs)))
+  let sum   = sumIsLastTerm (turnAll moves config).edgeFlips last (\i, differs => cong snd (others i differs))
   in absurd (trans (sym (flipsSumToZero (turnAllKeepsWellFormed moves wellFormed))) (trans sum flipped))
 
 ||| 面を回して、ほかのコーナーピースをすべて aligned にしたとき、最後の 1 個のコーナーピースだけがひねられていることはない
@@ -142,11 +126,11 @@ export
 lastCornerIsNotTwisted :
   {config : Configuration} -> (moves : List Move) -> WellFormed config -> (last : Fin Configuration.cornerCount) ->
   ((other : Fin Configuration.cornerCount) -> Not (other = last) ->
-    isAligned (turnAll moves config).cornerPositions (turnAll moves config).cornerTwists other = True) ->
+    Aligned (turnAll moves config).cornerPositions (turnAll moves config).cornerTwists other) ->
   Not (Either (index last (turnAll moves config).cornerTwists = Configuration.twistedRight)
               (index last (turnAll moves config).cornerTwists = Configuration.twistedLeft))
 lastCornerIsNotTwisted moves wellFormed last others twisted =
-  let sum   = sumIsLastTerm (turnAll moves config).cornerTwists last (\i, differs => snd (useAligned _ _ i (others i differs)))
+  let sum   = sumIsLastTerm (turnAll moves config).cornerTwists last (\i, differs => cong snd (others i differs))
       zero  = trans (sym (twistsSumToZero (turnAllKeepsWellFormed moves wellFormed))) sum
   in case twisted of
        Left right => absurd (trans zero right)
@@ -160,11 +144,19 @@ positionOf config = bimap (\edge => index edge config.edgePositions.images) (\co
 
 ||| i と j を入れ替え、ほかの元を動かさない写像による像
 swapAt : (i, j, k : Fin n) -> Fin n
-swapAt i j k = if k == i then j else if k == j then i else k
+swapAt i j k = case decEq k i of
+  Yes _ => j
+  No _  => case decEq k j of
+    Yes _ => i
+    No _  => k
 
-||| 2 つの異なる元の入れ替えが奇置換になるか
-isOddSwap : {n : Nat} -> (i, j : Fin n) -> Bool
-isOddSwap i j = i == j || cast {to = Cyclic 2} (multiplyPairs pairSign (tabulate (swapAt i j))) == 1
+||| 異なる 2 つの元 i と j の入れ替えが奇置換であること
+OddSwap : {n : Nat} -> (i, j : Fin n) -> Type
+OddSwap i j = Not (i = j) -> cast {to = Cyclic 2} (multiplyPairs Permutation.pairSign (tabulate (swapAt i j))) = 1
+
+||| 異なる 2 つの元 i と j の入れ替えが奇置換であるかは決定可能である
+isOddSwap : {n : Nat} -> (i, j : Fin n) -> Dec (OddSwap i j)
+isOddSwap i j = implies (negateDec (decEq i j)) (decEq _ _)
 
 ||| 恒等置換は偶置換である
 fixedIsEven : {n : Nat} -> (p : Permutation n) -> ((k : Fin n) -> index k p.images = k) -> parity p = 0
@@ -173,21 +165,19 @@ fixedIsEven p fixed =
         (cong cast (signIdentity n))
 
 ||| 2 つの元だけを入れ替える置換は奇置換である
-swapIsOdd : {n : Nat} -> (p : Permutation n) -> (i, j : Fin n) -> isOddSwap i j = True -> Not (i = j) ->
+swapIsOdd : {n : Nat} -> (p : Permutation n) -> (i, j : Fin n) -> OddSwap i j -> Not (i = j) ->
             index i p.images = j -> index j p.images = i ->
             ((k : Fin n) -> Not (k = i) -> Not (k = j) -> index k p.images = k) -> parity p = 1
-swapIsOdd p i j odd differs toJ toI fixed with (i == j) proof compared
-  _ | True  = absurd (differs (equalsMeansSame i j compared))
-  _ | False = trans (cong (\xs => cast {to = Cyclic 2} (multiplyPairs pairSign xs)) (vectorExtensionality _ _ same)) (equalsMeansSame _ _ odd)
+swapIsOdd p i j odd differs toJ toI fixed =
+  trans (cong (\xs => cast {to = Cyclic 2} (multiplyPairs pairSign xs)) (vectorExtensionality _ _ same)) (odd differs)
   where
     ||| どの元の像も、i と j の入れ替えによる像に等しい
     image : (k : Fin n) -> index k p.images = swapAt i j k
-    image k with (k == i) proof first
-      _ | True  = rewrite equalsMeansSame k i first in toJ
-      _ | False with (k == j) proof second
-        _ | True  = rewrite equalsMeansSame k j second in toI
-        _ | False = fixed k (\eq => absurd (trans (sym first) (rewrite eq in equalsItself i)))
-                            (\eq => absurd (trans (sym second) (rewrite eq in equalsItself j)))
+    image k with (decEq k i)
+      _ | Yes first = rewrite first in toJ
+      _ | No notI with (decEq k j)
+        _ | Yes second = rewrite second in toI
+        _ | No notJ    = fixed k notI notJ
 
     ||| 置換の像の列は、i と j の入れ替えの像の列に等しい
     same : (k : Fin n) -> index k p.images = index k (tabulate (swapAt i j))
@@ -205,7 +195,7 @@ lastTwoAreNotSwapped moves wellFormed (Left i) (Left j) differs others (toJ, toI
   let even = fixedIsEven (turnAll moves config).cornerPositions
                (\k => injective (others (Right k) (\case Refl impossible) (\case Refl impossible)))
       odd  = swapIsOdd (turnAll moves config).edgePositions i j
-               (useEvery (isOddSwap i) (useEvery (\a => holdsOnEvery (isOddSwap {n = edgeCount} a)) Refl i) j)
+               (fromYes (finiteDecAll (\a => finiteDecAll (isOddSwap {n = edgeCount} a))) Refl i j)
                (\same => differs (cong Left same)) (injective toJ) (injective toI)
                (\k, first, second => injective (others (Left k) (\same => first (injective same)) (\same => second (injective same))))
   in absurd (trans (sym odd) (trans (paritiesAgree (turnAllKeepsWellFormed moves wellFormed)) even))
@@ -213,7 +203,7 @@ lastTwoAreNotSwapped moves wellFormed (Right i) (Right j) differs others (toJ, t
   let even = fixedIsEven (turnAll moves config).edgePositions
                (\k => injective (others (Left k) (\case Refl impossible) (\case Refl impossible)))
       odd  = swapIsOdd (turnAll moves config).cornerPositions i j
-               (useEvery (isOddSwap i) (useEvery (\a => holdsOnEvery (isOddSwap {n = cornerCount} a)) Refl i) j)
+               (fromYes (finiteDecAll (\a => finiteDecAll (isOddSwap {n = cornerCount} a))) Refl i j)
                (\same => differs (cong Right same)) (injective toJ) (injective toI)
                (\k, first, second => injective (others (Right k) (\same => first (injective same)) (\same => second (injective same))))
   in absurd (trans (sym even) (trans (paritiesAgree (turnAllKeepsWellFormed moves wellFormed)) odd))

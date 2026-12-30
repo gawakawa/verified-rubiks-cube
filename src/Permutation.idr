@@ -57,32 +57,6 @@ elemStays {xs = _ :: _ :: _} differs (There at) (There later) = There (elemStays
 -- 単射
 ------------------------------------------------------------
 
-||| 自分自身との比較は True になる
-export
-equalsItself : (x : Fin n) -> (x == x) = True
-equalsItself FZ     = Refl
-equalsItself (FS x) = equalsItself x
-
-||| 比較が True になる 2 つの元は等しい
-export
-equalsMeansSame : (x, y : Fin n) -> (x == y) = True -> x = y
-equalsMeansSame FZ     FZ     _    = Refl
-equalsMeansSame FZ     (FS _) same = absurd same
-equalsMeansSame (FS _) FZ     same = absurd same
-equalsMeansSame (FS x) (FS y) same = cong FS (equalsMeansSame x y same)
-
-||| 2 つの真偽値の論理積が True なら、左の真偽値は True である
-export
-andLeft : (p, q : Bool) -> (p && q) = True -> p = True
-andLeft True _ _ = Refl
-andLeft False _ no = absurd no
-
-||| 2 つの真偽値の論理積が True なら、右の真偽値は True である
-export
-andRight : (p, q : Bool) -> (p && q) = True -> q = True
-andRight True _ yes = yes
-andRight False _ no = absurd no
-
 ||| 単射である列は、先頭を除いても単射である
 tailIsInjective : (x : a) -> (xs : Vect k a) -> Injective (\i => index i (x :: xs)) -> Injective (\i => index i xs)
 tailIsInjective x xs inj = ComposeInjective {f = FS, g = \i => index i (x :: xs)}

@@ -14,8 +14,8 @@ import Progress
 export
 wellFormedIsSolvable : {config : Configuration} -> (0 _ : WellFormed config) -> Solvable config
 wellFormedIsSolvable wellFormed =
-  let (moves ** yes) = solveUpTo (edgeCount + cornerCount) reflexive config wellFormed
-  in (moves ** finishAll _ yes)
+  let Element moves yes = solveUpTo (edgeCount + cornerCount) reflexive config wellFormed
+  in (moves ** irrelevantEq (finishAll _ yes))
 
 ------------------------------------------------------------
 -- Solvable ならば WellFormed
