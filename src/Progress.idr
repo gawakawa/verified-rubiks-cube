@@ -2,7 +2,9 @@ module Progress
 
 import public WellFormed
 import public MoveTable
+import Data.Fin.Extra
 import Data.List
+import Data.Nat
 
 %default total
 
@@ -360,3 +362,22 @@ finishAll config yes = allAlignedImpliesSolved config
           (useEvery (isListed edgeOrder) Refl i))
   (\i => useListed (isAligned config.cornerPositions config.cornerTwists) cornerOrder (alignedCorners (edgeCount + cornerCount) config yes) i
           (useEvery (isListed cornerOrder) Refl i))
+
+------------------------------------------------------------
+-- 6. 先頭から 1 個ずつ aligned にする
+------------------------------------------------------------
+
+||| 20 以下のどの n についても、WellFormed な Configuration には、先頭から n 個のピースを aligned にする回転の列がある
+export
+solveUpTo : (n : Nat) -> (0 atMost20 : LTE n (Configuration.edgeCount + Configuration.cornerCount)) ->
+            (config : Configuration) -> (0 wellFormed : WellFormed config) ->
+            (moves : List Move ** AlignedUpTo n (turnAll moves config))
+solveUpTo Z     _        config wellFormed = ([] ** Refl)
+solveUpTo (S n) atMost20 config wellFormed =
+  let (first ** yes) = solveUpTo n (lteSuccLeft atMost20) config wellFormed
+      0 same : (finToNat (natToFinLTE n atMost20) = n)
+             = natToFinToNat n atMost20
+      (next ** more) = solveNext (natToFinLTE n atMost20) (turnAll first config)
+                         (turnAllKeepsWellFormed first wellFormed) (rewrite same in yes)
+  in (first ++ next ** rewrite foldlAppend (flip turn) config first next in
+        replace {p = \k => AlignedUpTo (S k) (turnAll next (turnAll first config))} (irrelevantEq same) more)

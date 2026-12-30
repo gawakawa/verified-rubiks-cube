@@ -277,8 +277,7 @@ turn move = let (face, count) = the (Face, Nat) (cast move) in Cyclic.iterate co
 ||| 回転の列を先頭から順に行ったあとの Configuration
 public export
 turnAll : List Move -> Configuration -> Configuration
-turnAll []              config = config
-turnAll (move :: moves) config = turnAll moves (turn move config)
+turnAll moves config = foldl (flip turn) config moves
 
 ------------------------------------------------------------
 -- aligned と solved の性質

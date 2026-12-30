@@ -57,6 +57,18 @@ productIsWellFormed (MkWellFormed flips twists parities) (MkWellFormed flips' tw
   (trans (parityIsHomomorphism c.edgePositions d.edgePositions)
     (trans (cong2 Cyclic.add parities parities') (sym (parityIsHomomorphism c.cornerPositions d.cornerPositions))))
 
+||| 積と、その右の Configuration が WellFormed なら、左の Configuration も WellFormed である
+export
+leftIsWellFormed : (c, d : Configuration) -> WellFormed (c * d) -> WellFormed d -> WellFormed c
+leftIsWellFormed c d (MkWellFormed flips twists parities) (MkWellFormed flips' twists' parities') = MkWellFormed
+  (irrelevantEq $ rightInjective cyclicGroup.grp (trans (sym (sumOfTurns c.edgePositions c.edgeFlips d.edgeFlips)) (trans flips (sym flips'))))
+  (irrelevantEq $ rightInjective cyclicGroup.grp (trans (sym (sumOfTurns c.cornerPositions c.cornerTwists d.cornerTwists)) (trans twists (sym twists'))))
+  (irrelevantEq $ rightInjective cyclicGroup.grp
+    (trans (sym (parityIsHomomorphism c.edgePositions d.edgePositions))
+      (trans parities
+        (trans (parityIsHomomorphism c.cornerPositions d.cornerPositions)
+          (cong (add (parity c.cornerPositions)) (sym parities'))))))
+
 ||| solved からどの面を時計回りに 90 度回した Configuration も WellFormed である
 quarterTurnIsWellFormed : (face : Face) -> WellFormed (quarterTurn face)
 quarterTurnIsWellFormed U = MkWellFormed Refl Refl Refl
