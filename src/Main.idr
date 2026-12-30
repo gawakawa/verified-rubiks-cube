@@ -1,8 +1,8 @@
 module Main
 
 import Configuration
+import WellFormed
 import RubiksCube
-import Preservation
 import Solve
 import Data.String
 import System

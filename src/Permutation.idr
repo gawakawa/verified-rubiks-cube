@@ -36,6 +36,7 @@ record Permutation (n : Nat) where
 ------------------------------------------------------------
 
 ||| どの番号の成分も等しい 2 つの列は等しい
+export
 vectorExtensionality : (xs, ys : Vect k a) -> ((i : Fin k) -> index i xs = index i ys) -> xs = ys
 vectorExtensionality []        []        _    = Refl
 vectorExtensionality (x :: xs) (y :: ys) same =
@@ -79,11 +80,13 @@ elemStays {xs = _ :: _ :: _} differs (There at) (There later) = There (elemStays
 ------------------------------------------------------------
 
 ||| 自分自身との比較は True になる
+export
 equalsItself : (x : Fin n) -> (x == x) = True
 equalsItself FZ     = Refl
 equalsItself (FS x) = equalsItself x
 
 ||| 比較が True になる 2 つの元は等しい
+export
 equalsMeansSame : (x, y : Fin n) -> (x == y) = True -> x = y
 equalsMeansSame FZ     FZ     _    = Refl
 equalsMeansSame FZ     (FS _) same = absurd same
@@ -96,11 +99,13 @@ elemIsMember Here = rewrite equalsItself x in Refl
 elemIsMember {xs = y :: _} (There later) = rewrite elemIsMember later in orTrueTrue (x == y)
 
 ||| 2 つの真偽値の論理積が True なら、左の真偽値は True である
+export
 andLeft : (p, q : Bool) -> (p && q) = True -> p = True
 andLeft True _ _ = Refl
 andLeft False _ no = absurd no
 
 ||| 2 つの真偽値の論理積が True なら、右の真偽値は True である
+export
 andRight : (p, q : Bool) -> (p && q) = True -> q = True
 andRight True _ yes = yes
 andRight False _ no = absurd no

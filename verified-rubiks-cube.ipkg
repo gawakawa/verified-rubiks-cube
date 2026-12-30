@@ -7,10 +7,11 @@ modules = Cyclic
         , Permutation
         , Configuration
         , WellFormed
-        , RubiksCube
-        , Preservation
+        , Solvable
         , MoveTable
         , Progress
+        , WellFormedIffSolvable
+        , RubiksCube
         , Solve
 main = Main
 executable = verified-rubiks-cube

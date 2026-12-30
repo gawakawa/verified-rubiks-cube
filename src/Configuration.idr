@@ -1,9 +1,7 @@
 module Configuration
 
+import public Permutation
 import Data.List
-import public Data.List.Elem
-import public Data.Vect
-import public Data.Vect.Properties.Index
 import Deriving.Show
 
 %default total
@@ -24,55 +22,157 @@ import Deriving.Show
 public export
 data Face = U | D | R | L | F | B
 
-||| 2 つの面が同じ面かどうか
-public export
-Eq Face where
-  U == U = True
-  D == D = True
-  R == R = True
-  L == L = True
-  F == F = True
-  B == B = True
-  _ == _ = False
+------------------------------------------------------------
+-- ピース
+------------------------------------------------------------
 
-||| face を反時計回りに 90 度回したとき、from を向いていたシールが次に向く面。
-||| 回す向きは、face を外から見て決める。たとえば R を回すと、F を向いていたシールは D へ、
-||| D は B へ、B は U へ、U は F へ移る。
-|||
-|||         U
-|||       +---+
-|||     F | R | B      R を外から見た向き
-|||       +---+
-|||         D
-|||
-||| face 自身と、その反対側の面を向いていたシールは、同じ面を向いたままである。
+||| 12 個のエッジピース。付いているシールの文字を並べて名前とする。
+||| 位置も、その場所が面している面の文字を並べて、同じ名前で呼ぶ
 public export
-rotate : (face : Face) -> (from : Face) -> Face
-rotate R F = D
-rotate R D = B
-rotate R B = U
-rotate R U = F
-rotate L F = U
-rotate L U = B
-rotate L B = D
-rotate L D = F
-rotate U F = R
-rotate U R = B
-rotate U B = L
-rotate U L = F
-rotate D F = L
-rotate D L = B
-rotate D B = R
-rotate D R = F
-rotate F U = L
-rotate F L = D
-rotate F D = R
-rotate F R = U
-rotate B U = R
-rotate B R = D
-rotate B D = L
-rotate B L = U
-rotate _ from = from
+data EdgePiece = DF | DR | DB | DL | FR | BR | BL | FL | UF | UR | UB | UL
+
+||| 8 個のコーナーピース。ピースの名前と位置の名前の付け方は、エッジピースと同じである
+public export
+data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
+
+||| エッジピースの番号
+public export
+Cast EdgePiece (Fin 12) where
+  cast DF = 0
+  cast DR = 1
+  cast DB = 2
+  cast DL = 3
+  cast FR = 4
+  cast BR = 5
+  cast BL = 6
+  cast FL = 7
+  cast UF = 8
+  cast UR = 9
+  cast UB = 10
+  cast UL = 11
+
+||| コーナーピースの番号
+public export
+Cast CornerPiece (Fin 8) where
+  cast DFR = 0
+  cast DRB = 1
+  cast DBL = 2
+  cast DLF = 3
+  cast URF = 4
+  cast UBR = 5
+  cast ULB = 6
+  cast UFL = 7
+
+||| ピースのある位置の名前を番号順に並べた列から作った、位置の置換
+public export
+arrange : Cast piece (Fin n) => (positions : Vect n piece) ->
+          {auto 0 distinct : isInjective (map (cast {to = Fin n}) positions) = True} -> Permutation n
+arrange positions = MkPermutation (map cast positions) distinct
+
+||| 裏返りもひねりもないこと
+public export
+Oriented : {n : Nat} -> Cyclic (S n)
+Oriented = 0
+
+||| エッジピースの裏返り
+public export
+Flipped : Cyclic 2
+Flipped = 1
+
+||| コーナーピースの右ひねり
+public export
+TwistedRight : Cyclic 3
+TwistedRight = 1
+
+||| コーナーピースの左ひねり
+public export
+TwistedLeft : Cyclic 3
+TwistedLeft = 2
+
+------------------------------------------------------------
+-- Configuration
+------------------------------------------------------------
+
+||| 20 個のピースの位置と、裏返りやひねりの組。どの列も、ピースの番号順に並べる
+public export
+record Configuration where
+  constructor MkConfiguration
+  ||| エッジピースの位置。ピースの番号を、位置の番号に写す
+  edgePositions   : Permutation 12
+  ||| エッジピースの裏返り
+  edgeFlips       : Vect 12 (Cyclic 2)
+  ||| コーナーピースの位置。ピースの番号を、位置の番号に写す
+  cornerPositions : Permutation 8
+  ||| コーナーピースのひねり
+  cornerTwists    : Vect 8 (Cyclic 3)
+
+||| i 番目のピースが aligned かどうか
+public export
+isAligned : {m : Nat} -> Permutation n -> Vect n (Cyclic (S m)) -> Fin n -> Bool
+isAligned positions turns i = index i positions.images == i && index i turns == 0
+
+||| 20 個のピースがどれも aligned である Configuration
+public export
+solved : Configuration
+solved = MkConfiguration identity (replicate 12 0) identity (replicate 8 0)
+
+||| 面を回したあとの裏返りやひねり。今の裏返りやひねりに、それぞれのピースが今ある位置で加わる分を足す
+public export
+addTurns : {m : Nat} -> Permutation n -> (current, added : Vect n (Cyclic (S m))) -> Vect n (Cyclic (S m))
+addTurns positions current added = zipWith Cyclic.add current (map (\i => index i added) positions.images)
+
+||| Configuration の積。左の Configuration に、solved を右の Configuration にする回し方をしたものである。
+||| 位置の置換を合成し、裏返りとひねりを足す
+public export
+(*) : Configuration -> Configuration -> Configuration
+c * d = MkConfiguration
+  (compose c.edgePositions d.edgePositions)
+  (addTurns c.edgePositions c.edgeFlips d.edgeFlips)
+  (compose c.cornerPositions d.cornerPositions)
+  (addTurns c.cornerPositions c.cornerTwists d.cornerTwists)
+
+------------------------------------------------------------
+-- 面の回転
+------------------------------------------------------------
+
+||| solved から、指定した面を時計回りに 90 度回した Configuration
+public export
+quarterTurn : Face -> Configuration
+quarterTurn U = MkConfiguration
+  (arrange [DF, DR, DB, DL, FR, BR, BL, FL, UL, UF, UR, UB])
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  (arrange [DFR, DRB, DBL, DLF, UFL, URF, UBR, ULB])
+  [0, 0, 0, 0, 0, 0, 0, 0]
+quarterTurn D = MkConfiguration
+  (arrange [DR, DB, DL, DF, FR, BR, BL, FL, UF, UR, UB, UL])
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  (arrange [DRB, DBL, DLF, DFR, URF, UBR, ULB, UFL])
+  [0, 0, 0, 0, 0, 0, 0, 0]
+quarterTurn R = MkConfiguration
+  (arrange [DF, FR, DB, DL, UR, DR, BL, FL, UF, BR, UB, UL])
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  (arrange [URF, DFR, DBL, DLF, UBR, DRB, ULB, UFL])
+  [2, 1, 0, 0, 1, 2, 0, 0]
+quarterTurn L = MkConfiguration
+  (arrange [DF, DR, DB, BL, FR, BR, UL, DL, UF, UR, UB, FL])
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  (arrange [DFR, DRB, ULB, DBL, URF, UBR, UFL, DLF])
+  [0, 0, 2, 1, 0, 0, 1, 2]
+quarterTurn F = MkConfiguration
+  (arrange [FL, DR, DB, DL, DF, BR, BL, UF, FR, UR, UB, UL])
+  [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0]
+  (arrange [DLF, DRB, DBL, UFL, DFR, UBR, ULB, URF])
+  [1, 0, 0, 2, 2, 0, 0, 1]
+quarterTurn B = MkConfiguration
+  (arrange [DF, DR, BR, DL, FR, UB, DB, FL, UF, UR, BL, UL])
+  [0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0]
+  (arrange [DFR, UBR, DRB, DLF, URF, ULB, DBL, UFL])
+  [0, 2, 1, 0, 0, 1, 2, 0]
+
+||| 指定した面を時計回りに 90 度回したあとの Configuration
+public export
+turnFace : Face -> Configuration -> Configuration
+turnFace face config = config * quarterTurn face
 
 namespace Move
   ||| 面の回転。U、D、R、L、F、B のどれかを X として、次のように表す。
@@ -98,452 +198,150 @@ Cast String (Maybe Move) where
     [U, U2, U', D, D2, D', R, R2, R',
      L, L2, L', F, F2, F', B, B2, B']
 
-||| 回す面と、その面を反時計回りに 90 度ずつ回す回数に直す
+||| 回す面と、その面を時計回りに 90 度ずつ回す回数に直す
 public export
 Cast Move (Face, Nat) where
-  cast U  = (U, 3)
+  cast U  = (U, 1)
   cast U2 = (U, 2)
-  cast U' = (U, 1)
-  cast D  = (D, 3)
+  cast U' = (U, 3)
+  cast D  = (D, 1)
   cast D2 = (D, 2)
-  cast D' = (D, 1)
-  cast R  = (R, 3)
+  cast D' = (D, 3)
+  cast R  = (R, 1)
   cast R2 = (R, 2)
-  cast R' = (R, 1)
-  cast L  = (L, 3)
+  cast R' = (R, 3)
+  cast L  = (L, 1)
   cast L2 = (L, 2)
-  cast L' = (L, 1)
-  cast F  = (F, 3)
+  cast L' = (L, 3)
+  cast F  = (F, 1)
   cast F2 = (F, 2)
-  cast F' = (F, 1)
-  cast B  = (B, 3)
+  cast F' = (F, 3)
+  cast B  = (B, 1)
   cast B2 = (B, 2)
-  cast B' = (B, 1)
-
-||| 反対側の面
-public export
-getOpposite : Face -> Face
-getOpposite U = D
-getOpposite D = U
-getOpposite R = L
-getOpposite L = R
-getOpposite F = B
-getOpposite B = F
-
-||| 立方体の 8 つの頂点。頂点ごとに、その頂点を共有する 3 つの面を、外から見て時計回りに並べる
-public export
-vertices : List (Face, Face, Face)
-vertices =
-  [ (U, R, F), (U, B, R), (U, L, B), (U, F, L)
-  , (D, F, R), (D, R, B), (D, B, L), (D, L, F)
-  ]
-
-||| エッジピースの Facing。
-|||
-||| ルービックキューブは小さな立方体（ピース）が集まってできていて、どの面を見てもピースは次のように並ぶ。
-|||
-|||   +---+---+---+
-|||   | C | E | C |
-|||   +---+---+---+
-|||   | E |   | E |
-|||   +---+---+---+
-|||   | C | E | C |
-|||   +---+---+---+
-|||
-||| 辺の真ん中にあってシールが 2 枚のピース（E）をエッジピース、角にあってシールが 3 枚のピース（C）を
-||| コーナーピースと呼ぶ。面の中心のピースは、回しても位置が変わらないので扱わない。
-|||
-||| エッジピースの Facing は、2 枚のシールがそれぞれ今向いている面の組で表す。ピースのシールが、どれも自分の文字の面を
-||| 向いていることを aligned と呼ぶ。たとえば白と緑のエッジピースは、aligned のときは白が D、緑が F を向くので
-||| (D, F) である。そこから F を反時計回りに 90 度回すと白が R を向き、(R, F) になる。
-||| どちらのシールを先に書くかは、solved に書いた順で決まる。
-public export
-EdgeFacing : Type
-EdgeFacing = (Face, Face)
-
-||| コーナーピースの Facing。3 枚のシールがそれぞれ今向いている面の組で表す。
-||| どのシールから書くかは、エッジピースと同じく solved に書いた順で決まる。
-public export
-CornerFacing : Type
-CornerFacing = (Face, Face, Face)
-
-||| 指定した面を反時計回りに 90 度回したあとの、エッジピースの Facing。
-||| シールのどちらもその面を向いていなければ、ピースは動かない。
-public export
-rotateEdge : Face -> EdgeFacing -> EdgeFacing
-rotateEdge face (a, b) =
-  if face == a || face == b then (rotate face a, rotate face b) else (a, b)
-
-||| 指定した面を反時計回りに 90 度回したあとの、コーナーピースの Facing。
-||| シールのどれもその面を向いていなければ、ピースは動かない。
-public export
-rotateCorner : Face -> CornerFacing -> CornerFacing
-rotateCorner face (a, b, c) =
-  if face == a || face == b || face == c then (rotate face a, rotate face b, rotate face c) else (a, b, c)
-
-||| 20 個のピースの Facing。edges には 12 個のエッジピースの Facing を、corners には 8 個のコーナーピースの Facing を、
-||| どちらも solved と同じ順に並べる。
-public export
-record Configuration where
-  constructor MkConfiguration
-  edges   : Vect 12 EdgeFacing
-  corners : Vect 8 CornerFacing
-
-||| 20 個のピースがどれも aligned である Configuration。
-||| シールを書く順は、エッジピースでは黄か白のシールが先で、どちらもなければ緑か青のシールが先である。
-||| コーナーピースでは黄か白のシールから始め、ピースを外から見て時計回りに書く。
-public export
-solved : Configuration
-solved = MkConfiguration
-  [ (D, F), (D, R), (D, B), (D, L)
-  , (F, R), (B, R), (B, L), (F, L)
-  , (U, F), (U, R), (U, B), (U, L)
-  ]
-  [ (D, F, R), (D, R, B), (D, B, L), (D, L, F)
-  , (U, R, F), (U, B, R), (U, L, B), (U, F, L)
-  ]
-
-||| 指定した面を反時計回りに 90 度回したあとの Configuration
-public export
-turnFace : Face -> Configuration -> Configuration
-turnFace face config = MkConfiguration (map (rotateEdge face) config.edges) (map (rotateCorner face) config.corners)
-
-||| 12 個のエッジピースの名前。文字は U が上、D が下、R が右、L が左、F が前、B が後ろの面を表す。
-||| 名前は、solved でそのピースがある位置を表す。面を回してピースの位置が変わっても、名前は変わらない
-public export
-data EdgePiece = DF | DR | DB | DL | FR | BR | BL | FL | UF | UR | UB | UL
-
-||| 8 個のコーナーピースの名前。文字の意味は EdgePiece と同じで、名前は solved でそのピースがある位置を表す
-public export
-data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
-
-------------------------------------------------------------
--- 有限個の Facing についての総当たり
-------------------------------------------------------------
-
-||| p && q が True なら、p は True である
-export
-andLeft : {p, q : Bool} -> (p && q) = True -> p = True
-andLeft {p = True} _ = Refl
-andLeft {p = False} no = absurd no
-
-||| p && q が True なら、q は True である
-export
-andRight : {p, q : Bool} -> (p && q) = True -> q = True
-andRight {p = True} yes = yes
-andRight {p = False} no = absurd no
-
-||| p が True で、not p || q も True なら、q は True である
-export
-useImplied : {p, q : Bool} -> p = True -> (not p || q) = True -> q = True
-useImplied {p = True}  _  yes = yes
-useImplied {p = False} no _   = absurd no
-
-||| p || q が True なら、p と q の少なくとも一方は True である
-export
-useOr : {p, q : Bool} -> (p || q) = True -> Either (p = True) (q = True)
-useOr {p = True}  _   = Left Refl
-useOr {p = False} yes = Right yes
-
-||| p が True なら、p || q も True である
-orHere : {p, q : Bool} -> p = True -> (p || q) = True
-orHere {p = True}  _  = Refl
-orHere {p = False} no = absurd no
-
-||| q が True なら、p || q も True である
-orSkip : (p : Bool) -> {q : Bool} -> q = True -> (p || q) = True
-orSkip True  _   = Refl
-orSkip False yes = yes
-
-||| 6 つの面のどれでも p が True かどうか
-public export
-holdsOnAllFaces : (Face -> Bool) -> Bool
-holdsOnAllFaces p = p U && (p D && (p R && (p L && (p F && p B))))
-
-||| holdsOnAllFaces p が True なら、どの面でも p は True である
-export
-useAllFaces : (p : Face -> Bool) -> holdsOnAllFaces p = True -> (face : Face) -> p face = True
-useAllFaces p all U = andLeft all
-useAllFaces p all D = andLeft (andRight {p = p U} all)
-useAllFaces p all R = andLeft (andRight {p = p D} (andRight {p = p U} all))
-useAllFaces p all L = andLeft (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all)))
-useAllFaces p all F = andLeft (andRight {p = p L} (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all))))
-useAllFaces p all B = andRight {p = p F} (andRight {p = p L} (andRight {p = p R} (andRight {p = p D} (andRight {p = p U} all))))
-
-||| 今の位置にピースがはまるなら、ピースを動かしたあとも、はまるかどうか
-public export
-isPlaceableAfterTurn : (isPlaceable : facing -> Bool) -> (turn : facing -> facing) -> facing -> Bool
-isPlaceableAfterTurn isPlaceable turn facing = not (isPlaceable facing) || isPlaceable (turn facing)
-
-------------------------------------------------------------
--- == で等しい Facing は等しい
-------------------------------------------------------------
-
-||| m == n が True なら、m と n は等しい
-export
-useSame : (m, n : Nat) -> (m == n) = True -> m = n
-useSame Z     Z     _   = Refl
-useSame (S m) (S n) yes = cong S (useSame m n yes)
-useSame Z     (S _) no  = absurd no
-useSame (S _) Z     no  = absurd no
-
-||| 面の番号。U、D、R、L、F、B の順に 0 から 5 である
-numberFace : Face -> Nat
-numberFace U = 0
-numberFace D = 1
-numberFace R = 2
-numberFace L = 3
-numberFace F = 4
-numberFace B = 5
-
-||| 番号から面を求める。numberFace の逆で、5 以上の番号は B にする
-getFace : Nat -> Face
-getFace 0 = U
-getFace 1 = D
-getFace 2 = R
-getFace 3 = L
-getFace 4 = F
-getFace _ = B
-
-||| 面を numberFace で番号にし、getFace で戻すと、もとの面になる
-getBack : (face : Face) -> getFace (numberFace face) = face
-getBack U = Refl
-getBack D = Refl
-getBack R = Refl
-getBack L = Refl
-getBack F = Refl
-getBack B = Refl
-
-||| == で等しい 2 つの面は、番号も等しいか
-hasSameFaceNumber : Face -> Face -> Bool
-hasSameFaceNumber a b = not (a == b) || numberFace a == numberFace b
-
-||| == で比べて等しい 2 つの面は、同じ面である
-useEqual : (a, b : Face) -> (a == b) = True -> a = b
-useEqual a b same = trans (sym (getBack a)) (trans (cong getFace (useSame _ _ (useImplied same
-  (useAllFaces (hasSameFaceNumber a) (useAllFaces (\x => holdsOnAllFaces (hasSameFaceNumber x)) Refl a) b)))) (getBack b))
-
-||| どの面でも、== で自分自身と比べると True になる
-faceSelf : (a : Face) -> (a == a) = True
-faceSelf U = Refl
-faceSelf D = Refl
-faceSelf R = Refl
-faceSelf L = Refl
-faceSelf F = Refl
-faceSelf B = Refl
-
-||| == で比べて等しい 2 つの面の組は、等しい
-useEqualPair : (d, e : EdgeFacing) -> (d == e) = True -> d = e
-useEqualPair (a, b) (x, y) same =
-  rewrite useEqual a x (andLeft same) in rewrite useEqual b y (andRight {p = a == x} same) in Refl
-
-||| == で比べて等しい 3 つの面の組は、等しい
-useEqualTriple : (d, e : CornerFacing) -> (d == e) = True -> d = e
-useEqualTriple (a, b, c) (x, y, z) same =
-  let rest = andRight {p = a == x} same
-  in rewrite useEqual a x (andLeft same) in rewrite useEqual b y (andLeft rest) in rewrite useEqual c z (andRight {p = b == y} rest) in Refl
-
-||| 2 つの面の組を == で自分自身と比べると、True になる
-pairSelf : (e : EdgeFacing) -> (e == e) = True
-pairSelf (a, b) = rewrite faceSelf a in faceSelf b
-
-||| 3 つの面の組を == で自分自身と比べると、True になる
-tripleSelf : (c : CornerFacing) -> (c == c) = True
-tripleSelf (a, b, c) = rewrite faceSelf a in rewrite faceSelf b in faceSelf c
-
-------------------------------------------------------------
--- エッジピースとコーナーピースに共通する性質
-------------------------------------------------------------
-
-||| エッジピースとコーナーピースに共通する性質
-public export
-interface Piece piece where
-  ||| ピースの各シールが、どの面を向いているか
-  Facing : Type
-  ||| 指定したピースの各シールが、どの面を向いているか
-  facingOf : piece -> Configuration -> Facing
-  ||| 指定した面を反時計回りに 90 度回したあとに、ピースの各シールが向く面
-  quarterTurn : Face -> Facing -> Facing
-  ||| 各シールがその面を向いたまま、ピースがルービックキューブにはまるか
-  isPlaceable : Facing -> Bool
-  ||| 2 個のピースが同じ位置にあるか。裏返しやひねりの違いは問わない
-  isSamePosition : Facing -> Facing -> Bool
-  ||| 2 つの Facing が等しいか
-  isSameFacing : Facing -> Facing -> Bool
-  ||| すべてのピースを、solved に書いた順に並べたリスト
-  allPieces : List piece
-  ||| どの Facing も条件に合うか
-  holdsOnAllFacings : (Facing -> Bool) -> Bool
-
-  ||| どのピースも allPieces にある
-  hasPiece : (one : piece) -> Elem one allPieces
-  ||| 面を回したあとの Configuration でのピースの Facing は、回す前の Facing を quarterTurn で移したものである
-  facingAfterTurn : (face : Face) -> (one : piece) -> (config : Configuration) ->
-                    facingOf one (turnFace face config) = quarterTurn face (facingOf one config)
-  ||| すべての Facing で成り立つと確かめた条件は、どの Facing でも成り立つ
-  useAllFacings : (p : Facing -> Bool) -> holdsOnAllFacings p = True -> (facing : Facing) -> p facing = True
-  ||| ルービックキューブにはまるピースは、面を反時計回りに 90 度回したあとも、はまる
-  staysPlaceable : (face : Face) -> (facing : Facing) -> isPlaceable facing = True -> isPlaceable (quarterTurn face facing) = True
-  ||| isSameFacing が True になる 2 つの Facing は、等しい
-  useSameFacing : (d, e : Facing) -> isSameFacing d e = True -> d = e
-  ||| どの Facing も、isSameFacing で自分自身と比べると True になる
-  sameFacingSelf : (d : Facing) -> isSameFacing d d = True
-  ||| どのピースも、自分自身と同じ位置にある
-  samePositionSelf : (d : Facing) -> isSamePosition d d = True
-  ||| 2 個のピースがどちらも t と同じ位置にあれば、その 2 個も同じ位置にある
-  joinPositions : (t, d, e : Facing) -> isSamePosition t d = True -> isSamePosition t e = True -> isSamePosition d e = True
-
-||| エッジピース。はまるのは、2 枚のシールが 1 本の辺を共有する 2 つの面を向いているときである
-public export
-Piece EdgePiece where
-  Facing = EdgeFacing
-  facingOf edge = index (case edge of
-    DF => 0
-    DR => 1
-    DB => 2
-    DL => 3
-    FR => 4
-    BR => 5
-    BL => 6
-    FL => 7
-    UF => 8
-    UR => 9
-    UB => 10
-    UL => 11) . edges
-  quarterTurn = rotateEdge
-  isPlaceable (a, b) = a /= b && a /= getOpposite b
-  isSamePosition (a, b) other = (a, b) == other || (b, a) == other
-  isSameFacing = (==)
-  allPieces = [DF, DR, DB, DL, FR, BR, BL, FL, UF, UR, UB, UL]
-  holdsOnAllFacings p = holdsOnAllFaces (\a => holdsOnAllFaces (\b => p (a, b)))
-
-  hasPiece DF = %search
-  hasPiece DR = %search
-  hasPiece DB = %search
-  hasPiece DL = %search
-  hasPiece FR = %search
-  hasPiece BR = %search
-  hasPiece BL = %search
-  hasPiece FL = %search
-  hasPiece UF = %search
-  hasPiece UR = %search
-  hasPiece UB = %search
-  hasPiece UL = %search
-  facingAfterTurn face edge config = indexNaturality _ _ _
-  useAllFacings p yes (a, b) = useAllFaces (\y => p (a, y)) (useAllFaces (\x => holdsOnAllFaces (\y => p (x, y))) yes a) b
-  staysPlaceable face facing valid = useImplied valid
-    (useAllFacings {piece = EdgePiece} (holds face)
-      (useAllFaces (\f => holdsOnAllFacings {piece = EdgePiece} (holds f)) Refl face) facing)
-    where
-      ||| 今の位置にピースがはまるなら、面を反時計回りに 90 度回したあとも、はまるかどうか
-      holds : Face -> EdgeFacing -> Bool
-      holds f = isPlaceableAfterTurn (isPlaceable {piece = EdgePiece}) (rotateEdge f)
-  useSameFacing  = useEqualPair
-  sameFacingSelf = pairSelf
-  samePositionSelf (a, b) = orHere (pairSelf (a, b))
-  joinPositions (a, b) d e one other = case (split d one, split e other) of
-    (Left Refl,  Left Refl)  => orHere (pairSelf (a, b))
-    (Left Refl,  Right Refl) => orSkip ((a, b) == (b, a)) (pairSelf (b, a))
-    (Right Refl, Left Refl)  => orSkip ((b, a) == (a, b)) (pairSelf (a, b))
-    (Right Refl, Right Refl) => orHere (pairSelf (b, a))
-    where
-      ||| (a, b) と同じ位置にあるエッジピースの Facing は、(a, b) か、その順を入れ替えたものである
-      split : (e : EdgeFacing) -> ((a, b) == e || (b, a) == e) = True -> Either ((a, b) = e) ((b, a) = e)
-      split e same = bimap (useEqualPair _ e) (useEqualPair _ e) (useOr same)
-
-||| コーナーピース。はまるのは、3 枚のシールが 1 つの頂点を共有する 3 つの面を向き、
-||| その 3 つの面が、外から見て時計回りに並ぶときである
-public export
-Piece CornerPiece where
-  Facing = CornerFacing
-  facingOf corner = index (case corner of
-    DFR => 0
-    DRB => 1
-    DBL => 2
-    DLF => 3
-    URF => 4
-    UBR => 5
-    ULB => 6
-    UFL => 7) . corners
-  quarterTurn = rotateCorner
-  isPlaceable (a, b, c) = elem (a, b, c) vertices || elem (b, c, a) vertices || elem (c, a, b) vertices
-  isSamePosition (a, b, c) other = (a, b, c) == other || (b, c, a) == other || (c, a, b) == other
-  isSameFacing = (==)
-  allPieces = [DFR, DRB, DBL, DLF, URF, UBR, ULB, UFL]
-  holdsOnAllFacings p = holdsOnAllFaces (\a => holdsOnAllFaces (\b => holdsOnAllFaces (\c => p (a, b, c))))
-
-  hasPiece DFR = %search
-  hasPiece DRB = %search
-  hasPiece DBL = %search
-  hasPiece DLF = %search
-  hasPiece URF = %search
-  hasPiece UBR = %search
-  hasPiece ULB = %search
-  hasPiece UFL = %search
-  facingAfterTurn face corner config = indexNaturality _ _ _
-  useAllFacings p yes (a, b, c) =
-    useAllFaces (\z => p (a, b, z))
-      (useAllFaces (\y => holdsOnAllFaces (\z => p (a, y, z)))
-        (useAllFaces (\x => holdsOnAllFaces (\y => holdsOnAllFaces (\z => p (x, y, z)))) yes a) b) c
-  staysPlaceable face facing valid = useImplied valid
-    (useAllFacings {piece = CornerPiece} (holds face)
-      (useAllFaces (\f => holdsOnAllFacings {piece = CornerPiece} (holds f)) Refl face) facing)
-    where
-      ||| 今の位置にピースがはまるなら、面を反時計回りに 90 度回したあとも、はまるかどうか
-      holds : Face -> CornerFacing -> Bool
-      holds f = isPlaceableAfterTurn (isPlaceable {piece = CornerPiece}) (rotateCorner f)
-  useSameFacing  = useEqualTriple
-  sameFacingSelf = tripleSelf
-  samePositionSelf (a, b, c) = orHere (tripleSelf (a, b, c))
-  joinPositions (a, b, c) d e one other = case (split d one, split e other) of
-    (Left Refl,          Left Refl)          => orHere (tripleSelf (a, b, c))
-    (Left Refl,          Right (Left Refl))  => orSkip ((a, b, c) == (b, c, a)) (orHere (tripleSelf (b, c, a)))
-    (Left Refl,          Right (Right Refl)) => orSkip ((a, b, c) == (c, a, b)) (orSkip ((b, c, a) == (c, a, b)) (tripleSelf (c, a, b)))
-    (Right (Left Refl),  Left Refl)          => orSkip ((b, c, a) == (a, b, c)) (orSkip ((c, a, b) == (a, b, c)) (tripleSelf (a, b, c)))
-    (Right (Left Refl),  Right (Left Refl))  => orHere (tripleSelf (b, c, a))
-    (Right (Left Refl),  Right (Right Refl)) => orSkip ((b, c, a) == (c, a, b)) (orHere (tripleSelf (c, a, b)))
-    (Right (Right Refl), Left Refl)          => orSkip ((c, a, b) == (a, b, c)) (orHere (tripleSelf (a, b, c)))
-    (Right (Right Refl), Right (Left Refl))  => orSkip ((c, a, b) == (b, c, a)) (orSkip ((a, b, c) == (b, c, a)) (tripleSelf (b, c, a)))
-    (Right (Right Refl), Right (Right Refl)) => orHere (tripleSelf (c, a, b))
-    where
-      ||| (a, b, c) と同じ位置にあるコーナーピースの Facing は、(a, b, c) か、その並びを 1 つか 2 つずらしたものである
-      split : (e : CornerFacing) -> ((a, b, c) == e || (b, c, a) == e || (c, a, b) == e) = True ->
-              Either ((a, b, c) = e) (Either ((b, c, a) = e) ((c, a, b) = e))
-      split e same = bimap (useEqualTriple _ e) (bimap (useEqualTriple _ e) (useEqualTriple _ e) . useOr) (useOr same)
-
-||| すべてのピースの Facing を、allPieces の順に並べたリスト
-public export
-facings : Piece piece => Configuration -> List (Facing {piece})
-facings config = map (\one => facingOf {piece} one config) allPieces
-
-------------------------------------------------------------
--- 回転
-------------------------------------------------------------
-
-||| 同じ動かし方を、指定した回数だけ繰り返した結果
-public export
-repeatTurn : Nat -> (a -> a) -> a -> a
-repeatTurn Z     turn = id
-repeatTurn (S n) turn = repeatTurn n turn . turn
-
-||| 回転を 1 回行ったあとに、ピースの各シールが向く面
-public export
-turnBy : Piece piece => Move -> Facing {piece} -> Facing {piece}
-turnBy move = let turns = the (Face, Nat) (cast move) in repeatTurn (snd turns) (quarterTurn {piece} (fst turns))
-
-||| 回転の列を先頭から順に行ったあとに、ピースの各シールが向く面
-public export
-run : Piece piece => List Move -> Facing {piece} -> Facing {piece}
-run []              facing = facing
-run (move :: moves) facing = run {piece} moves (turnBy {piece} move facing)
+  cast B' = (B, 3)
 
 ||| 回転を 1 回行ったあとの Configuration
 public export
 turn : Move -> Configuration -> Configuration
-turn move = let turns = the (Face, Nat) (cast move) in repeatTurn (snd turns) (turnFace (fst turns))
+turn move = let (face, count) = the (Face, Nat) (cast move) in Cyclic.iterate count (turnFace face)
 
 ||| 回転の列を先頭から順に行ったあとの Configuration
 public export
 turnAll : List Move -> Configuration -> Configuration
 turnAll []              config = config
 turnAll (move :: moves) config = turnAll moves (turn move config)
+
+------------------------------------------------------------
+-- aligned と solved の性質
+------------------------------------------------------------
+
+||| aligned なピースは、自分と同じ名前の位置にあり、裏返りもひねりもない
+export
+useAligned : {m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) -> (i : Fin n) ->
+             isAligned positions turns i = True -> (index i positions.images = i, index i turns = 0)
+useAligned positions turns i yes =
+  ( equalsMeansSame _ _ (andLeft (index i positions.images == i) (index i turns == 0) yes)
+  , equalsMeansSame _ _ (andRight (index i positions.images == i) (index i turns == 0) yes))
+
+||| 自分と同じ名前の位置にあり、裏返りもひねりもないピースは、aligned である
+export
+makeAligned : {m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) -> (i : Fin n) ->
+              index i positions.images = i -> index i turns = 0 -> isAligned positions turns i = True
+makeAligned positions turns i home oriented = rewrite home in rewrite oriented in rewrite equalsItself i in Refl
+
+||| 同じ値を並べた列の成分は、どれもその値である
+indexReplicate : (i : Fin n) -> (x : a) -> index i (replicate n x) = x
+indexReplicate FZ     x = Refl
+indexReplicate (FS i) x = indexReplicate i x
+
+||| どのピースも aligned なら、位置の置換は恒等置換で、裏返りやひねりはどれも 0 である
+export
+alignedMeansSolved : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) ->
+                     ((i : Fin n) -> isAligned positions turns i = True) -> (positions = Permutation.identity, turns = replicate n 0)
+alignedMeansSolved positions turns yes =
+  ( samePermutation _ _ (vectorExtensionality _ _ (\i => trans (fst (useAligned positions turns i (yes i))) (sym (indexAllFins i))))
+  , vectorExtensionality _ _ (\i => trans (snd (useAligned positions turns i (yes i))) (sym (indexReplicate i 0))))
+
+------------------------------------------------------------
+-- 積の性質
+------------------------------------------------------------
+
+||| 2 つの列を成分ごとにまとめた列の i 番目は、2 つの列の i 番目をまとめたものである
+indexZipWith : (f : a -> b -> c) -> (xs : Vect k a) -> (ys : Vect k b) -> (i : Fin k) ->
+               index i (zipWith f xs ys) = f (index i xs) (index i ys)
+indexZipWith f (_ :: _)  (_ :: _)  FZ     = Refl
+indexZipWith f (_ :: xs) (_ :: ys) (FS i) = indexZipWith f xs ys i
+
+||| 面を回したあとの i 番目のピースの裏返りやひねりは、今の値に、今ある位置で加わる分を足したものである
+export
+indexTurns : {m : Nat} -> (positions : Permutation n) -> (current, added : Vect n (Cyclic (S m))) -> (i : Fin n) ->
+             index i (addTurns positions current added) = Cyclic.add (index i current) (index (index i positions.images) added)
+indexTurns positions current added i =
+  trans (indexZipWith add current _ i) (cong (add (index i current)) (indexMap (\j => index j added) positions.images i))
+
+||| 裏返りやひねりを続けて足す順序は、結果を変えない
+addTurnsAssociative : {m : Nat} -> (p, q : Permutation n) -> (xs, ys, zs : Vect n (Cyclic (S m))) ->
+                      addTurns p xs (addTurns q ys zs) = addTurns (compose p q) (addTurns p xs ys) zs
+addTurnsAssociative p q xs ys zs = vectorExtensionality _ _ $ \i =>
+  rewrite indexTurns p xs (addTurns q ys zs) i in
+  rewrite indexTurns q ys zs (index i p.images) in
+  rewrite indexTurns (compose p q) (addTurns p xs ys) zs i in
+  rewrite indexTurns p xs ys i in
+  rewrite indexCompose p q i in
+  addAssociative _ _ _
+
+||| 0 をどのピースに足しても、裏返りやひねりは変わらない
+addTurnsZero : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (Cyclic (S m))) -> addTurns p xs (replicate n 0) = xs
+addTurnsZero p xs = vectorExtensionality _ _ $ \i =>
+  rewrite indexTurns p xs (replicate n 0) i in
+  rewrite indexReplicate (index i p.images) (the (Cyclic (S m)) 0) in
+  addZeroRight _
+
+||| 4 つの成分がそれぞれ等しい 2 つの Configuration は等しい
+sameConfiguration : {0 p, p' : Permutation 12} -> {0 xs, xs' : Vect 12 (Cyclic 2)} ->
+                    {0 q, q' : Permutation 8} -> {0 ys, ys' : Vect 8 (Cyclic 3)} ->
+                    p = p' -> xs = xs' -> q = q' -> ys = ys' -> MkConfiguration p xs q ys = MkConfiguration p' xs' q' ys'
+sameConfiguration Refl Refl Refl Refl = Refl
+
+||| 積は結合的である
+productAssociative : (c, d, e : Configuration) -> c * (d * e) = (the Configuration (c * d)) * e
+productAssociative (MkConfiguration p xs q ys) (MkConfiguration p' xs' q' ys') (MkConfiguration p'' xs'' q'' ys'') =
+  sameConfiguration (composeAssociative p p' p'') (addTurnsAssociative p p' xs xs' xs'')
+                    (composeAssociative q q' q'') (addTurnsAssociative q q' ys ys' ys'')
+
+||| solved は積の右単位元である
+productSolved : (config : Configuration) -> config * Configuration.solved = config
+productSolved (MkConfiguration p xs q ys) =
+  sameConfiguration (identityRight p) (addTurnsZero p xs) (identityRight q) (addTurnsZero q ys)
+
+||| どの Configuration も、すべてのピースが aligned なら solved である
+export
+allAlignedIsSolved : (config : Configuration) ->
+                     ((i : Fin 12) -> isAligned config.edgePositions config.edgeFlips i = True) ->
+                     ((i : Fin 8) -> isAligned config.cornerPositions config.cornerTwists i = True) ->
+                     config = Configuration.solved
+allAlignedIsSolved (MkConfiguration p xs q ys) edges corners =
+  let (sameP, sameXs) = alignedMeansSolved p xs edges
+      (sameQ, sameYs) = alignedMeansSolved q ys corners
+  in sameConfiguration sameP sameXs sameQ sameYs
+
+||| 回転を 1 回行うことは、solved にその回転を行った Configuration を右から掛けることである
+turnIsProduct : (move : Move) -> (config : Configuration) -> turn move config = config * turn move Configuration.solved
+turnIsProduct move config with (the (Face, Nat) (cast move))
+  _ | (face, count) = go face count
+  where
+    ||| 90 度の回転を k 回続けても、solved に同じ回転をした Configuration を掛けることと同じである
+    go : (side : Face) -> (k : Nat) -> Cyclic.iterate k (turnFace side) config = config * Cyclic.iterate k (turnFace side) Configuration.solved
+    go side Z     = sym (productSolved config)
+    go side (S k) = trans (cong (* quarterTurn side) (go side k)) (sym (productAssociative config _ (quarterTurn side)))
+
+||| 回転の列を行うことは、solved にその列を行った Configuration を右から掛けることである
+export
+turnAllIsProduct : (moves : List Move) -> (config : Configuration) ->
+                   turnAll moves config = config * turnAll moves Configuration.solved
+turnAllIsProduct []              config = sym (productSolved config)
+turnAllIsProduct (move :: moves) config =
+  trans (turnAllIsProduct moves (turn move config))
+    (trans (cong (* turnAll moves solved) (turnIsProduct move config))
+      (trans (sym (productAssociative config (turn move solved) (turnAll moves solved)))
+        (cong (config *) (sym (turnAllIsProduct moves (turn move solved))))))
