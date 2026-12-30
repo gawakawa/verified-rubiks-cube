@@ -3,6 +3,7 @@ package verified-rubiks-cube
 sourcedir = "src"
 depends = contrib
         , algebra
+        , finite
 modules = Cyclic
         , Decidability
         , Permutation
@@ -15,4 +16,5 @@ modules = Cyclic
         , RubiksCube
         , Solve
 main = Main
-executable = verified-rubiks-cube
+executable = "verified-rubiks-cube.js"
+opts = "--cg javascript"

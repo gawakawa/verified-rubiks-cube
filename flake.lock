@@ -71,6 +71,38 @@
         "type": "github"
       }
     },
+    "idris2-elab-util": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797710095,
+        "narHash": "sha256-EWZuwrHu1XVyGLGmJRKR9pnxP0GN673A/6nTbTBnwkA=",
+        "owner": "stefan-hoeck",
+        "repo": "idris2-elab-util",
+        "rev": "7e0258ef161bca906780d989f4f25e1838aa2cd1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "stefan-hoeck",
+        "repo": "idris2-elab-util",
+        "type": "github"
+      }
+    },
+    "idris2-finite": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798088009,
+        "narHash": "sha256-ZTEj2jNyvi/g2JK1wVPvq25Qlh5VxzKw7H+panejk7M=",
+        "owner": "stefan-hoeck",
+        "repo": "idris2-finite",
+        "rev": "3e234707c723ad42536d93c6d3cc3568cf3b3dad",
+        "type": "github"
+      },
+      "original": {
+        "owner": "stefan-hoeck",
+        "repo": "idris2-finite",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1798133650,
@@ -123,6 +155,8 @@
         "flake-parts": "flake-parts",
         "git-hooks-nix": "git-hooks-nix",
         "idris2-algebra": "idris2-algebra",
+        "idris2-elab-util": "idris2-elab-util",
+        "idris2-finite": "idris2-finite",
         "nixpkgs": "nixpkgs",
         "treefmt-nix": "treefmt-nix"
       }

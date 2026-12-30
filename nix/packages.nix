@@ -10,40 +10,44 @@
         idrisLibraries = [ ];
       };
 
+      elabUtilPkg = pkgs.idris2Packages.buildIdris {
+        ipkgName = "elab-util";
+        src = inputs.idris2-elab-util;
+        version = "0.6.0";
+        idrisLibraries = [ ];
+      };
+
+      finitePkg = pkgs.idris2Packages.buildIdris {
+        ipkgName = "finite";
+        src = inputs.idris2-finite;
+        version = "0.5.0";
+        idrisLibraries = [ elabUtilPkg ];
+      };
+
       # Define the package using buildIdris (nixpkgs recommended)
       rubiksCubePkg = pkgs.idris2Packages.buildIdris {
         ipkgName = "verified-rubiks-cube";
         src = ./..;
-        idrisLibraries = [ algebraPkg ];
-      };
-
-      testRunner = pkgs.idris2Packages.buildIdris {
-        ipkgName = "tests";
-        src = ./../tests;
-        idrisLibraries = [ ];
-        meta.mainProgram = "runtests";
+        idrisLibraries = [
+          algebraPkg
+          finitePkg
+        ];
       };
     in
     {
       _module.args.rubiksCubePkg = rubiksCubePkg;
 
-      packages = {
-        default = rubiksCubePkg.executable;
+      packages = rec {
+        # The files in web/ and the JavaScript compiled from Idris2, in one directory
+        site = pkgs.runCommand "site" { } ''
+          mkdir -p $out
+          cp -r ${./../web}/. $out/
+          cp ${rubiksCubePkg.executable}/bin/verified-rubiks-cube.js $out/
+        '';
 
-        runtests = testRunner.executable;
+        default = site;
 
-        ci = pkgs.buildEnv {
-          name = "ci";
-          paths = [ rubiksCubePkg.executable ];
-        };
+        ci = site;
       };
-
-      checks.golden = pkgs.runCommand "golden" { } ''
-        cp -r ${./../tests} tests
-        chmod -R u+w tests
-        cd tests
-        ${testRunner.executable}/bin/runtests ${rubiksCubePkg.executable}/bin/verified-rubiks-cube
-        touch $out
-      '';
     };
 }

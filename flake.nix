@@ -11,6 +11,14 @@
       url = "github:stefan-hoeck/idris2-algebra";
       flake = false;
     };
+    idris2-finite = {
+      url = "github:stefan-hoeck/idris2-finite";
+      flake = false;
+    };
+    idris2-elab-util = {
+      url = "github:stefan-hoeck/idris2-elab-util";
+      flake = false;
+    };
   };
 
   outputs =

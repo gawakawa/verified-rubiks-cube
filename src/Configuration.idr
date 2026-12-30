@@ -1,9 +1,9 @@
 module Configuration
 
 import public Permutation
-import Data.List
 import Data.Vect.Properties
 import Deriving.Show
+import Derive.Finite
 
 %default total
 %language ElabReflection
@@ -36,28 +36,6 @@ data EdgePiece = DF | DR | DB | DL | FR | BR | BL | FL | UF | UR | UB | UL
 ||| 位置も、その場所が面している面の文字を並べて、同じ名前で呼ぶ
 public export
 data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
-
-||| エッジピースを、その名前の文字列にする
-%hint
-showEdgePiece : Show EdgePiece
-showEdgePiece = %runElab derive
-
-||| コーナーピースを、その名前の文字列にする
-%hint
-showCornerPiece : Show CornerPiece
-showCornerPiece = %runElab derive
-
-||| 名前の文字列をエッジピースに直す。どのエッジピースの名前でもなければ Nothing を返す
-export
-Cast String (Maybe EdgePiece) where
-  cast word = Data.List.find (\piece => show piece == word)
-    [DF, DR, DB, DL, FR, BR, BL, FL, UF, UR, UB, UL]
-
-||| 名前の文字列をコーナーピースに直す。どのコーナーピースの名前でもなければ Nothing を返す
-export
-Cast String (Maybe CornerPiece) where
-  cast word = Data.List.find (\piece => show piece == word)
-    [DFR, DRB, DBL, DLF, URF, UBR, ULB, UFL]
 
 ||| エッジピースの個数
 public export
@@ -238,6 +216,8 @@ namespace Move
   ||| たとえば、R' は R の面を反時計回りに 90 度回す。
   public export
   data Move = U | U2 | U' | D | D2 | D' | R | R2 | R' | L | L2 | L' | F | F2 | F' | B | B2 | B'
+
+  %runElab derive "Move" [Finite]
 
 ||| 回転を記法のとおりの文字列にする
 export
