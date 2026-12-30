@@ -334,18 +334,18 @@ sameConfiguration Refl Refl Refl Refl = Refl
 ||| 積は結合的である
 productAssociative : (c, d, e : Configuration) -> c * (d * e) = (the Configuration (c * d)) * e
 productAssociative (MkConfiguration p xs q ys) (MkConfiguration p' xs' q' ys') (MkConfiguration p'' xs'' q'' ys'') =
-  sameConfiguration symmetricGroup.associative (addTurnsAssociative p p' xs xs' xs'')
-                    symmetricGroup.associative (addTurnsAssociative q q' ys ys' ys'')
+  sameConfiguration permutationMonoid.associative (addTurnsAssociative p p' xs xs' xs'')
+                    permutationMonoid.associative (addTurnsAssociative q q' ys ys' ys'')
 
 ||| solved は積の右単位元である
 productSolved : (config : Configuration) -> config * Configuration.solved = config
 productSolved (MkConfiguration p xs q ys) =
-  sameConfiguration symmetricGroup.rightNeutral (addTurnsZero p xs) symmetricGroup.rightNeutral (addTurnsZero q ys)
+  sameConfiguration permutationMonoid.rightNeutral (addTurnsZero p xs) permutationMonoid.rightNeutral (addTurnsZero q ys)
 
 ||| solved は積の左単位元である
 solvedProduct : (config : Configuration) -> Configuration.solved * config = config
 solvedProduct (MkConfiguration p xs q ys) =
-  sameConfiguration symmetricGroup.leftNeutral (addTurnsToZero xs) symmetricGroup.leftNeutral (addTurnsToZero ys)
+  sameConfiguration permutationMonoid.leftNeutral (addTurnsToZero xs) permutationMonoid.leftNeutral (addTurnsToZero ys)
 
 ||| Configuration は、積についてモノイドをなす
 configurationMonoid : Monoid Configuration Configuration.solved (*)

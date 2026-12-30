@@ -17,11 +17,11 @@ import public Decidable.Finite.Fin
 -- 置換
 ------------------------------------------------------------
 
-||| 列を、番号に元を対応させる写像とみたとき、単射であるかは決定可能である
+||| 写像 i ↦ images[i] が単射であるかは、決定可能である
 public export
-isInjective : {k : Nat} -> (xs : Vect k (Fin n)) -> Dec (Injective (\i => index i xs))
-isInjective xs =
-  case finiteDecAll (\i => finiteDecAll (\j => implies (decEq (index i xs) (index j xs)) (decEq i j))) of
+isInjective : {n : Nat} -> (images : Vect n (Fin n)) -> Dec (Injective (\i => index i images))
+isInjective images =
+  case finiteDecAll (\i => finiteDecAll (\j => implies (decEq (index i images) (index j images)) (decEq i j))) of
     Yes inj    => Yes (MkInjective (\same => inj _ _ same))
     No refuted => No (\inj => refuted (\_, _, same => injective @{inj} same))
 
@@ -32,26 +32,6 @@ record Permutation (n : Nat) where
   constructor MkPermutation
   images      : Vect n (Fin n)
   0 injective : isYes (isInjective images) = True
-
-------------------------------------------------------------
--- 列についての補題
-------------------------------------------------------------
-
-||| 列 xs の番号を順に引き直すと、xs に戻る
-mapIndexRange : {n : Nat} -> (xs : Vect n a) -> map (\i => index i xs) Fin.range = xs
-mapIndexRange xs = vectorExtensionality _ _ $ \i =>
-  trans (indexNaturality i (\j => index j xs) range) (cong (\j => index j xs) (indexRange i))
-
-||| 0 から n - 1 までを並べた列は、n 未満のどの数も含む
-rangeIsFull : {n : Nat} -> (i : Fin n) -> Elem i (Fin.range {len = n})
-rangeIsFull i = replace {p = \j => Elem j (Fin.range {len = n})} (indexRange i) (finToElem range i)
-
-||| 列から v を 1 つ除いても、v と異なる元は列に残る
-elemStays : {xs : Vect (S k) a} -> Not (x = v) -> (at : Elem v xs) -> Elem x xs -> Elem x (dropElem xs at)
-elemStays differs Here Here = absurd (differs Refl)
-elemStays differs Here (There later) = later
-elemStays {xs = _ :: _ :: _} differs (There at) Here = Here
-elemStays {xs = _ :: _ :: _} differs (There at) (There later) = There (elemStays differs at later)
 
 ------------------------------------------------------------
 -- 単射
@@ -67,9 +47,9 @@ headIsNew x xs inj at =
   void (get (tabulate {p = \y => Not (y = x)} (\i, same => absurd (injective @{inj} {x = FS i, y = FZ} same))) at Refl)
 
 ||| 番号 i の成分が単射 f による i の像である列は、単射である
-imagesAreInjective : {k : Nat} -> (f : Fin k -> Fin n) -> Injective f -> (xs : Vect k (Fin n)) ->
-                     ((i : Fin k) -> index i xs = f i) -> isYes (isInjective xs) = True
-imagesAreInjective f inj xs image = toYes (isInjective xs) $ MkInjective $ \same =>
+imagesAreInjective : {n : Nat} -> (f : Fin n -> Fin n) -> Injective f -> (images : Vect n (Fin n)) ->
+                     ((i : Fin n) -> index i images = f i) -> isYes (isInjective images) = True
+imagesAreInjective f inj images image = toYes (isInjective images) $ MkInjective $ \same =>
   injective @{inj} (trans (sym (image _)) (trans same (image _)))
 
 ||| 置換は単射である
@@ -78,54 +58,13 @@ export
 indexInjective p = fromYes (isInjective p.images) p.injective
 
 ------------------------------------------------------------
--- 全射と全単射
-------------------------------------------------------------
-
-||| 同じ長さの列 xs と ys があり、xs が単射で、xs のどの元も ys に含まれるなら、ys のどの元も xs に含まれる
-coversAll : (xs, ys : Vect k (Fin n)) -> Injective (\i => index i xs) ->
-            ((z : Fin n) -> Elem z xs -> Elem z ys) -> {j : Fin n} -> Elem j ys -> Elem j xs
-coversAll []        []        _   _      found = absurd found
-coversAll (x :: xs) ys inj within {j} found with (decEq j x)
-  _ | Yes same   = rewrite same in Here
-  _ | No differs =
-    There (coversAll xs (dropElem ys (within x Here)) (tailIsInjective x xs inj)
-      (\z, at => elemStays (\same => headIsNew x xs inj (rewrite sym same in at)) (within x Here) (within z (There at)))
-      (elemStays differs (within x Here) found))
-
-||| 置換は全射である
-public export
-(.surjective) : {n : Nat} -> (p : Permutation n) -> (j : Fin n) -> (i : Fin n ** index i p.images = j)
-(.surjective) p j with (any (\x => decEq x j) p.images)
-  _ | Yes found  = anyToFinV found
-  _ | No missing =
-    void (get (negAnyAll missing) (coversAll p.images range (indexInjective p) (\z, _ => rangeIsFull z) (rangeIsFull j)) Refl)
-
-||| 置換は全単射である。どの元にも、それを像とする元がただ 1 つある
-0 (.bijective) : {n : Nat} -> (p : Permutation n) -> (j : Fin n) ->
-                 (i : Fin n ** (index i p.images = j, (k : Fin n) -> index k p.images = j -> k = i))
-(.bijective) p j =
-  let (i ** same) = p.surjective j in
-  (i ** (same, \k, other => injective @{indexInjective p} (trans other (sym same))))
-
-------------------------------------------------------------
--- 群の演算
+-- 恒等置換と合成
 ------------------------------------------------------------
 
 ||| 恒等置換
 public export
 identity : {n : Nat} -> Permutation n
 identity = MkPermutation range (imagesAreInjective id IdInjective range indexRange)
-
-||| 逆置換
-public export
-inverse : {n : Nat} -> Permutation n -> Permutation n
-inverse p = MkPermutation (tabulate (\j => fst (p.surjective j)))
-  (imagesAreInjective (\j => fst (p.surjective j)) (MkInjective unique) _ (indexTabulate _))
-  where
-    ||| 逆像が等しい元は等しい
-    0 unique : {a, b : Fin n} -> fst (p.surjective a) = fst (p.surjective b) -> a = b
-    unique same =
-      trans (sym (snd (p.surjective a))) (trans (cong (\i => index i p.images) same) (snd (p.surjective b)))
 
 ||| 置換の合成。p を施してから q を施す。i の像は q (p i) である
 public export
@@ -136,7 +75,7 @@ compose p q = MkPermutation (map (\i => index i q.images) p.images)
     (\i => indexNaturality i (\j => index j q.images) p.images))
 
 ------------------------------------------------------------
--- 群の公理
+-- モノイドの公理
 ------------------------------------------------------------
 
 ||| 像の列が等しい 2 つの置換は等しい
@@ -166,6 +105,11 @@ composeAssociative p q r = samePermutation _ _ $ vectorExtensionality _ _ $ \i =
     (trans (indexCompose q r (index i p.images))
       (trans (cong (\j => index j r.images) (sym (indexCompose p q i))) (sym (indexCompose (compose p q) r i))))
 
+||| 列 xs の番号を順に引き直すと、xs に戻る
+mapIndexRange : {n : Nat} -> (xs : Vect n a) -> map (\i => index i xs) Fin.range = xs
+mapIndexRange xs = vectorExtensionality _ _ $ \i =>
+  trans (indexNaturality i (\j => index j xs) range) (cong (\j => index j xs) (indexRange i))
+
 ||| 恒等置換は左単位元である
 identityLeft : {n : Nat} -> (p : Permutation n) -> compose Permutation.identity p = p
 identityLeft p = samePermutation _ _ (mapIndexRange p.images)
@@ -175,30 +119,10 @@ identityRight : {n : Nat} -> (p : Permutation n) -> compose p Permutation.identi
 identityRight p = samePermutation _ _ $ vectorExtensionality _ _ $ \i =>
   trans (indexCompose p identity i) (indexRange (index i p.images))
 
-||| 逆置換を先に施して合成すると、恒等置換になる
-inverseLeft : {n : Nat} -> (p : Permutation n) -> compose (Permutation.inverse p) p = Permutation.identity
-inverseLeft p = samePermutation _ _ $ vectorExtensionality _ _ $ \j =>
-  trans (indexCompose (inverse p) p j)
-    (trans (cong (\i => index i p.images) (indexTabulate (\k => fst (p.surjective k)) j))
-      (trans (snd (p.surjective j)) (sym (indexRange j))))
-
-||| 逆置換をあとに施して合成すると、恒等置換になる
-inverseRight : {n : Nat} -> (p : Permutation n) -> compose p (Permutation.inverse p) = Permutation.identity
-inverseRight p = samePermutation _ _ $ vectorExtensionality _ _ $ \i =>
-  trans (indexCompose p (inverse p) i)
-    (trans (indexTabulate (\k => fst (p.surjective k)) (index i p.images))
-      (trans (inj (\j => index j p.images) @{indexInjective p} (snd (p.surjective (index i p.images))))
-        (sym (indexRange i))))
-
-||| n 次対称群
+||| n 次の置換は、合成についてモノイドをなす
 public export
-symmetricGroup : {n : Nat} -> Group (Permutation n) Permutation.identity Permutation.inverse Permutation.compose
-symmetricGroup = MkGroup
-  (composeAssociative _ _ _)
-  (identityLeft _)
-  (identityRight _)
-  (inverseLeft _)
-  (inverseRight _)
+permutationMonoid : {n : Nat} -> Monoid (Permutation n) Permutation.identity Permutation.compose
+permutationMonoid = MkMonoid (composeAssociative _ _ _) (identityRight _) (identityLeft _)
 
 ------------------------------------------------------------
 -- 符号
@@ -313,6 +237,13 @@ multiplyPairsFront t symmetric (y :: z :: zs) {x} (There at) =
   rewrite symmetric y x in
   irrelevantEq (lemma1324 signGroup.csgrp)
 
+||| 列から v を 1 つ除いても、v と異なる元は列に残る
+elemStays : {xs : Vect (S k) a} -> Not (x = v) -> (at : Elem v xs) -> Elem x xs -> Elem x (dropElem xs at)
+elemStays differs Here Here = absurd (differs Refl)
+elemStays differs Here (There later) = later
+elemStays {xs = _ :: _ :: _} differs (There at) Here = Here
+elemStays {xs = _ :: _ :: _} differs (There at) (There later) = There (elemStays differs at later)
+
 ||| 先頭の元を除いた xs の元は、ys から先頭の元を除いた列に含まれる
 tailWithin : (x : Fin n) -> (xs : Vect k (Fin n)) -> (ys : Vect (S k) (Fin n)) -> Injective (\i => index i (x :: xs)) ->
              (within : (z : Fin n) -> Elem z (x :: xs) -> Elem z ys) ->
@@ -355,6 +286,10 @@ addAllReorder f []        []  _   _      = Refl
 addAllReorder f (x :: xs) ys inj within =
   rewrite addAllFront f ys (within x Here) in
   cong (add (f x)) (addAllReorder f xs (dropElem ys (within x Here)) (tailIsInjective x xs inj) (tailWithin x xs ys inj within))
+
+||| 0 から n - 1 までを並べた列は、n 未満のどの数も含む
+rangeIsFull : {n : Nat} -> (i : Fin n) -> Elem i (Fin.range {len = n})
+rangeIsFull i = replace {p = \j => Elem j (Fin.range {len = n})} (indexRange i) (finToElem range i)
 
 ||| 列を置換で並べ替えても、総和は変わらない
 export
@@ -451,7 +386,7 @@ castIsHomomorphism Plus  _     = Refl
 castIsHomomorphism Minus Plus  = Refl
 castIsHomomorphism Minus Minus = Refl
 
-||| parity は、対称群から位数 2 の巡回群への準同型である
+||| parity は、n 次の置換がなすモノイドから、位数 2 の巡回群への準同型である
 export
 parityIsHomomorphism : (p, q : Permutation n) -> parity (compose p q) = add (parity p) (parity q)
 parityIsHomomorphism p q =
