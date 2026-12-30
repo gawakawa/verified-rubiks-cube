@@ -3,6 +3,7 @@ package verified-rubiks-cube
 sourcedir = "src"
 depends = contrib
         , algebra
+        , finite
 modules = Cyclic
         , Decidability
         , Permutation

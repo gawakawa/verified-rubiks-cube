@@ -10,11 +10,28 @@
         idrisLibraries = [ ];
       };
 
+      elabUtilPkg = pkgs.idris2Packages.buildIdris {
+        ipkgName = "elab-util";
+        src = inputs.idris2-elab-util;
+        version = "0.6.0";
+        idrisLibraries = [ ];
+      };
+
+      finitePkg = pkgs.idris2Packages.buildIdris {
+        ipkgName = "finite";
+        src = inputs.idris2-finite;
+        version = "0.5.0";
+        idrisLibraries = [ elabUtilPkg ];
+      };
+
       # Define the package using buildIdris (nixpkgs recommended)
       rubiksCubePkg = pkgs.idris2Packages.buildIdris {
         ipkgName = "verified-rubiks-cube";
         src = ./..;
-        idrisLibraries = [ algebraPkg ];
+        idrisLibraries = [
+          algebraPkg
+          finitePkg
+        ];
       };
 
       testRunner = pkgs.idris2Packages.buildIdris {
