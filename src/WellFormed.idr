@@ -43,7 +43,6 @@ solvedIsWellFormed = MkWellFormed Refl Refl Refl
 ------------------------------------------------------------
 
 ||| 面を回したあとの裏返りやひねりの合計は、今の合計に、加わる分の合計を足したものである
-export
 sumOfTurns : {n, m : Nat} -> (positions : Permutation n) -> (current, added : Vect n (Cyclic (S m))) ->
              addAll (addTurns positions current added) = Cyclic.add (addAll current) (addAll added)
 sumOfTurns positions current added =

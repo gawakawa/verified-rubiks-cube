@@ -115,12 +115,10 @@ succHasOrder x =
 ------------------------------------------------------------
 
 ||| 0 は右単位元である
-export
 addZeroRight : {n : Nat} -> (x : Cyclic (S n)) -> add x 0 = x
 addZeroRight x = generates (finToNat x) x Refl
 
 ||| 演算は可換である
-export
 addCommutative : {n : Nat} -> (x, y : Cyclic (S n)) -> add x y = add y x
 addCommutative x y =
   trans (cong (add x) (sym (addZeroRight y)))
@@ -133,7 +131,6 @@ addSucc x y with (Cyclic.succ x) proof found
   _ | FS z = rewrite succToSuccessor x z found in Refl
 
 ||| 演算は結合的である
-export
 addAssociative : {n : Nat} -> (x, y, z : Cyclic (S n)) -> add x (add y z) = add (add x y) z
 addAssociative x y z = go (finToNat x)
   where
@@ -143,7 +140,6 @@ addAssociative x y z = go (finToNat x)
     go (S k) = trans (cong succ (go k)) (sym (addSucc (iterate k succ y) z))
 
 ||| 逆元を右から足すと 0 になる
-export
 addInverseRight : {n : Nat} -> (x : Cyclic (S n)) -> add x (inverse x) = 0
 addInverseRight x =
   trans (iterateAdds (finToNat x) (S n `minus` finToNat x) succ FZ)

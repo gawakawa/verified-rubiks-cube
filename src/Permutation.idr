@@ -188,7 +188,6 @@ public export
     void (missing (coversAll p.images (allFins n) p.injective (\z, _ => allFinsIsFull z) (allFinsIsFull j)))
 
 ||| 置換は全単射である。どの元にも、それを像とする元がただ 1 つある
-export
 0 (.bijective) : {n : Nat} -> (p : Permutation n) -> (j : Fin n) ->
                  (i : Fin n ** (index i p.images = j, (k : Fin n) -> index k p.images = j -> k = i))
 (.bijective) p j =
@@ -246,7 +245,6 @@ indexCompose : (p, q : Permutation n) -> (i : Fin n) ->
 indexCompose p q i = indexNaturality i (\j => index j q.images) p.images
 
 ||| 置換の合成は結合的である
-export
 composeAssociative : (p, q, r : Permutation n) -> compose p (compose q r) = compose (compose p q) r
 composeAssociative p q r = samePermutation _ _ $ vectorExtensionality _ _ $ \i =>
   trans (indexCompose p (compose q r) i)
@@ -254,12 +252,10 @@ composeAssociative p q r = samePermutation _ _ $ vectorExtensionality _ _ $ \i =
       (trans (cong (\j => index j r.images) (sym (indexCompose p q i))) (sym (indexCompose (compose p q) r i))))
 
 ||| 恒等置換は左単位元である
-export
 identityLeft : {n : Nat} -> (p : Permutation n) -> compose Permutation.identity p = p
 identityLeft p = samePermutation _ _ (mapIndexAllFins p.images)
 
 ||| 恒等置換は右単位元である
-export
 identityRight : {n : Nat} -> (p : Permutation n) -> compose p Permutation.identity = p
 identityRight p = samePermutation _ _ $ vectorExtensionality _ _ $ \i =>
   trans (indexCompose p identity i) (indexAllFins (index i p.images))
@@ -271,7 +267,6 @@ indexInverse p j =
   trans (indexNaturality j (\i => fst (p.surjective i)) (allFins n)) (cong (\i => fst (p.surjective i)) (indexAllFins j))
 
 ||| 逆置換を先に施して合成すると、恒等置換になる
-export
 inverseLeft : {n : Nat} -> (p : Permutation n) -> compose (Permutation.inverse p) p = Permutation.identity
 inverseLeft p = samePermutation _ _ $ vectorExtensionality _ _ $ \j =>
   trans (indexCompose (inverse p) p j)
@@ -279,7 +274,6 @@ inverseLeft p = samePermutation _ _ $ vectorExtensionality _ _ $ \j =>
       (trans (snd (p.surjective j)) (sym (indexAllFins j))))
 
 ||| 逆置換をあとに施して合成すると、恒等置換になる
-export
 inverseRight : {n : Nat} -> (p : Permutation n) -> compose p (Permutation.inverse p) = Permutation.identity
 inverseRight p = samePermutation _ _ $ vectorExtensionality _ _ $ \i =>
   trans (indexCompose p (inverse p) i)
@@ -505,7 +499,6 @@ signIdentity (S n) =
     (trans (multiplyPairsMap pairSign FS (allFins n)) (signIdentity n))
 
 ||| 符号は準同型である
-export
 signIsHomomorphism : (p, q : Permutation n) -> sign (compose p q) = sign p * sign q
 signIsHomomorphism p q = irrelevantEq (go p q)
   where

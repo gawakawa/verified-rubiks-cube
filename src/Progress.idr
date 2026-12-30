@@ -326,7 +326,6 @@ rejectSwap config wellFormed yes with (index (cast ULB) config.cornerPositions.i
         (useEvery (\j => isListed (take 6 cornerOrder) j || (j == cast UFL || j == cast ULB)) Refl i)))
 
 ||| WellFormed で、先頭から n 個が aligned の Configuration について、n + 1 個目も aligned にする回転の列を、そのピースの表から求める
-export
 solveNext : (n : Fin (Configuration.edgeCount + Configuration.cornerCount)) -> SolvesNext (finToNat n)
 solveNext 0  = useEdgeTable downFrontEdge (\_, _ => True) (\_, _, _ => Refl)
 solveNext 1  = useEdgeTable downRightEdge (\_, _ => True) (\_, _, _ => Refl)

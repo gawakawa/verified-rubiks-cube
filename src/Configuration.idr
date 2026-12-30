@@ -298,7 +298,6 @@ makeAligned : {m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cycli
 makeAligned positions turns i home oriented = rewrite home in rewrite oriented in rewrite equalsItself i in Refl
 
 ||| どのピースも aligned なら、位置の置換は恒等置換で、裏返りやひねりはどれも 0 である
-export
 allAlignedImpliesIdentity : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) ->
                             ((i : Fin n) -> isAligned positions turns i = True) ->
                             (positions = Permutation.identity, turns = replicate n 0)
@@ -365,7 +364,6 @@ solvedProduct (MkConfiguration p xs q ys) =
   sameConfiguration symmetricGroup.leftNeutral (addTurnsToZero xs) symmetricGroup.leftNeutral (addTurnsToZero ys)
 
 ||| Configuration は、積についてモノイドをなす
-export
 configurationMonoid : Monoid Configuration Configuration.solved (*)
 configurationMonoid = MkMonoid (productAssociative _ _ _) (productSolved _) (solvedProduct _)
 
