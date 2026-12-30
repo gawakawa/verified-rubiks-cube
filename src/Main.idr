@@ -6,7 +6,7 @@ import Data.String
 import System
 import System.File
 
-%default covering
+%default total
 
 ||| ファイルに書かれたルービックキューブを読む。書き方が違うか、WellFormed でなければ Nothing を返す
 parse : String -> Maybe RubiksCube
@@ -32,6 +32,7 @@ parse text = do
     readTurns digits = toVect n =<< traverse (\digit => natToFin !(parsePositive digit) m) digits
 
 ||| 引数で渡されたファイルからルービックキューブを読み、それを solved にする回転の列を出力する
+partial
 main : IO ()
 main = do
   [_, path] <- getArgs
