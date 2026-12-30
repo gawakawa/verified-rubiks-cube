@@ -97,12 +97,12 @@ turnAllKeepsWellFormed (move :: moves) wellFormed = turnAllKeepsWellFormed moves
 -- 条件からわかること
 ------------------------------------------------------------
 
-||| ほかの成分がどれも 0 である列の総和は、残りの 1 つの成分に等しい
+||| 1 つを除いてどの項も 0 なら、総和は残りの 1 項に等しい
 sumIsLastTerm : {m : Nat} -> (xs : Vect k (Cyclic (S m))) -> (last : Fin k) ->
                 ((other : Fin k) -> Not (other = last) -> index other xs = 0) -> addAll xs = index last xs
 sumIsLastTerm (x :: xs) FZ zeros = trans (cong (add x) (allZero xs (\i => zeros (FS i) absurd))) cyclicGroup.rightNeutral
   where
-    ||| どの成分も 0 である列の総和は 0 である
+    ||| どの項も 0 なら、総和は 0 である
     allZero : (ys : Vect j (Cyclic (S m))) -> ((i : Fin j) -> index i ys = 0) -> addAll ys = 0
     allZero []        _     = Refl
     allZero (y :: ys) every = rewrite the (y = 0) (every FZ) in allZero ys (\i => every (FS i))
@@ -179,7 +179,7 @@ swapIsOdd p i j odd differs toJ toI fixed =
         _ | Yes second = rewrite second in toI
         _ | No notJ    = fixed k notI notJ
 
-    ||| 置換の像の列は、i と j の入れ替えの像の列に等しい
+    ||| p による k の像は、i と j の入れ替えによる像を順に並べたものの k 番目に等しい
     same : (k : Fin n) -> index k p.images = index k (tabulate (swapAt i j))
     same k = trans (image k) (sym (indexTabulate (swapAt i j) k))
 

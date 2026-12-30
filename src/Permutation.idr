@@ -37,16 +37,16 @@ record Permutation (n : Nat) where
 -- 単射
 ------------------------------------------------------------
 
-||| 単射である列は、先頭を除いても単射である
+||| 写像 i ↦ (x :: xs)[i] が単射なら、写像 i ↦ xs[i] も単射である
 tailIsInjective : (x : a) -> (xs : Vect k a) -> Injective (\i => index i (x :: xs)) -> Injective (\i => index i xs)
 tailIsInjective x xs inj = ComposeInjective {f = FS, g = \i => index i (x :: xs)}
 
-||| 単射である列では、先頭の元は残りの列に含まれない
+||| 写像 i ↦ (x :: xs)[i] が単射なら、x は xs に含まれない
 headIsNew : (x : a) -> (xs : Vect k a) -> Injective (\i => index i (x :: xs)) -> Not (Elem x xs)
 headIsNew x xs inj at =
   void (get (tabulate {p = \y => Not (y = x)} (\i, same => absurd (injective @{inj} {x = FS i, y = FZ} same))) at Refl)
 
-||| 番号 i の成分が単射 f による i の像である列は、単射である
+||| f が単射で、どの i でも images[i] = f i なら、写像 i ↦ images[i] は単射である
 imagesAreInjective : {n : Nat} -> (f : Fin n -> Fin n) -> Injective f -> (images : Vect n (Fin n)) ->
                      ((i : Fin n) -> index i images = f i) -> isYes (isInjective images) = True
 imagesAreInjective f inj images image = toYes (isInjective images) $ MkInjective $ \same =>
@@ -78,7 +78,7 @@ compose p q = MkPermutation (map (\i => index i q.images) p.images)
 -- モノイドの公理
 ------------------------------------------------------------
 
-||| 像の列が等しい 2 つの置換は等しい
+||| i の像がどの i でも等しい 2 つの置換は等しい
 export
 samePermutation : (p, q : Permutation n) -> p.images = q.images -> p = q
 samePermutation (MkPermutation xs a) (MkPermutation ys b) same = go a b same
@@ -87,12 +87,12 @@ samePermutation (MkPermutation xs a) (MkPermutation ys b) same = go a b same
     0 uniqueProof : {x, y : Bool} -> (s, t : x = y) -> s = t
     uniqueProof Refl Refl = Refl
 
-    ||| 等しい像の列から作った置換は、単射であることの証明によらず等しい
+    ||| i の像がどの i でも等しければ、単射であることの証明が違っても、2 つの置換は等しい
     go : {0 us, vs : Vect n (Fin n)} -> (0 c : isYes (isInjective us) = True) -> (0 d : isYes (isInjective vs) = True) ->
          us = vs -> MkPermutation us c = MkPermutation vs d
     go c d Refl = rewrite uniqueProof c d in Refl
 
-||| 合成した置換による i の像
+||| p と q の合成による i の像は、q (p i) に等しい
 export
 indexCompose : (p, q : Permutation n) -> (i : Fin n) ->
                index i (compose p q).images = index (index i p.images) q.images
@@ -105,7 +105,7 @@ composeAssociative p q r = samePermutation _ _ $ vectorExtensionality _ _ $ \i =
     (trans (indexCompose q r (index i p.images))
       (trans (cong (\j => index j r.images) (sym (indexCompose p q i))) (sym (indexCompose (compose p q) r i))))
 
-||| 列 xs の番号を順に引き直すと、xs に戻る
+||| i = 0, …, n - 1 に対する xs[i] を順に並べると、xs に戻る
 mapIndexRange : {n : Nat} -> (xs : Vect n a) -> map (\i => index i xs) Fin.range = xs
 mapIndexRange xs = vectorExtensionality _ _ $ \i =>
   trans (indexNaturality i (\j => index j xs) range) (cong (\j => index j xs) (indexRange i))
@@ -139,7 +139,7 @@ Plus  * t     = t
 Minus * Plus  = Minus
 Minus * Minus = Plus
 
-||| 列に並んだ符号の総乗
+||| 符号の総乗
 public export
 multiplyAll : Vect k Sign -> Sign
 multiplyAll []        = Plus
@@ -152,7 +152,7 @@ pairSign FZ     _      = Plus
 pairSign (FS _) FZ     = Minus
 pairSign (FS x) (FS y) = pairSign x y
 
-||| 列に並んだ元の組すべてについて、組に対応する符号を掛け合わせた積
+||| i < j であるすべての組について、t xs[i] xs[j] を掛け合わせた積
 public export
 multiplyPairs : (a -> a -> Sign) -> Vect k a -> Sign
 multiplyPairs t []        = Plus
@@ -218,7 +218,7 @@ pairSignFlips (FS x) (FS y) differs = pairSignFlips x y (\same => differs (cong 
 -- 並べ替えによらない積
 ------------------------------------------------------------
 
-||| 総乗では、列の中のどの元の因子も先頭に移せる
+||| 総乗は、どの因子を先頭に移しても変わらない
 multiplyAllFront : (f : a -> Sign) -> (ys : Vect (S k) a) -> (at : Elem x ys) ->
                    multiplyAll (map f ys) = f x * multiplyAll (map f (dropElem ys at))
 multiplyAllFront f (_ :: _) Here = Refl
@@ -226,7 +226,7 @@ multiplyAllFront {x} f (y :: z :: zs) (There at) =
   rewrite multiplyAllFront f (z :: zs) at in
   irrelevantEq (lemma213 signGroup.csgrp)
 
-||| 対称な符号の組すべての積では、列の中のどの元も先頭に移せる
+||| t が対称なら、すべての組についての積は、どの元を先頭に移しても変わらない
 multiplyPairsFront : (t : a -> a -> Sign) -> ((x, y : a) -> t x y = t y x) ->
                      (ys : Vect (S k) a) -> {x : a} -> (at : Elem x ys) ->
                      multiplyPairs t ys = multiplyAll (map (t x) (dropElem ys at)) * multiplyPairs t (dropElem ys at)
@@ -237,21 +237,21 @@ multiplyPairsFront t symmetric (y :: z :: zs) {x} (There at) =
   rewrite symmetric y x in
   irrelevantEq (lemma1324 signGroup.csgrp)
 
-||| 列から v を 1 つ除いても、v と異なる元は列に残る
+||| xs から v を 1 つ除いても、v と異なる元は残る
 elemStays : {xs : Vect (S k) a} -> Not (x = v) -> (at : Elem v xs) -> Elem x xs -> Elem x (dropElem xs at)
 elemStays differs Here Here = absurd (differs Refl)
 elemStays differs Here (There later) = later
 elemStays {xs = _ :: _ :: _} differs (There at) Here = Here
 elemStays {xs = _ :: _ :: _} differs (There at) (There later) = There (elemStays differs at later)
 
-||| 先頭の元を除いた xs の元は、ys から先頭の元を除いた列に含まれる
+||| x :: xs の元が互いに異なり、どれも ys に含まれるなら、xs のどの元も、ys から x を 1 つ除いたものに含まれる
 tailWithin : (x : Fin n) -> (xs : Vect k (Fin n)) -> (ys : Vect (S k) (Fin n)) -> Injective (\i => index i (x :: xs)) ->
              (within : (z : Fin n) -> Elem z (x :: xs) -> Elem z ys) ->
              (z : Fin n) -> Elem z xs -> Elem z (dropElem ys (within x Here))
 tailWithin x xs ys inj within z at =
   elemStays (\same => headIsNew x xs inj (rewrite sym same in at)) (within x Here) (within z (There at))
 
-||| 同じ長さの列 xs と ys があり、xs が単射で、xs のどの元も ys に含まれるなら、2 つの列の総乗は等しい
+||| 総乗は、因子を並べ替えても変わらない
 multiplyAllReorder : (f : Fin n -> Sign) -> (xs, ys : Vect k (Fin n)) -> Injective (\i => index i xs) ->
                      ((z : Fin n) -> Elem z xs -> Elem z ys) -> multiplyAll (map f xs) = multiplyAll (map f ys)
 multiplyAllReorder f []        []  _   _      = Refl
@@ -259,8 +259,7 @@ multiplyAllReorder f (x :: xs) ys inj within =
   rewrite multiplyAllFront f ys (within x Here) in
   cong (f x *) (multiplyAllReorder f xs (dropElem ys (within x Here)) (tailIsInjective x xs inj) (tailWithin x xs ys inj within))
 
-||| 同じ長さの列 xs と ys があり、xs が単射で、xs のどの元も ys に含まれるなら、
-||| 対称な符号の組すべての積は 2 つの列で等しい
+||| t が対称なら、すべての組についての積は、元を並べ替えても変わらない
 multiplyPairsReorder : (t : Fin n -> Fin n -> Sign) -> ((x, y : Fin n) -> t x y = t y x) ->
                        (xs, ys : Vect k (Fin n)) -> Injective (\i => index i xs) ->
                        ((z : Fin n) -> Elem z xs -> Elem z ys) -> multiplyPairs t xs = multiplyPairs t ys
@@ -271,7 +270,7 @@ multiplyPairsReorder t symmetric (x :: xs) ys inj within =
   cong (multiplyAll (map (t x) (dropElem ys (within x Here))) *)
     (multiplyPairsReorder t symmetric xs (dropElem ys (within x Here)) (tailIsInjective x xs inj) (tailWithin x xs ys inj within))
 
-||| 総和では、列の中のどの元の項も先頭に移せる
+||| 総和は、どの項を先頭に移しても変わらない
 addAllFront : {m : Nat} -> (f : a -> Cyclic (S m)) -> (ys : Vect (S k) a) -> {x : a} -> (at : Elem x ys) ->
               addAll (map f ys) = add (f x) (addAll (map f (dropElem ys at)))
 addAllFront f (_ :: _) Here = Refl
@@ -279,7 +278,7 @@ addAllFront f (y :: z :: zs) {x} (There at) =
   rewrite addAllFront f (z :: zs) at in
   irrelevantEq (lemma213 cyclicGroup.csgrp)
 
-||| 同じ長さの列 xs と ys があり、xs が単射で、xs のどの元も ys に含まれるなら、2 つの列の総和は等しい
+||| 総和は、項を並べ替えても変わらない
 addAllReorder : {m : Nat} -> (f : Fin n -> Cyclic (S m)) -> (xs, ys : Vect k (Fin n)) -> Injective (\i => index i xs) ->
                 ((z : Fin n) -> Elem z xs -> Elem z ys) -> addAll (map f xs) = addAll (map f ys)
 addAllReorder f []        []  _   _      = Refl
@@ -287,11 +286,11 @@ addAllReorder f (x :: xs) ys inj within =
   rewrite addAllFront f ys (within x Here) in
   cong (add (f x)) (addAllReorder f xs (dropElem ys (within x Here)) (tailIsInjective x xs inj) (tailWithin x xs ys inj within))
 
-||| 0 から n - 1 までを並べた列は、n 未満のどの数も含む
+||| 0 から n - 1 までのどの数も、range に含まれる
 rangeIsFull : {n : Nat} -> (i : Fin n) -> Elem i (Fin.range {len = n})
 rangeIsFull i = replace {p = \j => Elem j (Fin.range {len = n})} (indexRange i) (finToElem range i)
 
-||| 列を置換で並べ替えても、総和は変わらない
+||| 総和は、項を置換で並べ替えても変わらない
 export
 addAllPermuted : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (Cyclic (S m))) ->
                  addAll (map (\i => index i xs) p.images) = addAll xs
@@ -303,7 +302,8 @@ addAllPermuted p xs = irrelevantEq $
 -- 符号の準同型性
 ------------------------------------------------------------
 
-||| 組すべての積では、写像を施してから符号を対応させても、合成した写像で対応させても同じである
+||| xs の各元に g を施してから、すべての組について t を掛け合わせた積は、
+||| xs のすべての組について t (g x) (g y) を掛け合わせた積に等しい
 multiplyPairsMap : (t : b -> b -> Sign) -> (g : a -> b) -> (xs : Vect k a) ->
                    multiplyPairs t (map g xs) = multiplyPairs (\x, y => t (g x) (g y)) xs
 multiplyPairsMap t g []        = Refl

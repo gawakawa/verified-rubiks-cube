@@ -26,7 +26,7 @@ parse text = do
     | No _ => Nothing
   Just (MkRubiksCube config wellFormed)
   where
-    ||| ピースの名前の列を置換に直す。知らない名前があるか、個数が違うか、同じ名前が 2 回出てくれば Nothing を返す
+    ||| 並んだピースの名前を、ピースの位置を表す置換に直す。知らない名前があるか、個数が違うか、同じ名前が 2 回出てくれば Nothing を返す
     readPositions : {n : Nat} -> Cast String (Maybe piece) => Cast piece (Fin n) => List String -> Maybe (Permutation n)
     readPositions names = do
       positions <- toVect n =<< traverse (cast {to = Maybe piece}) names
@@ -34,6 +34,6 @@ parse text = do
         | No _ => Nothing
       Just (arrange positions)
 
-    ||| 数字の列を、裏返りやひねりの列に直す。裏返りやひねりを表さない数字があるか、個数が違えば Nothing を返す
+    ||| 並んだ数字を、裏返りやひねりに直す。裏返りやひねりを表さない数字があるか、個数が違えば Nothing を返す
     readTurns : {n, m : Nat} -> List String -> Maybe (Vect n (Cyclic m))
     readTurns digits = toVect n =<< traverse (\digit => natToFin !(parsePositive digit) m) digits

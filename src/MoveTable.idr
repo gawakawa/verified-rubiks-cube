@@ -36,25 +36,24 @@ isAlignedUpTo n config =
     (No differs, _)          => No (\aligned => differs (fst aligned))
     (_, No differs)          => No (\aligned => differs (snd aligned))
 
-||| 表の 1 行。先頭から count 個のピースが aligned で、次のピース goal が、位置 position に、裏返りかひねり turned であるときに使う。
-||| moves の回転を先頭から順に行うと、goal も aligned になり、先頭の count 個は aligned のままである。
-||| たとえば、DF の表の MkRow FR flipped [F] Refl Refl は、DF のピースが FR の位置で裏返っているとき、F を回すと
-||| aligned になることを表す
+||| 回転の表の 1 行。ピースがどの位置で、どう裏返ったりひねられたりしているときに、どの回転で aligned になるかを表す。
+||| たとえば、DF の表にある次の行は、DF が FR の位置で裏返っているとき、F を回すと aligned になることを表す。
+|||
+|||     MkRow FR flipped [F] Refl Refl
+|||
+||| 2 つの Refl は、この回転でピースが aligned になることと、先に aligned にしたピースが aligned のままであることの証明である
 public export
 record Row {n, m : Nat} {0 piece : Type} {auto number : Cast piece (Fin n)}
            (positions : Configuration -> Permutation n) (turns : Configuration -> Vect n (Cyclic (S m)))
            (count : Nat) (goal : piece) where
   constructor MkRow
-  ||| ピースが今ある位置
   position : piece
-  ||| ピースの今の裏返りかひねり
   turned   : Cyclic (S m)
-  ||| 行う回転の列
   moves    : List Move
-  ||| この行に当たるピースは、moves の回転を先頭から順に行うと、solved での位置に移り、裏返りもひねりもなくなる
+  ||| この回転を行うと、ピースは aligned になる
   0 solves : ( index (cast position) (positions (turnAll moves Configuration.solved)).images
              , Cyclic.add turned (index (cast position) (turns (turnAll moves Configuration.solved))) ) = (cast goal, 0)
-  ||| moves の回転を先頭から順に行っても、先頭から count 個のピースは aligned のままである
+  ||| この回転を行っても、先に aligned にしたピースは aligned のままである
   0 keeps  : isYes (isAlignedUpTo count (turnAll moves Configuration.solved)) = True
 
 ||| DF を aligned にする回転の表

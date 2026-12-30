@@ -107,7 +107,7 @@ public export
 CornerPermutation : Type
 CornerPermutation = Permutation cornerCount
 
-||| ピースのある位置の名前を番号順に並べた列から作った、位置の置換
+||| ピースのある位置の名前を、ピースの番号順に並べたものから作った置換
 public export
 arrange : Cast piece (Fin n) => (positions : Vect n piece) ->
           {auto 0 distinct : isYes (isInjective (map (cast {to = Fin n}) positions)) = True} -> Permutation n
@@ -147,7 +147,7 @@ twistedLeft = 2
 -- Configuration
 ------------------------------------------------------------
 
-||| 20 個のピースの位置と、裏返りやひねりの組。どの列も、ピースの番号順に並べる
+||| 20 個のピースの位置と、裏返りやひねりの組。どの成分も、ピースの番号順に並べる
 public export
 record Configuration where
   constructor MkConfiguration
@@ -372,7 +372,7 @@ turnIsProduct move config with (the (Face, Nat) (cast move))
     go side Z     = sym configurationMonoid.rightNeutral
     go side (S k) = trans (cong (* quarterTurn side) (go side k)) (sym configurationMonoid.associative)
 
-||| 回転の列を行うことは、solved にその列を行った Configuration を右から掛けることである
+||| 回転の列を行うことは、solved に同じ回転の列を行った Configuration を右から掛けることである
 export
 turnAllIsProduct : (moves : List Move) -> (config : Configuration) ->
                    turnAll moves config = config * turnAll moves Configuration.solved

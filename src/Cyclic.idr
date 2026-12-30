@@ -43,7 +43,7 @@ public export
 inverse : {n : Nat} -> Cyclic (S n) -> Cyclic (S n)
 inverse x = iterate (S n `minus` finToNat x) succ 0
 
-||| 列に並んだ元の総和
+||| 元の総和
 public export
 addAll : {n : Nat} -> Vect k (Cyclic (S n)) -> Cyclic (S n)
 addAll []        = 0
