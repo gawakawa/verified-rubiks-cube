@@ -32,7 +32,8 @@ data Face = U | D | R | L | F | B
 public export
 data EdgePiece = DF | DR | DB | DL | FR | BR | BL | FL | UF | UR | UB | UL
 
-||| 8 個のコーナーピース。ピースの名前と位置の名前の付け方は、エッジピースと同じである
+||| 8 個のコーナーピース。付いているシールの文字を並べて名前とする。
+||| 位置も、その場所が面している面の文字を並べて、同じ名前で呼ぶ
 public export
 data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
 

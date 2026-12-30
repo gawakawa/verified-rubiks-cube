@@ -222,7 +222,8 @@ useEdgeTable table extra holds config wellFormed yes =
   in (row.moves ** irrelevantEq (alignedBoth (S n) _ edges corners))
 
 ||| 順番の n + 1 個目がコーナーピース corner のとき、そのピースの表から SolvesNext n を作る。
-||| extra と holds の意味は useEdgeTable と同じである
+||| extra は、ありえる位置とひねりを絞る条件である。holds は、config が WellFormed で先頭から n 個が aligned なら、
+||| corner の今の位置とひねりがその条件に合うことの証明である
 useCornerTable : {n : Nat} -> {corner : CornerPiece} -> (table : List (Row (.cornerPositions) (.cornerTwists) n corner)) ->
                  (extra : Fin Configuration.cornerCount -> CornerTwist -> Bool) ->
                  (0 holds : (config : Configuration) -> WellFormed config -> AlignedUpTo n config ->
