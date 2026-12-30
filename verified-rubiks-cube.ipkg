@@ -16,4 +16,5 @@ modules = Cyclic
         , RubiksCube
         , Solve
 main = Main
-executable = verified-rubiks-cube
+executable = "verified-rubiks-cube.js"
+opts = "--cg javascript"

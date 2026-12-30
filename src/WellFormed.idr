@@ -19,18 +19,6 @@ record WellFormed (config : Configuration) where
   ||| エッジピースの位置の置換と、コーナーピースの位置の置換は、parity が等しい
   paritiesAgree   : parity config.edgePositions = parity config.cornerPositions
 
-||| Configuration が WellFormed であるかは決定可能である
-export
-isWellFormed : (config : Configuration) -> Dec (WellFormed config)
-isWellFormed config =
-  case ( decEq (addAll config.edgeFlips) 0
-       , decEq (addAll config.cornerTwists) 0
-       , decEq (parity config.edgePositions) (parity config.cornerPositions)) of
-    (Yes flips, Yes twists, Yes parities) => Yes (MkWellFormed flips twists parities)
-    (No differs, _, _) => No (\wellFormed => differs wellFormed.flipsSumToZero)
-    (_, No differs, _) => No (\wellFormed => differs wellFormed.twistsSumToZero)
-    (_, _, No differs) => No (\wellFormed => differs wellFormed.paritiesAgree)
-
 ||| solved は WellFormed である
 export
 solvedIsWellFormed : WellFormed Configuration.solved
