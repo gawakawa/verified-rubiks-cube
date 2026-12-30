@@ -16,7 +16,7 @@ public export
 Cyclic : Nat -> Type
 Cyclic n = Fin n
 
-||| 生成元 1 を足す
+||| 生成元 1 を足す。標準ライブラリの finS は Refl での証明に使えないので、自作する
 public export
 succ : {n : Nat} -> Cyclic (S n) -> Cyclic (S n)
 succ {n = Z}   FZ     = FZ
