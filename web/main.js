@@ -34,6 +34,7 @@ const FACE_TRANSFORMS = {
 };
 
 const SOLVE_QUARTER_MS = 100;
+const SNAP_MS = 150;
 const DRAG_THRESHOLD_PX = 8;
 
 const add = (a, b) => a.map((v, i) => v + b[i]);
@@ -62,6 +63,8 @@ function rotation(axis, degrees) {
 
 const multiply = (a, b) =>
   a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j]));
+
+const apply = (m, v) => m.map((row) => dot(row, v));
 
 function orthonormalize(m) {
   const x = normalize(m[0]);
@@ -104,6 +107,7 @@ for (let x = -1; x <= 1; x++) {
           sticker.className = "sticker";
           faceElement.append(sticker);
           faceElement.dataset.face = face;
+          faceElement.dataset.position = position.join(",");
           stickers.set(stickerKey(position, face), sticker);
         }
         element.append(faceElement);
@@ -120,12 +124,11 @@ function placeCubie(cubie, matrix) {
   cubie.element.style.transform = matrix ? `${cssMatrix(matrix)} ${translation}` : translation;
 }
 
-// Rotates the 9 cubies of a face by a right-handed angle about the face's outward normal.
-function rotateLayer(face, degrees) {
-  const normal = NORMALS[face];
-  const matrix = rotation(normal, degrees);
+// Rotates the 9 cubies whose coordinate along the axis equals layer by a right-handed angle about the axis.
+function rotateLayer(axis, layer, degrees) {
+  const matrix = rotation(axis, degrees);
   for (const cubie of cubies) {
-    if (dot(cubie.position, normal) === 1) placeCubie(cubie, matrix);
+    if (dot(cubie.position, axis) === layer) placeCubie(cubie, matrix);
   }
 }
 
@@ -197,6 +200,34 @@ function animate(from, to, duration, step) {
 // A move turns its face clockwise as seen from outside, i.e. negatively about the outward normal.
 const quarterTurnsOf = (move) => ({ "": 1, "2": 2, "'": -1 })[move.slice(1)];
 
+function moveName(face, quarterTurns) {
+  return face + ["", "", "2", "'"][((quarterTurns % 4) + 4) % 4];
+}
+
+const faceOf = (normal) => Object.keys(NORMALS).find((face) => dot(NORMALS[face], normal) === 1);
+
+// Applies a layer rotation by a multiple of 90 degrees (right-handed about axis) and repaints.
+// A clockwise turn of a face is a negative rotation about its outward normal.
+function finishLayerTurn(axis, layer, degrees) {
+  const quarterTurns = degrees / 90;
+  if (((quarterTurns % 4) + 4) % 4 === 0) {
+    resetLayers();
+    return;
+  }
+  if (layer !== 0) {
+    finishTurn(moveName(faceOf(scale(axis, layer)), -layer * quarterTurns));
+    return;
+  }
+  // The model keeps the centers fixed, so a middle-layer turn becomes the two outer layers turned the
+  // other way plus the whole cube turned with the middle layer, which the view absorbs.
+  cube = turnCube(moveName(faceOf(axis), quarterTurns), cube);
+  cube = turnCube(moveName(faceOf(scale(axis, -1)), -quarterTurns), cube);
+  view = multiply(view, rotation(axis, degrees).map((row) => row.map(Math.round)));
+  drawView();
+  resetLayers();
+  paint(cube);
+}
+
 function finishTurn(move) {
   cube = turnCube(move, cube);
   resetLayers();
@@ -206,7 +237,7 @@ function finishTurn(move) {
 async function playMove(move) {
   const face = move[0];
   await animate(0, -90 * quarterTurnsOf(move), SOLVE_QUARTER_MS * Math.abs(quarterTurnsOf(move)), (d) =>
-    rotateLayer(face, d),
+    rotateLayer(NORMALS[face], 1, d),
   );
   finishTurn(move);
 }
@@ -231,41 +262,96 @@ solveButton.addEventListener("click", async () => {
   updateButtons();
 });
 
+// Screen direction (x right, y down) of a model direction under the current view.
+function screenDirection(direction) {
+  const v = apply(view, direction);
+  return [v[0], -v[1]];
+}
+
 let drag = null;
 
-// A pointer that starts on a sticker is a tap until it moves past the threshold; then it rotates the view.
 scene.addEventListener("pointerdown", (event) => {
   if (drag) return;
   scene.setPointerCapture(event.pointerId);
   const faceElement = event.target.closest(".face[data-face]");
   const point = [event.clientX, event.clientY];
-  drag = { id: event.pointerId, start: point, last: point, face: faceElement ? faceElement.dataset.face : null };
+  drag =
+    faceElement && !solving && !turning
+      ? {
+          kind: "pending",
+          id: event.pointerId,
+          start: point,
+          face: faceElement.dataset.face,
+          position: faceElement.dataset.position.split(",").map(Number),
+        }
+      : { kind: "view", id: event.pointerId, last: point };
+  if (drag.kind === "pending") {
+    turning = true;
+    updateButtons();
+  }
 });
+
+// Decides which layer a sticker drag turns. Moving a sticker on face n along a tangent t
+// rotates positively about n × t; the layer is the one containing the sticker along that axis.
+function startFaceDrag(point) {
+  const normal = NORMALS[drag.face];
+  const delta = [point[0] - drag.start[0], point[1] - drag.start[1]];
+  const tangents = Object.values(NORMALS).filter((t) => dot(t, normal) === 0 && t.some((v) => v > 0));
+  let best = null;
+  for (const tangent of tangents) {
+    const screen = screenDirection(tangent);
+    const length = Math.hypot(...screen);
+    if (length < 1e-6) continue;
+    const unit = scale(screen, 1 / length);
+    const score = Math.abs(dot(unit, delta));
+    if (!best || score > best.score) best = { tangent, unit, score };
+  }
+  const axis = cross(normal, best.tangent);
+  drag = {
+    kind: "layer",
+    id: drag.id,
+    start: drag.start,
+    unit: best.unit,
+    axis,
+    layer: dot(drag.position, axis),
+    degrees: 0,
+  };
+}
 
 scene.addEventListener("pointermove", (event) => {
   if (!drag || event.pointerId !== drag.id) return;
   const point = [event.clientX, event.clientY];
-  if (drag.face) {
-    if (Math.hypot(point[0] - drag.start[0], point[1] - drag.start[1]) <= DRAG_THRESHOLD_PX) return;
-    drag.face = null;
+  if (drag.kind === "pending") {
+    if (Math.hypot(point[0] - drag.start[0], point[1] - drag.start[1]) < DRAG_THRESHOLD_PX) return;
+    startFaceDrag(point);
   }
-  const dx = point[0] - drag.last[0];
-  const dy = point[1] - drag.last[1];
-  drag.last = point;
-  view = orthonormalize(multiply(multiply(rotation([1, 0, 0], dy * 0.5), rotation([0, 1, 0], dx * 0.5)), view));
-  drawView();
+  if (drag.kind === "view") {
+    const dx = point[0] - drag.last[0];
+    const dy = point[1] - drag.last[1];
+    drag.last = point;
+    view = orthonormalize(multiply(multiply(rotation([1, 0, 0], dy * 0.5), rotation([0, 1, 0], dx * 0.5)), view));
+    drawView();
+  } else if (drag.kind === "layer") {
+    const along = dot(drag.unit, [point[0] - drag.start[0], point[1] - drag.start[1]]);
+    const size = cubeElement.offsetWidth;
+    drag.degrees = (along * 90) / (size * 1.5);
+    rotateLayer(drag.axis, drag.layer, drag.degrees);
+  }
 });
 
 async function endDrag(event) {
   if (!drag || event.pointerId !== drag.id) return;
-  const { face } = drag;
+  const ended = drag;
   drag = null;
-  if (event.type !== "pointerup" || !face || solving || turning) return;
-  turning = true;
-  updateButtons();
-  await playMove(face);
-  turning = false;
-  updateButtons();
+  if (ended.kind === "layer") {
+    const snapped = Math.round(ended.degrees / 90) * 90;
+    await animate(ended.degrees, snapped, SNAP_MS, (d) => rotateLayer(ended.axis, ended.layer, d));
+    finishLayerTurn(ended.axis, ended.layer, snapped);
+  }
+  if (ended.kind !== "view") {
+    turning = false;
+    updateButtons();
+  }
 }
 
 scene.addEventListener("pointerup", endDrag);
