@@ -270,6 +270,10 @@ function screenDirection(direction) {
 
 let drag = null;
 
+// preventDefault on pointermove does not stop touch scrolling, so a vertical drag would pull the page
+// down and trigger pull-to-refresh on iOS. Stopping touchmove prevents that, as cubing.js does.
+scene.addEventListener("touchmove", (event) => event.preventDefault(), { passive: false });
+
 scene.addEventListener("pointerdown", (event) => {
   if (drag) return;
   scene.setPointerCapture(event.pointerId);
