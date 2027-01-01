@@ -1,6 +1,6 @@
-module WellFormed
+module VerifiedRubiksCube.Cube.WellFormed
 
-import public Configuration
+import public VerifiedRubiksCube.Cube.Configuration
 
 %default total
 
@@ -29,18 +29,18 @@ solvedIsWellFormed = MkWellFormed Refl Refl Refl
 ------------------------------------------------------------
 
 ||| 面を回したあとの裏返りやひねりの合計は、今の合計に、加わる分の合計を足したものである
-sumOfTurns : {n, m : Nat} -> (positions : Permutation n) -> (current, added : Vect n (Cyclic (S m))) ->
-             addAll (addTurns positions current added) = Cyclic.add (addAll current) (addAll added)
+sumOfTurns : {n, m : Nat} -> (positions : Permutation n) -> (current, added : Vect n (ZMod (S m))) ->
+             addAll (addTurns positions current added) = ZMod.add (addAll current) (addAll added)
 sumOfTurns positions current added =
   trans (addAllZip current _) (cong (add (addAll current)) (addAllPermuted positions added))
 
 ||| WellFormed な 2 つの Configuration の積は WellFormed である
 productIsWellFormed : {c, d : Configuration} -> WellFormed c -> WellFormed d -> WellFormed (c * d)
 productIsWellFormed (MkWellFormed flips twists parities) (MkWellFormed flips' twists' parities') = MkWellFormed
-  (trans (sumOfTurns c.edgePositions c.edgeFlips d.edgeFlips) (cong2 Cyclic.add flips flips'))
-  (trans (sumOfTurns c.cornerPositions c.cornerTwists d.cornerTwists) (cong2 Cyclic.add twists twists'))
+  (trans (sumOfTurns c.edgePositions c.edgeFlips d.edgeFlips) (cong2 ZMod.add flips flips'))
+  (trans (sumOfTurns c.cornerPositions c.cornerTwists d.cornerTwists) (cong2 ZMod.add twists twists'))
   (trans (parityIsHomomorphism c.edgePositions d.edgePositions)
-    (trans (cong2 Cyclic.add parities parities') (sym (parityIsHomomorphism c.cornerPositions d.cornerPositions))))
+    (trans (cong2 ZMod.add parities parities') (sym (parityIsHomomorphism c.cornerPositions d.cornerPositions))))
 
 ||| 積と、その右の Configuration が WellFormed なら、左の Configuration も WellFormed である
 export
@@ -69,7 +69,7 @@ turnKeepsWellFormed move wellFormed with (the (Face, Nat) (cast move))
   _ | (face, count) = go face count
   where
     ||| 90 度の回転を k 回続けても WellFormed である
-    go : (side : Face) -> (k : Nat) -> WellFormed (Cyclic.iterate k (turnFace side) config)
+    go : (side : Face) -> (k : Nat) -> WellFormed (ZMod.iterate k (turnFace side) config)
     go side Z     = wellFormed
     go side (S k) = productIsWellFormed (go side k) (quarterTurnIsWellFormed side)
 

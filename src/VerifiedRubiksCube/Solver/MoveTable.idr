@@ -1,6 +1,6 @@
-module MoveTable
+module VerifiedRubiksCube.Solver.MoveTable
 
-import public Configuration
+import public VerifiedRubiksCube.Cube.Configuration
 import Data.Nat
 
 %default total
@@ -43,7 +43,7 @@ public export
 turnEdge : List Move -> (Fin Configuration.edgeCount, EdgeFlip) -> (Fin Configuration.edgeCount, EdgeFlip)
 turnEdge moves (position, flip) =
   ( index position (turnAll moves Configuration.solved).edgePositions.images
-  , Cyclic.add flip (index position (turnAll moves Configuration.solved).edgeFlips) )
+  , ZMod.add flip (index position (turnAll moves Configuration.solved).edgeFlips) )
 
 ||| 回転の列を行うと、コーナーピースの位置とひねりがどう変わるか。
 ||| たとえば、DFR の位置で右にひねられているコーナーピースは、R を回すと、URF の位置に移り、ひねられていない
@@ -51,7 +51,7 @@ public export
 turnCorner : List Move -> (Fin Configuration.cornerCount, CornerTwist) -> (Fin Configuration.cornerCount, CornerTwist)
 turnCorner moves (position, twist) =
   ( index position (turnAll moves Configuration.solved).cornerPositions.images
-  , Cyclic.add twist (index position (turnAll moves Configuration.solved).cornerTwists) )
+  , ZMod.add twist (index position (turnAll moves Configuration.solved).cornerTwists) )
 
 namespace Edge
   ||| エッジピースの表の 1 行。エッジピースがどの位置にあり、裏返っているかどうかによって、どの回転で aligned になるかを表す。

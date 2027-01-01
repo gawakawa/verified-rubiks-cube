@@ -1,7 +1,7 @@
-module Permutation
+module VerifiedRubiksCube.Algebra.Permutation
 
-import public Cyclic
-import public Decidability
+import public VerifiedRubiksCube.Algebra.ZMod
+import public VerifiedRubiksCube.Logic.Decidability
 import Algebra.Solver.Product
 import public Control.Function
 import Data.Vect.Elem
@@ -165,13 +165,13 @@ sign p = multiplyPairs pairSign p.images
 
 ||| 1 を 0 に、-1 を 1 に写す
 public export
-Cast Sign (Cyclic 2) where
+Cast Sign (ZMod 2) where
   cast Plus  = 0
   cast Minus = 1
 
 ||| 置換の parity。偶置換なら 0、奇置換なら 1 である
 public export
-parity : Permutation n -> Cyclic 2
+parity : Permutation n -> ZMod 2
 parity p = cast (sign p)
 
 ------------------------------------------------------------
@@ -271,7 +271,7 @@ multiplyPairsReorder t symmetric (x :: xs) ys inj within =
     (multiplyPairsReorder t symmetric xs (dropElem ys (within x Here)) (tailIsInjective x xs inj) (tailWithin x xs ys inj within))
 
 ||| 総和は、どの項を先頭に移しても変わらない
-addAllFront : {m : Nat} -> (f : a -> Cyclic (S m)) -> (ys : Vect (S k) a) -> {x : a} -> (at : Elem x ys) ->
+addAllFront : {m : Nat} -> (f : a -> ZMod (S m)) -> (ys : Vect (S k) a) -> {x : a} -> (at : Elem x ys) ->
               addAll (map f ys) = add (f x) (addAll (map f (dropElem ys at)))
 addAllFront f (_ :: _) Here = Refl
 addAllFront f (y :: z :: zs) {x} (There at) =
@@ -279,7 +279,7 @@ addAllFront f (y :: z :: zs) {x} (There at) =
   irrelevantEq (lemma213 cyclicGroup.csgrp)
 
 ||| 総和は、項を並べ替えても変わらない
-addAllReorder : {m : Nat} -> (f : Fin n -> Cyclic (S m)) -> (xs, ys : Vect k (Fin n)) -> Injective (\i => index i xs) ->
+addAllReorder : {m : Nat} -> (f : Fin n -> ZMod (S m)) -> (xs, ys : Vect k (Fin n)) -> Injective (\i => index i xs) ->
                 ((z : Fin n) -> Elem z xs -> Elem z ys) -> addAll (map f xs) = addAll (map f ys)
 addAllReorder f []        []  _   _      = Refl
 addAllReorder f (x :: xs) ys inj within =
@@ -292,7 +292,7 @@ rangeIsFull i = replace {p = \j => Elem j (Fin.range {len = n})} (indexRange i) 
 
 ||| 総和は、項を置換で並べ替えても変わらない
 export
-addAllPermuted : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (Cyclic (S m))) ->
+addAllPermuted : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (ZMod (S m))) ->
                  addAll (map (\i => index i xs) p.images) = addAll xs
 addAllPermuted p xs = irrelevantEq $
   trans (addAllReorder (\i => index i xs) p.images range (indexInjective p) (\z, _ => rangeIsFull z))
@@ -380,7 +380,7 @@ signIsHomomorphism p q = irrelevantEq (go p q)
              (cong (sign r *) changes))
 
 ||| 符号の積を位数 2 の巡回群に写すと、和になる
-castIsHomomorphism : (s, t : Sign) -> cast {to = Cyclic 2} (the Sign (s * t)) = add (cast s) (cast t)
+castIsHomomorphism : (s, t : Sign) -> cast {to = ZMod 2} (the Sign (s * t)) = add (cast s) (cast t)
 castIsHomomorphism Plus  _     = Refl
 castIsHomomorphism Minus Plus  = Refl
 castIsHomomorphism Minus Minus = Refl
@@ -407,7 +407,7 @@ swapAt i j k = case decEq k i of
 ||| 異なる 2 つの元 i と j の入れ替えが奇置換であること
 public export
 OddSwap : {n : Nat} -> (i, j : Fin n) -> Type
-OddSwap i j = Not (i = j) -> cast {to = Cyclic 2} (multiplyPairs Permutation.pairSign (tabulate (swapAt i j))) = 1
+OddSwap i j = Not (i = j) -> cast {to = ZMod 2} (multiplyPairs Permutation.pairSign (tabulate (swapAt i j))) = 1
 
 ||| 異なる 2 つの元 i と j の入れ替えが奇置換であるかは決定可能である
 public export
@@ -420,7 +420,7 @@ swapIsOdd : {n : Nat} -> (p : Permutation n) -> (i, j : Fin n) -> OddSwap i j ->
             index i p.images = j -> index j p.images = i ->
             ((k : Fin n) -> Not (k = i) -> Not (k = j) -> index k p.images = k) -> parity p = 1
 swapIsOdd p i j odd differs toJ toI fixed =
-  trans (cong (\xs => cast {to = Cyclic 2} (multiplyPairs pairSign xs)) (vectorExtensionality _ _ same)) (odd differs)
+  trans (cong (\xs => cast {to = ZMod 2} (multiplyPairs pairSign xs)) (vectorExtensionality _ _ same)) (odd differs)
   where
     ||| どの元の像も、i と j の入れ替えによる像に等しい
     image : (k : Fin n) -> index k p.images = swapAt i j k

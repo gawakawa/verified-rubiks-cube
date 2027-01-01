@@ -1,7 +1,7 @@
-module Solve
+module VerifiedRubiksCube.Solver.Solve
 
-import RubiksCube
-import WellFormedIffSolvable
+import VerifiedRubiksCube.Cube.RubiksCube
+import VerifiedRubiksCube.Solver.WellFormedIffSolvable
 
 %default total
 

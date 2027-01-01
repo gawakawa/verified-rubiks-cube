@@ -1,6 +1,6 @@
-module Configuration
+module VerifiedRubiksCube.Cube.Configuration
 
-import public Permutation
+import public VerifiedRubiksCube.Algebra.Permutation
 import Data.Vect.Properties
 import Deriving.Show
 import Derive.Finite
@@ -94,16 +94,16 @@ arrange positions = MkPermutation (map cast positions) distinct
 ||| エッジピースの裏返りを表す、位数 2 の巡回群
 public export
 EdgeFlip : Type
-EdgeFlip = Cyclic 2
+EdgeFlip = ZMod 2
 
 ||| コーナーピースのひねりを表す、位数 3 の巡回群
 public export
 CornerTwist : Type
-CornerTwist = Cyclic 3
+CornerTwist = ZMod 3
 
 ||| 裏返りもひねりもないこと
 public export
-oriented : {n : Nat} -> Cyclic (S n)
+oriented : {n : Nat} -> ZMod (S n)
 oriented = 0
 
 ||| エッジピースの裏返り
@@ -140,7 +140,7 @@ record Configuration where
 
 ||| i 番目のピースが aligned であること
 public export
-Aligned : {m : Nat} -> Permutation n -> Vect n (Cyclic (S m)) -> Fin n -> Type
+Aligned : {m : Nat} -> Permutation n -> Vect n (ZMod (S m)) -> Fin n -> Type
 Aligned positions turns i = (index i positions.images, index i turns) = (i, 0)
 
 ||| 20 個のピースがどれも aligned である Configuration
@@ -150,8 +150,8 @@ solved = MkConfiguration identity (replicate edgeCount 0) identity (replicate co
 
 ||| 面を回したあとの裏返りやひねり。今の裏返りやひねりに、それぞれのピースが今ある位置で加わる分を足す
 public export
-addTurns : {m : Nat} -> Permutation n -> (current, added : Vect n (Cyclic (S m))) -> Vect n (Cyclic (S m))
-addTurns positions current added = zipWith Cyclic.add current (map (\i => index i added) positions.images)
+addTurns : {m : Nat} -> Permutation n -> (current, added : Vect n (ZMod (S m))) -> Vect n (ZMod (S m))
+addTurns positions current added = zipWith ZMod.add current (map (\i => index i added) positions.images)
 
 ||| Configuration の積。左の Configuration に、solved を右の Configuration にする回し方をしたものである。
 ||| 位置の置換を合成し、裏返りとひねりを足す
@@ -250,7 +250,7 @@ Cast Move (Face, Nat) where
 ||| 回転を 1 回行ったあとの Configuration
 public export
 turn : Move -> Configuration -> Configuration
-turn move = let (face, count) = the (Face, Nat) (cast move) in Cyclic.iterate count (turnFace face)
+turn move = let (face, count) = the (Face, Nat) (cast move) in ZMod.iterate count (turnFace face)
 
 ||| 回転の列を先頭から順に行ったあとの Configuration
 public export
@@ -263,7 +263,7 @@ turnAll moves config = foldl (flip turn) config moves
 
 ||| どのピースも aligned なら、位置の置換は恒等置換で、裏返りやひねりはどれも 0 である
 export
-allAlignedImpliesIdentity : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (Cyclic (S m))) ->
+allAlignedImpliesIdentity : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (ZMod (S m))) ->
                             ((i : Fin n) -> Aligned positions turns i) ->
                             (positions = Permutation.identity, turns = replicate n 0)
 allAlignedImpliesIdentity positions turns yes =
@@ -276,13 +276,13 @@ allAlignedImpliesIdentity positions turns yes =
 
 ||| 面を回したあとの i 番目のピースの裏返りやひねりは、今の値に、今ある位置で加わる分を足したものである
 export
-indexTurns : {m : Nat} -> (positions : Permutation n) -> (current, added : Vect n (Cyclic (S m))) -> (i : Fin n) ->
-             index i (addTurns positions current added) = Cyclic.add (index i current) (index (index i positions.images) added)
+indexTurns : {m : Nat} -> (positions : Permutation n) -> (current, added : Vect n (ZMod (S m))) -> (i : Fin n) ->
+             index i (addTurns positions current added) = ZMod.add (index i current) (index (index i positions.images) added)
 indexTurns positions current added i =
   trans (zipWithIndexLinear add current _ i) (cong (add (index i current)) (indexNaturality i (\j => index j added) positions.images))
 
 ||| 裏返りやひねりを続けて足す順序は、結果を変えない
-addTurnsAssociative : {m : Nat} -> (p, q : Permutation n) -> (xs, ys, zs : Vect n (Cyclic (S m))) ->
+addTurnsAssociative : {m : Nat} -> (p, q : Permutation n) -> (xs, ys, zs : Vect n (ZMod (S m))) ->
                       addTurns p xs (addTurns q ys zs) = addTurns (compose p q) (addTurns p xs ys) zs
 addTurnsAssociative p q xs ys zs = vectorExtensionality _ _ $ \i =>
   rewrite indexTurns p xs (addTurns q ys zs) i in
@@ -293,17 +293,17 @@ addTurnsAssociative p q xs ys zs = vectorExtensionality _ _ $ \i =>
   cyclicGroup.associative
 
 ||| 0 をどのピースに足しても、裏返りやひねりは変わらない
-addTurnsZero : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (Cyclic (S m))) -> addTurns p xs (replicate n 0) = xs
+addTurnsZero : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (ZMod (S m))) -> addTurns p xs (replicate n 0) = xs
 addTurnsZero p xs = vectorExtensionality _ _ $ \i =>
   rewrite indexTurns p xs (replicate n 0) i in
-  rewrite indexReplicate (index i p.images) (the (Cyclic (S m)) 0) in
+  rewrite indexReplicate (index i p.images) (the (ZMod (S m)) 0) in
   cyclicGroup.rightNeutral
 
 ||| solved の裏返りやひねりに足すと、足した分そのものになる
-addTurnsToZero : {n, m : Nat} -> (xs : Vect n (Cyclic (S m))) -> addTurns Permutation.identity (replicate n 0) xs = xs
+addTurnsToZero : {n, m : Nat} -> (xs : Vect n (ZMod (S m))) -> addTurns Permutation.identity (replicate n 0) xs = xs
 addTurnsToZero xs = vectorExtensionality _ _ $ \i =>
   rewrite indexTurns identity (replicate n 0) xs i in
-  rewrite indexReplicate i (the (Cyclic (S m)) 0) in
+  rewrite indexReplicate i (the (ZMod (S m)) 0) in
   cong (\j => index j xs) (indexRange i)
 
 ||| 4 つの成分がそれぞれ等しい 2 つの Configuration は等しい
@@ -349,7 +349,7 @@ turnIsProduct move config with (the (Face, Nat) (cast move))
   _ | (face, count) = go face count
   where
     ||| 90 度の回転を k 回続けても、solved に同じ回転をした Configuration を掛けることと同じである
-    go : (side : Face) -> (k : Nat) -> Cyclic.iterate k (turnFace side) config = config * Cyclic.iterate k (turnFace side) Configuration.solved
+    go : (side : Face) -> (k : Nat) -> ZMod.iterate k (turnFace side) config = config * ZMod.iterate k (turnFace side) Configuration.solved
     go side Z     = sym configurationMonoid.rightNeutral
     go side (S k) = trans (cong (* quarterTurn side) (go side k)) (sym configurationMonoid.associative)
 

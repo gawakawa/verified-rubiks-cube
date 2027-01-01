@@ -1,7 +1,7 @@
-module Progress
+module VerifiedRubiksCube.Solver.Progress
 
-import public WellFormed
-import public MoveTable
+import public VerifiedRubiksCube.Cube.WellFormed
+import public VerifiedRubiksCube.Solver.MoveTable
 import Data.Bool.Decidable
 import public Data.DPair
 import Data.Fin.Extra
@@ -93,7 +93,7 @@ cornerTablesCover = fromYes (finiteDecAll $ \corner => finiteDecAll $ \position 
 
 ||| 先頭から n 個のピースが aligned なら、ほかのピースは、その n 個の位置にはない
 isElsewhere :
-  (positions : Permutation k) -> (turns : Vect k (Cyclic (S m))) -> (piece : Fin k) ->
+  (positions : Permutation k) -> (turns : Vect k (ZMod (S m))) -> (piece : Fin k) ->
   ((i : Fin k) -> LT (finToNat i) n -> Aligned positions turns i) ->  -- 先頭から n 個のピースが aligned で、
   Not (LT (finToNat piece) n) ->                                      -- piece がその n 個に入っていないなら、
   Not (LT (finToNat (index piece positions.images)) n)                -- piece は、その n 個の位置にはない

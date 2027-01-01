@@ -1,9 +1,9 @@
-module WellFormedIffSolvable
+module VerifiedRubiksCube.Solver.WellFormedIffSolvable
 
-import public WellFormed
-import public Solvable
+import public VerifiedRubiksCube.Cube.WellFormed
+import public VerifiedRubiksCube.Cube.Solvable
 import Data.List
-import Progress
+import VerifiedRubiksCube.Solver.Progress
 
 %default total
 

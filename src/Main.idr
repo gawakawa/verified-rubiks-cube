@@ -1,7 +1,7 @@
 module Main
 
-import RubiksCube
-import Solve
+import VerifiedRubiksCube.Cube.RubiksCube
+import VerifiedRubiksCube.Solver.Solve
 import Data.List
 import Data.String
 import System.Random

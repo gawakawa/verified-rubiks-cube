@@ -1,6 +1,6 @@
-module RubiksCube
+module VerifiedRubiksCube.Cube.RubiksCube
 
-import public WellFormed
+import public VerifiedRubiksCube.Cube.WellFormed
 
 %default total
 

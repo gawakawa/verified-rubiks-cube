@@ -26,10 +26,15 @@ The page keeps only the current state of the cube, not the moves, so the solver 
 
 ```
 .
-├── src/              Idris2 source: definitions, proofs and the solver
-│   ├── Solve.idr     solve, with a proof that its moves solve the cube
-│   └── Main.idr      functions exported to JavaScript
-├── web/              the page that draws the cube
-├── docs/DESIGN.md    design and proof outline
-└── nix/              Nix configuration
+├── src/                          Idris2 source: definitions, proofs and the solver
+│   ├── VerifiedRubiksCube/
+│   │   ├── Algebra/
+│   │   ├── Logic/
+│   │   ├── Cube/
+│   │   └── Solver/
+│   │       └── Solve.idr         solve, with a proof that its moves solve the cube
+│   └── Main.idr                  functions exported to JavaScript
+├── web/                          the page that draws the cube
+├── docs/DESIGN.md                design and proof outline
+└── nix/                          Nix configuration
 ```

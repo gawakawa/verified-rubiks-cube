@@ -1,4 +1,4 @@
-module Decidability
+module VerifiedRubiksCube.Logic.Decidability
 
 import public Decidable.Decidable
 
