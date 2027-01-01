@@ -250,7 +250,7 @@ Cast Move (Face, Nat) where
 ||| 回転を 1 回行ったあとの Configuration
 public export
 turn : Move -> Configuration -> Configuration
-turn move = let (face, count) = the (Face, Nat) (cast move) in ZMod.iterate count (turnFace face)
+turn move = let (face, count) = the (Face, Nat) (cast move) in Morphism.iterate count (turnFace face)
 
 ||| 回転の列を先頭から順に行ったあとの Configuration
 public export
@@ -349,7 +349,7 @@ turnIsProduct move config with (the (Face, Nat) (cast move))
   _ | (face, count) = go face count
   where
     ||| 90 度の回転を k 回続けても、solved に同じ回転をした Configuration を掛けることと同じである
-    go : (side : Face) -> (k : Nat) -> ZMod.iterate k (turnFace side) config = config * ZMod.iterate k (turnFace side) Configuration.solved
+    go : (side : Face) -> (k : Nat) -> Morphism.iterate k (turnFace side) config = config * Morphism.iterate k (turnFace side) Configuration.solved
     go side Z     = sym configurationMonoid.rightNeutral
     go side (S k) = trans (cong (* quarterTurn side) (go side k)) (sym configurationMonoid.associative)
 

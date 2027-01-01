@@ -6,6 +6,7 @@ import public Data.Fin
 import Data.Fin.Properties
 import Data.Nat
 import public Data.Vect
+import public VerifiedRubiksCube.Algebra.Cyclic
 
 %default total
 
@@ -27,12 +28,6 @@ succ {n = S _} (FS x) = case succ x of
   FZ   => FZ
   FS y => FS (FS y)
 
-||| 写像の反復合成
-public export
-iterate : Nat -> (a -> a) -> a -> a
-iterate Z     f x = x
-iterate (S k) f x = f (iterate k f x)
-
 ||| 群の演算
 public export
 add : {n : Nat} -> ZMod (S n) -> ZMod (S n) -> ZMod (S n)
@@ -52,17 +47,6 @@ addAll (x :: xs) = add x (addAll xs)
 ------------------------------------------------------------
 -- 生成元の位数
 ------------------------------------------------------------
-
-||| 反復合成の回数は足し算できる
-iterateAdds : (j, k : Nat) -> (f : a -> a) -> (x : a) -> iterate j f (iterate k f x) = iterate (j + k) f x
-iterateAdds Z     k f x = Refl
-iterateAdds (S j) k f x = cong f (iterateAdds j k f x)
-
-||| 同じ写像の反復合成どうしは可換である
-iterateCommutes : (j, k : Nat) -> (f : a -> a) -> (x : a) ->
-                  iterate j f (iterate k f x) = iterate k f (iterate j f x)
-iterateCommutes j k f x =
-  rewrite iterateAdds j k f x in rewrite iterateAdds k j f x in rewrite plusCommutative j k in Refl
 
 ||| 最大でない元に生成元を足すと、表す数が 1 増える
 succWeaken : {n : Nat} -> (x : Fin n) -> ZMod.succ (weaken x) = FS x
@@ -153,6 +137,24 @@ cyclicGroup =
   let monoid = mkCommutativeMonoid {z = 0, p = ZMod.add} addAssociative addCommutative (\_ => Refl)
   in MkAbelianGroup monoid.associative monoid.commutative monoid.leftNeutral
        (leftInverse {i = ZMod.inverse, p = ZMod.add} (addInverseRight _) monoid.commutative)
+
+------------------------------------------------------------
+-- 巡回する型
+------------------------------------------------------------
+
+||| 巡回群は、生成元 1 を足すことで巡回する。
+||| どの元からどの元へも、行き先の元から出発点の元を引いた差を足せば届く
+public export
+{n : Nat} -> Cyclic (S n) (ZMod (S n)) where
+  next = succ
+  returns = succHasOrder
+  reachesAll x y = (add y (inverse x) ** reached)
+    where
+      ||| 出発点の元に、行き先の元から出発点の元を引いた差を足すと、行き先の元になる
+      0 reached : add (add y (inverse x)) x = y
+      reached =
+        trans (sym (addAssociative y (inverse x) x))
+          (trans (cong (add y) (trans (addCommutative (inverse x) x) (addInverseRight x))) (addZeroRight y))
 
 ------------------------------------------------------------
 -- 総和

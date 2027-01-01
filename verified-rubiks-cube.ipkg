@@ -4,7 +4,12 @@ sourcedir = "src"
 depends = contrib
         , algebra
         , finite
-modules = VerifiedRubiksCube.Algebra.ZMod
+modules = VerifiedRubiksCube.Category.Morphism
+        , VerifiedRubiksCube.Algebra.Cyclic
+        , VerifiedRubiksCube.Algebra.Action
+        , VerifiedRubiksCube.Algebra.Homomorphism
+        , VerifiedRubiksCube.Algebra.SemidirectProduct
+        , VerifiedRubiksCube.Algebra.ZMod
         , VerifiedRubiksCube.Logic.Decidability
         , VerifiedRubiksCube.Algebra.Permutation
         , VerifiedRubiksCube.Cube.Configuration

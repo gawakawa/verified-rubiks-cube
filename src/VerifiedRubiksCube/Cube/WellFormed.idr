@@ -69,7 +69,7 @@ turnKeepsWellFormed move wellFormed with (the (Face, Nat) (cast move))
   _ | (face, count) = go face count
   where
     ||| 90 度の回転を k 回続けても WellFormed である
-    go : (side : Face) -> (k : Nat) -> WellFormed (ZMod.iterate k (turnFace side) config)
+    go : (side : Face) -> (k : Nat) -> WellFormed (Morphism.iterate k (turnFace side) config)
     go side Z     = wellFormed
     go side (S k) = productIsWellFormed (go side k) (quarterTurnIsWellFormed side)
 
