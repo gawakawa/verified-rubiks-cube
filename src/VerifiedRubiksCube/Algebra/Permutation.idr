@@ -1,7 +1,10 @@
-module Permutation
+module VerifiedRubiksCube.Algebra.Permutation
 
-import public Cyclic
-import public Decidability
+import public VerifiedRubiksCube.Algebra.Action
+import public VerifiedRubiksCube.Algebra.Homomorphism
+import public VerifiedRubiksCube.Algebra.ZMod
+import public VerifiedRubiksCube.Category.Applicative
+import public VerifiedRubiksCube.Logic.Decidability
 import Algebra.Solver.Product
 import public Control.Function
 import Data.Vect.Elem
@@ -47,6 +50,7 @@ headIsNew x xs inj at =
   void (get (tabulate {p = \y => Not (y = x)} (\i, same => absurd (injective @{inj} {x = FS i, y = FZ} same))) at Refl)
 
 ||| f が単射で、どの i でも images[i] = f i なら、写像 i ↦ images[i] は単射である
+export
 imagesAreInjective : {n : Nat} -> (f : Fin n -> Fin n) -> Injective f -> (images : Vect n (Fin n)) ->
                      ((i : Fin n) -> index i images = f i) -> isYes (isInjective images) = True
 imagesAreInjective f inj images image = toYes (isInjective images) $ MkInjective $ \same =>
@@ -124,6 +128,44 @@ export
 permutationMonoid : {n : Nat} -> Monoid (Permutation n) Permutation.identity Permutation.compose
 permutationMonoid = MkMonoid (composeAssociative _ _ _) (identityRight _) (identityLeft _)
 
+||| 2 つの置換の積は、左の置換を施してから右の置換を施す合成である
+public export
+Prelude.Semigroup (Permutation n) where
+  (<+>) = compose
+
+||| 置換の単位元は恒等置換である
+public export
+{n : Nat} -> Prelude.Monoid (Permutation n) where
+  neutral = identity
+
+------------------------------------------------------------
+-- 置換が列を並べ替える作用
+------------------------------------------------------------
+
+||| 置換は、列の要素を並べ替えて列を動かす。
+||| 動かしたあとの列で各番号にある要素は、元の列で、その番号を置換で写した番号にある要素である
+public export
+{k : Nat} -> LAct (Vect k a) (Permutation k) where
+  lact p xs = map (\i => index i xs) p.images
+  lactNeutral = mapIndexRange
+  lactCompose p q xs = vectorExtensionality _ _ $ \i =>
+    trans (indexNaturality i (\j => index j xs) (compose p q).images)
+      (trans (cong (\j => index j xs) (indexCompose p q i))
+        (sym (trans (indexNaturality i (\j => index j (map (\l => index l xs) q.images)) p.images)
+          (indexNaturality (index i p.images) (\j => index j xs) q.images))))
+
+||| 列を並べ替えることは、要素ごとの積と、単位元だけを並べた列を保つ
+public export
+{k : Nat} -> Prelude.Monoid a => LActMorphism (Vect k a) (Permutation k) where
+  lactProduct p xs ys = vectorExtensionality _ _ $ \i =>
+    trans (indexNaturality i (\j => index j (zipWith (<+>) xs ys)) p.images)
+      (trans (zipWithIndexLinear (<+>) xs ys (index i p.images))
+        (sym (trans (zipWithIndexLinear (<+>) (map (\j => index j xs) p.images) (map (\j => index j ys) p.images) i)
+          (cong2 (<+>) (indexNaturality i (\j => index j xs) p.images) (indexNaturality i (\j => index j ys) p.images)))))
+  lactNeutralElement p = vectorExtensionality _ _ $ \i =>
+    trans (indexNaturality i (\j => index j (replicate k Prelude.neutral)) p.images)
+      (trans (indexReplicate (index i p.images) Prelude.neutral) (sym (indexReplicate i Prelude.neutral)))
+
 ------------------------------------------------------------
 -- 符号
 ------------------------------------------------------------
@@ -138,6 +180,16 @@ public export
 Plus  * t     = t
 Minus * Plus  = Minus
 Minus * Minus = Plus
+
+||| 符号の積のモノイドの積は、符号の積である
+public export
+Prelude.Semigroup Sign where
+  (<+>) = (*)
+
+||| 符号の積のモノイドの単位元は 1 である
+public export
+Prelude.Monoid Sign where
+  neutral = Plus
 
 ||| 符号の総乗
 public export
@@ -165,13 +217,13 @@ sign p = multiplyPairs pairSign p.images
 
 ||| 1 を 0 に、-1 を 1 に写す
 public export
-Cast Sign (Cyclic 2) where
+Cast Sign (ZMod 2) where
   cast Plus  = 0
   cast Minus = 1
 
 ||| 置換の parity。偶置換なら 0、奇置換なら 1 である
 public export
-parity : Permutation n -> Cyclic 2
+parity : Permutation n -> ZMod 2
 parity p = cast (sign p)
 
 ------------------------------------------------------------
@@ -271,7 +323,7 @@ multiplyPairsReorder t symmetric (x :: xs) ys inj within =
     (multiplyPairsReorder t symmetric xs (dropElem ys (within x Here)) (tailIsInjective x xs inj) (tailWithin x xs ys inj within))
 
 ||| 総和は、どの項を先頭に移しても変わらない
-addAllFront : {m : Nat} -> (f : a -> Cyclic (S m)) -> (ys : Vect (S k) a) -> {x : a} -> (at : Elem x ys) ->
+addAllFront : {m : Nat} -> (f : a -> ZMod (S m)) -> (ys : Vect (S k) a) -> {x : a} -> (at : Elem x ys) ->
               addAll (map f ys) = add (f x) (addAll (map f (dropElem ys at)))
 addAllFront f (_ :: _) Here = Refl
 addAllFront f (y :: z :: zs) {x} (There at) =
@@ -279,7 +331,7 @@ addAllFront f (y :: z :: zs) {x} (There at) =
   irrelevantEq (lemma213 cyclicGroup.csgrp)
 
 ||| 総和は、項を並べ替えても変わらない
-addAllReorder : {m : Nat} -> (f : Fin n -> Cyclic (S m)) -> (xs, ys : Vect k (Fin n)) -> Injective (\i => index i xs) ->
+addAllReorder : {m : Nat} -> (f : Fin n -> ZMod (S m)) -> (xs, ys : Vect k (Fin n)) -> Injective (\i => index i xs) ->
                 ((z : Fin n) -> Elem z xs -> Elem z ys) -> addAll (map f xs) = addAll (map f ys)
 addAllReorder f []        []  _   _      = Refl
 addAllReorder f (x :: xs) ys inj within =
@@ -292,7 +344,7 @@ rangeIsFull i = replace {p = \j => Elem j (Fin.range {len = n})} (indexRange i) 
 
 ||| 総和は、項を置換で並べ替えても変わらない
 export
-addAllPermuted : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (Cyclic (S m))) ->
+addAllPermuted : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (ZMod (S m))) ->
                  addAll (map (\i => index i xs) p.images) = addAll xs
 addAllPermuted p xs = irrelevantEq $
   trans (addAllReorder (\i => index i xs) p.images range (indexInjective p) (\z, _ => rangeIsFull z))
@@ -342,9 +394,10 @@ signIdentity (S n) =
     (trans (cong (multiplyPairs pairSign) (mapTabulate FS id))
       (trans (multiplyPairsMap pairSign FS range) (signIdentity n)))
 
-||| 符号は準同型である
-signIsHomomorphism : (p, q : Permutation n) -> sign (compose p q) = sign p * sign q
-signIsHomomorphism p q = irrelevantEq (go p q)
+||| 符号は、置換がなすモノイドから、符号がなすモノイドへの準同型である
+export
+signHomomorphism : {n : Nat} -> Homomorphism (sign {n})
+signHomomorphism = MkHomomorphism (signIdentity n) (\p, q => irrelevantEq (go p q))
   where
     ||| 写像 f を施したときに組の転倒が変われば -1、変わらなければ 1 になる符号
     change : (Fin m -> Fin m) -> Fin m -> Fin m -> Sign
@@ -379,17 +432,21 @@ signIsHomomorphism p q = irrelevantEq (go p q)
            (trans (multiplyPairsSplit pairSign (change f) (\x, y => pairSign (f x) (f y)) split r.images)
              (cong (sign r *) changes))
 
-||| 符号の積を位数 2 の巡回群に写すと、和になる
-castIsHomomorphism : (s, t : Sign) -> cast {to = Cyclic 2} (the Sign (s * t)) = add (cast s) (cast t)
-castIsHomomorphism Plus  _     = Refl
-castIsHomomorphism Minus Plus  = Refl
-castIsHomomorphism Minus Minus = Refl
+||| 1 を 0 に、-1 を 1 に写す写像は、符号がなすモノイドから、位数 2 の巡回群への準同型である
+export
+signToZModHomomorphism : Homomorphism (cast {from = Sign} {to = ZMod 2})
+signToZModHomomorphism = MkHomomorphism Refl productToSum
+  where
+    ||| 符号の積を位数 2 の巡回群に写すと、和になる
+    productToSum : (s, t : Sign) -> cast {to = ZMod 2} (the Sign (s <+> t)) = cast s <+> cast t
+    productToSum Plus  _     = Refl
+    productToSum Minus Plus  = Refl
+    productToSum Minus Minus = Refl
 
 ||| parity は、n 次の置換がなすモノイドから、位数 2 の巡回群への準同型である
 export
-parityIsHomomorphism : (p, q : Permutation n) -> parity (compose p q) = add (parity p) (parity q)
-parityIsHomomorphism p q =
-  trans (cong cast (signIsHomomorphism p q)) (castIsHomomorphism (sign p) (sign q))
+parityHomomorphism : {n : Nat} -> Homomorphism (parity {n})
+parityHomomorphism = composeHomomorphism signToZModHomomorphism signHomomorphism
 
 ------------------------------------------------------------
 -- 2 つの元の入れ替え
@@ -405,9 +462,9 @@ swapAt i j k = case decEq k i of
     No _  => k
 
 ||| 異なる 2 つの元 i と j の入れ替えが奇置換であること
-public export
+export
 OddSwap : {n : Nat} -> (i, j : Fin n) -> Type
-OddSwap i j = Not (i = j) -> cast {to = Cyclic 2} (multiplyPairs Permutation.pairSign (tabulate (swapAt i j))) = 1
+OddSwap i j = Not (i = j) -> cast {to = ZMod 2} (multiplyPairs Permutation.pairSign (tabulate (swapAt i j))) = 1
 
 ||| 異なる 2 つの元 i と j の入れ替えが奇置換であるかは決定可能である
 public export
@@ -420,7 +477,7 @@ swapIsOdd : {n : Nat} -> (p : Permutation n) -> (i, j : Fin n) -> OddSwap i j ->
             index i p.images = j -> index j p.images = i ->
             ((k : Fin n) -> Not (k = i) -> Not (k = j) -> index k p.images = k) -> parity p = 1
 swapIsOdd p i j odd differs toJ toI fixed =
-  trans (cong (\xs => cast {to = Cyclic 2} (multiplyPairs pairSign xs)) (vectorExtensionality _ _ same)) (odd differs)
+  trans (cong (\xs => cast {to = ZMod 2} (multiplyPairs pairSign xs)) (vectorExtensionality _ _ same)) (odd differs)
   where
     ||| どの元の像も、i と j の入れ替えによる像に等しい
     image : (k : Fin n) -> index k p.images = swapAt i j k

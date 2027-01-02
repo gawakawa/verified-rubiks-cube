@@ -20,8 +20,8 @@ const COLORS = {
   L: "#c41e3a",
 };
 
-const EDGES = ["DF", "DR", "DB", "DL", "FR", "BR", "BL", "FL", "UF", "UR", "UB", "UL"];
-const CORNERS = ["DFR", "DRB", "DBL", "DLF", "URF", "UBR", "ULB", "UFL"];
+const EDGES = ["DB", "DF", "UB", "UF", "BL", "BR", "FL", "FR", "DL", "UL", "DR", "UR"];
+const CORNERS = ["DBL", "DLF", "ULB", "UFL", "DRB", "DFR", "UBR", "URF"];
 
 // Face transforms in CSS space (x right, y down, z toward the viewer).
 const FACE_TRANSFORMS = {
@@ -143,11 +143,14 @@ function vectToArray(vect) {
   return result;
 }
 
+// Idris2 drops erased fields and represents a record with one remaining field as that field, so a cube is
+// its Configuration {a1: edges, a2: corners}, each orbit is a Semi {a1: orientations, a2: positions},
+// and a Permutation is its images Vect.
 function paint(cube) {
-  const edgePositions = vectToArray(cube.a1);
-  const edgeFlips = vectToArray(cube.a2);
-  const cornerPositions = vectToArray(cube.a3);
-  const cornerTwists = vectToArray(cube.a4);
+  const edgeFlips = vectToArray(cube.a1.a1);
+  const edgePositions = vectToArray(cube.a1.a2);
+  const cornerTwists = vectToArray(cube.a2.a1);
+  const cornerPositions = vectToArray(cube.a2.a2);
 
   for (const face of Object.keys(NORMALS)) {
     stickers.get(stickerKey(NORMALS[face], face)).style.background = COLORS[face];

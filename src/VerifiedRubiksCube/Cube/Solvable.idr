@@ -1,6 +1,6 @@
-module Solvable
+module VerifiedRubiksCube.Cube.Solvable
 
-import public Configuration
+import public VerifiedRubiksCube.Cube.Configuration
 
 %default total
 

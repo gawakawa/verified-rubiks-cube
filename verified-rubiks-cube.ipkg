@@ -4,17 +4,25 @@ sourcedir = "src"
 depends = contrib
         , algebra
         , finite
-modules = Cyclic
-        , Decidability
-        , Permutation
-        , Configuration
-        , WellFormed
-        , Solvable
-        , MoveTable
-        , Progress
-        , WellFormedIffSolvable
-        , RubiksCube
-        , Solve
+modules = VerifiedRubiksCube.Category.Morphism
+        , VerifiedRubiksCube.Category.Applicative
+        , VerifiedRubiksCube.Algebra.Cyclic
+        , VerifiedRubiksCube.Algebra.Action
+        , VerifiedRubiksCube.Algebra.Homomorphism
+        , VerifiedRubiksCube.Algebra.SemidirectProduct
+        , VerifiedRubiksCube.Algebra.ZMod
+        , VerifiedRubiksCube.Logic.Decidability
+        , VerifiedRubiksCube.Algebra.Permutation
+        , VerifiedRubiksCube.Cube.Geometry
+        , VerifiedRubiksCube.Cube.Orbit
+        , VerifiedRubiksCube.Cube.Configuration
+        , VerifiedRubiksCube.Cube.WellFormed
+        , VerifiedRubiksCube.Cube.Solvable
+        , VerifiedRubiksCube.Solver.MoveTable
+        , VerifiedRubiksCube.Solver.Progress
+        , VerifiedRubiksCube.Solver.WellFormedIffSolvable
+        , VerifiedRubiksCube.Cube.RubiksCube
+        , VerifiedRubiksCube.Solver.Solve
 main = Main
 executable = "verified-rubiks-cube.js"
 opts = "--cg javascript"
