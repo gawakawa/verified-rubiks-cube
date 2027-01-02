@@ -2,7 +2,7 @@ module VerifiedRubiksCube.Category.Morphism
 
 import public Control.Function
 import public Data.Fin
-import Data.Fin.Split
+import public Data.Fin.Split
 import Data.Nat
 
 %default total

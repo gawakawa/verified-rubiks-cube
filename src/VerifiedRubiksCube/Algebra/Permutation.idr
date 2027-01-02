@@ -1,6 +1,9 @@
 module VerifiedRubiksCube.Algebra.Permutation
 
+import public VerifiedRubiksCube.Algebra.Action
+import public VerifiedRubiksCube.Algebra.Homomorphism
 import public VerifiedRubiksCube.Algebra.ZMod
+import public VerifiedRubiksCube.Category.Applicative
 import public VerifiedRubiksCube.Logic.Decidability
 import Algebra.Solver.Product
 import public Control.Function
@@ -47,6 +50,7 @@ headIsNew x xs inj at =
   void (get (tabulate {p = \y => Not (y = x)} (\i, same => absurd (injective @{inj} {x = FS i, y = FZ} same))) at Refl)
 
 ||| f が単射で、どの i でも images[i] = f i なら、写像 i ↦ images[i] は単射である
+export
 imagesAreInjective : {n : Nat} -> (f : Fin n -> Fin n) -> Injective f -> (images : Vect n (Fin n)) ->
                      ((i : Fin n) -> index i images = f i) -> isYes (isInjective images) = True
 imagesAreInjective f inj images image = toYes (isInjective images) $ MkInjective $ \same =>
@@ -124,6 +128,44 @@ export
 permutationMonoid : {n : Nat} -> Monoid (Permutation n) Permutation.identity Permutation.compose
 permutationMonoid = MkMonoid (composeAssociative _ _ _) (identityRight _) (identityLeft _)
 
+||| 2 つの置換の積は、左の置換を施してから右の置換を施す合成である
+public export
+Prelude.Semigroup (Permutation n) where
+  (<+>) = compose
+
+||| 置換の単位元は恒等置換である
+public export
+{n : Nat} -> Prelude.Monoid (Permutation n) where
+  neutral = identity
+
+------------------------------------------------------------
+-- 置換が列を並べ替える作用
+------------------------------------------------------------
+
+||| 置換は、列の要素を並べ替えて列を動かす。
+||| 動かしたあとの列で各番号にある要素は、元の列で、その番号を置換で写した番号にある要素である
+public export
+{k : Nat} -> LAct (Vect k a) (Permutation k) where
+  lact p xs = map (\i => index i xs) p.images
+  lactNeutral = mapIndexRange
+  lactCompose p q xs = vectorExtensionality _ _ $ \i =>
+    trans (indexNaturality i (\j => index j xs) (compose p q).images)
+      (trans (cong (\j => index j xs) (indexCompose p q i))
+        (sym (trans (indexNaturality i (\j => index j (map (\l => index l xs) q.images)) p.images)
+          (indexNaturality (index i p.images) (\j => index j xs) q.images))))
+
+||| 列を並べ替えることは、要素ごとの積と、単位元だけを並べた列を保つ
+public export
+{k : Nat} -> Prelude.Monoid a => LActMorphism (Vect k a) (Permutation k) where
+  lactProduct p xs ys = vectorExtensionality _ _ $ \i =>
+    trans (indexNaturality i (\j => index j (zipWith (<+>) xs ys)) p.images)
+      (trans (zipWithIndexLinear (<+>) xs ys (index i p.images))
+        (sym (trans (zipWithIndexLinear (<+>) (map (\j => index j xs) p.images) (map (\j => index j ys) p.images) i)
+          (cong2 (<+>) (indexNaturality i (\j => index j xs) p.images) (indexNaturality i (\j => index j ys) p.images)))))
+  lactNeutralElement p = vectorExtensionality _ _ $ \i =>
+    trans (indexNaturality i (\j => index j (replicate k Prelude.neutral)) p.images)
+      (trans (indexReplicate (index i p.images) Prelude.neutral) (sym (indexReplicate i Prelude.neutral)))
+
 ------------------------------------------------------------
 -- 符号
 ------------------------------------------------------------
@@ -138,6 +180,16 @@ public export
 Plus  * t     = t
 Minus * Plus  = Minus
 Minus * Minus = Plus
+
+||| 符号の積のモノイドの積は、符号の積である
+public export
+Prelude.Semigroup Sign where
+  (<+>) = (*)
+
+||| 符号の積のモノイドの単位元は 1 である
+public export
+Prelude.Monoid Sign where
+  neutral = Plus
 
 ||| 符号の総乗
 public export

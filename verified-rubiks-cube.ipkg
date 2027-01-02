@@ -5,6 +5,7 @@ depends = contrib
         , algebra
         , finite
 modules = VerifiedRubiksCube.Category.Morphism
+        , VerifiedRubiksCube.Category.Applicative
         , VerifiedRubiksCube.Algebra.Cyclic
         , VerifiedRubiksCube.Algebra.Action
         , VerifiedRubiksCube.Algebra.Homomorphism

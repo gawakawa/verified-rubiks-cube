@@ -7,9 +7,9 @@ import public Decidable.Decidable
 ||| p と q が決定可能なら、「p ならば q」も決定可能である
 public export
 implies : Dec p -> Dec q -> Dec (p -> q)
-implies _            (Yes holds)  = Yes (\_ => holds)
+implies (No refuted) _            = Yes (\given => absurd (refuted given))
+implies (Yes given)  (Yes holds)  = Yes (\_ => holds)
 implies (Yes given)  (No refuted) = No (\f => refuted (f given))
-implies (No refuted) (No _)       = Yes (\given => absurd (refuted given))
 
 ||| 決定の結果が Yes なら、命題は成り立つ
 export

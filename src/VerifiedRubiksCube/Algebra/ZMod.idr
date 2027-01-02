@@ -34,7 +34,7 @@ add : {n : Nat} -> ZMod (S n) -> ZMod (S n) -> ZMod (S n)
 add x y = iterate (finToNat x) succ y
 
 ||| 逆元
-export
+public export
 inverse : {n : Nat} -> ZMod (S n) -> ZMod (S n)
 inverse x = iterate (S n `minus` finToNat x) succ 0
 
@@ -138,6 +138,16 @@ cyclicGroup =
   in MkAbelianGroup monoid.associative monoid.commutative monoid.leftNeutral
        (leftInverse {i = ZMod.inverse, p = ZMod.add} (addInverseRight _) monoid.commutative)
 
+||| 巡回群の 2 つの元の積は、2 つの元の和である
+public export
+{n : Nat} -> Prelude.Semigroup (ZMod (S n)) where
+  (<+>) = add
+
+||| 巡回群の単位元は 0 である
+public export
+{n : Nat} -> Prelude.Monoid (ZMod (S n)) where
+  neutral = 0
+
 ------------------------------------------------------------
 -- 巡回する型
 ------------------------------------------------------------
@@ -186,3 +196,20 @@ sumIsSingleTerm (x :: xs) FZ zeros = trans (cong (add x) (allZero xs (\i => zero
 sumIsSingleTerm (x :: xs) (FS i) zeros =
   rewrite the (x = 0) (zeros FZ absurd) in
   sumIsSingleTerm xs i (\other, differs => zeros (FS other) (\same => differs (injective same)))
+
+||| 位数 2 の巡回群では、2 つの元が等しいことと、2 つの元の和が 0 であることは同値である
+export
+equalIffSumIsZero : (x, y : ZMod 2) -> (x = y) <=> (add x y = 0)
+equalIffSumIsZero x y = MkEquivalence (sumIsZero x y) (isEqual x y)
+  where
+    ||| 等しい 2 つの元の和は 0 である
+    sumIsZero : (u, v : ZMod 2) -> u = v -> add u v = 0
+    sumIsZero FZ      FZ      Refl = Refl
+    sumIsZero (FS FZ) (FS FZ) Refl = Refl
+
+    ||| 和が 0 である 2 つの元は等しい
+    isEqual : (u, v : ZMod 2) -> add u v = 0 -> u = v
+    isEqual FZ      FZ      _    = Refl
+    isEqual (FS FZ) (FS FZ) _    = Refl
+    isEqual FZ      (FS FZ) same = absurd same
+    isEqual (FS FZ) FZ      same = absurd same

@@ -5,6 +5,7 @@ module VerifiedRubiksCube.Algebra.Action
 ||| モノイドの元は、型の値を左から動かす。単位元は値を動かさず、2 つの元の積で動かすことは、右の元で動かしてから左の元で動かすことである
 public export
 interface Monoid s => LAct x s | x where
+  constructor MkLAct
   lact : s -> x -> x
   0 lactNeutral : (y : x) -> lact Prelude.neutral y = y
   0 lactCompose : (g, h : s) -> (y : x) -> lact (g <+> h) y = lact g (lact h y)

@@ -15,7 +15,7 @@ record Semi (0 s, m : Type) where
 ||| 半直積の 2 つの元の積は、左の成分どうしを、後ろの元の左の成分を前の元の右の成分で動かしてから掛け、右の成分どうしをそのまま掛けた組である
 public export
 LActMorphism s m => Prelude.Semigroup (Semi s m) where
-  MkSemi left1 right1 <+> MkSemi left2 right2 = MkSemi (left1 <+> lact right1 left2) (right1 <+> right2)
+  first <+> second = MkSemi (first.left <+> lact first.right second.left) (first.right <+> second.right)
 
 ||| 半直積の単位元は、2 つの成分の単位元の組である
 public export
