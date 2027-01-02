@@ -1,6 +1,10 @@
 module VerifiedRubiksCube.Cube.Configuration
 
-import public VerifiedRubiksCube.Algebra.Permutation
+import public VerifiedRubiksCube.Algebra.SemidirectProduct
+import public VerifiedRubiksCube.Cube.Orbit
+import VerifiedRubiksCube.Algebra.Homomorphism
+import VerifiedRubiksCube.Algebra.Action
+import Data.List
 import Data.Vect.Properties
 import Deriving.Show
 import Derive.Finite
@@ -8,34 +12,9 @@ import Derive.Finite
 %default total
 %language ElabReflection
 
-||| ルービックキューブの 6 つの面。
-||| 中心のシールの色は、U 黄、D 白、F 緑、B 青、R 橙、L 赤である。中心のシールが同じ色の面の文字を、シールの文字と呼ぶ。
-||| たとえば、白のシールの文字は D である。
-|||
-|||     +-----+
-|||    /  U  /|
-|||   +-----+R|
-|||   |     | +
-|||   |  F  |/
-|||   +-----+
-|||
-||| D、L、B は、それぞれ U、R、F の反対側の面である。
-public export
-data Face = U | D | R | L | F | B
-
 ------------------------------------------------------------
--- ピース
+-- ピースの個数
 ------------------------------------------------------------
-
-||| 12 個のエッジピース。付いているシールの文字を並べて名前とする。
-||| 位置も、その場所が面している面の文字を並べて、同じ名前で呼ぶ
-public export
-data EdgePiece = DF | DR | DB | DL | FR | BR | BL | FL | UF | UR | UB | UL
-
-||| 8 個のコーナーピース。付いているシールの文字を並べて名前とする。
-||| 位置も、その場所が面している面の文字を並べて、同じ名前で呼ぶ
-public export
-data CornerPiece = DFR | DRB | DBL | DLF | URF | UBR | ULB | UFL
 
 ||| エッジピースの個数
 public export
@@ -47,164 +26,65 @@ public export
 cornerCount : Nat
 cornerCount = 8
 
-||| エッジピースの番号。置換には整数を使うので、名前を整数に直す
-public export
-Cast EdgePiece (Fin Configuration.edgeCount) where
-  cast DF = 0
-  cast DR = 1
-  cast DB = 2
-  cast DL = 3
-  cast FR = 4
-  cast BR = 5
-  cast BL = 6
-  cast FL = 7
-  cast UF = 8
-  cast UR = 9
-  cast UB = 10
-  cast UL = 11
-
-||| コーナーピースの番号。置換には整数を使うので、名前を整数に直す
-public export
-Cast CornerPiece (Fin Configuration.cornerCount) where
-  cast DFR = 0
-  cast DRB = 1
-  cast DBL = 2
-  cast DLF = 3
-  cast URF = 4
-  cast UBR = 5
-  cast ULB = 6
-  cast UFL = 7
-
-||| エッジピースの位置を表す置換
-public export
-EdgePermutation : Type
-EdgePermutation = Permutation edgeCount
-
-||| コーナーピースの位置を表す置換
-public export
-CornerPermutation : Type
-CornerPermutation = Permutation cornerCount
-
-||| ピースのある位置の名前を、ピースの番号順に並べたものから作った置換
-public export
-arrange : Cast piece (Fin n) => (positions : Vect n piece) ->
-          {auto 0 distinct : isYes (isInjective (map (cast {to = Fin n}) positions)) = True} -> Permutation n
-arrange positions = MkPermutation (map cast positions) distinct
-
-||| エッジピースの裏返りを表す、位数 2 の巡回群
-public export
-EdgeFlip : Type
-EdgeFlip = ZMod 2
-
-||| コーナーピースのひねりを表す、位数 3 の巡回群
-public export
-CornerTwist : Type
-CornerTwist = ZMod 3
-
-||| 裏返りもひねりもないこと
-public export
-oriented : {n : Nat} -> ZMod (S n)
-oriented = 0
-
-||| エッジピースの裏返り
-public export
-flipped : EdgeFlip
-flipped = 1
-
-||| コーナーピースの右ひねり
-public export
-twistedRight : CornerTwist
-twistedRight = 1
-
-||| コーナーピースの左ひねり
-public export
-twistedLeft : CornerTwist
-twistedLeft = 2
-
 ------------------------------------------------------------
 -- Configuration
 ------------------------------------------------------------
 
-||| 20 個のピースの位置と、裏返りやひねりの組。どの成分も、ピースの番号順に並べる
+||| 1 つの軌道の、ピースの位置と向きの組。位置は置換で、向きは巡回群の元の列で表し、どちらもピースの番号順に並べる。
+||| 型の 1 つ目の引数はピースの向きの数で、2 つ目の引数は軌道にあるピースの数である
+public export
+0 OrbitConfiguration : (orientationCount, pieceCount : Nat) -> Type
+OrbitConfiguration orientationCount pieceCount = Semi (Vect pieceCount (ZMod orientationCount)) (Permutation pieceCount)
+
+namespace OrbitConfiguration
+  ||| ピースの位置。ピースの番号を、ピースがある位置の番号に写す
+  public export
+  (.positions) : OrbitConfiguration orientationCount pieceCount -> Permutation pieceCount
+  (.positions) = (.right)
+
+  ||| ピースの向き
+  public export
+  (.orientations) : OrbitConfiguration orientationCount pieceCount -> Vect pieceCount (ZMod orientationCount)
+  (.orientations) = (.left)
+
+||| 20 個のピースの位置と向きの組。エッジピースの軌道とコーナーピースの軌道のそれぞれについて、位置と向きを組にしたものである
 public export
 record Configuration where
   constructor MkConfiguration
-  ||| エッジピースの位置。ピースの番号を、位置の番号に写す
-  edgePositions   : EdgePermutation
-  ||| エッジピースの裏返り
-  edgeFlips       : Vect Configuration.edgeCount EdgeFlip
-  ||| コーナーピースの位置。ピースの番号を、位置の番号に写す
-  cornerPositions : CornerPermutation
-  ||| コーナーピースのひねり
-  cornerTwists    : Vect Configuration.cornerCount CornerTwist
+  edges   : OrbitConfiguration 2 Configuration.edgeCount
+  corners : OrbitConfiguration 3 Configuration.cornerCount
 
 ||| i 番目のピースが aligned であること
 public export
 Aligned : {m : Nat} -> Permutation n -> Vect n (ZMod (S m)) -> Fin n -> Type
 Aligned positions turns i = (index i positions.images, index i turns) = (i, 0)
 
+||| Configuration の積。左の Configuration に、solved を右の Configuration にする回し方をしたものである。
+||| 軌道ごとに、位置と向きの組の半直積の積をとる
+public export
+Prelude.Semigroup Configuration where
+  c <+> d = MkConfiguration (c.edges <+> d.edges) (c.corners <+> d.corners)
+
+||| Configuration の積の単位元。どの軌道でも、位置の置換は恒等置換で、向きはどれも 0 である
+public export
+Prelude.Monoid Configuration where
+  neutral = MkConfiguration Prelude.neutral Prelude.neutral
+
 ||| 20 個のピースがどれも aligned である Configuration
 public export
 solved : Configuration
-solved = MkConfiguration identity (replicate edgeCount 0) identity (replicate cornerCount 0)
-
-||| 面を回したあとの裏返りやひねり。今の裏返りやひねりに、それぞれのピースが今ある位置で加わる分を足す
-public export
-addTurns : {m : Nat} -> Permutation n -> (current, added : Vect n (ZMod (S m))) -> Vect n (ZMod (S m))
-addTurns positions current added = zipWith ZMod.add current (map (\i => index i added) positions.images)
-
-||| Configuration の積。左の Configuration に、solved を右の Configuration にする回し方をしたものである。
-||| 位置の置換を合成し、裏返りとひねりを足す
-public export
-(*) : Configuration -> Configuration -> Configuration
-c * d = MkConfiguration
-  (compose c.edgePositions d.edgePositions)
-  (addTurns c.edgePositions c.edgeFlips d.edgeFlips)
-  (compose c.cornerPositions d.cornerPositions)
-  (addTurns c.cornerPositions c.cornerTwists d.cornerTwists)
+solved = Prelude.neutral
 
 ------------------------------------------------------------
--- 面の回転
+-- 層の回転
 ------------------------------------------------------------
 
-||| solved から、指定した面を時計回りに 90 度回した Configuration
+||| solved から、指定した層を軸の正の側から見て時計回りに 90 度回した Configuration
 public export
-quarterTurn : Face -> Configuration
-quarterTurn U = MkConfiguration
-  (arrange [DF, DR, DB, DL, FR, BR, BL, FL, UL, UF, UR, UB])
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  (arrange [DFR, DRB, DBL, DLF, UFL, URF, UBR, ULB])
-  [0, 0, 0, 0, 0, 0, 0, 0]
-quarterTurn D = MkConfiguration
-  (arrange [DR, DB, DL, DF, FR, BR, BL, FL, UF, UR, UB, UL])
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  (arrange [DRB, DBL, DLF, DFR, URF, UBR, ULB, UFL])
-  [0, 0, 0, 0, 0, 0, 0, 0]
-quarterTurn R = MkConfiguration
-  (arrange [DF, FR, DB, DL, UR, DR, BL, FL, UF, BR, UB, UL])
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  (arrange [URF, DFR, DBL, DLF, UBR, DRB, ULB, UFL])
-  [2, 1, 0, 0, 1, 2, 0, 0]
-quarterTurn L = MkConfiguration
-  (arrange [DF, DR, DB, BL, FR, BR, UL, DL, UF, UR, UB, FL])
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  (arrange [DFR, DRB, ULB, DBL, URF, UBR, UFL, DLF])
-  [0, 0, 2, 1, 0, 0, 1, 2]
-quarterTurn F = MkConfiguration
-  (arrange [FL, DR, DB, DL, DF, BR, BL, UF, FR, UR, UB, UL])
-  [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0]
-  (arrange [DLF, DRB, DBL, UFL, DFR, UBR, ULB, URF])
-  [1, 0, 0, 2, 2, 0, 0, 1]
-quarterTurn B = MkConfiguration
-  (arrange [DF, DR, BR, DL, FR, UB, DB, FL, UF, UR, BL, UL])
-  [0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0]
-  (arrange [DFR, UBR, DRB, DLF, URF, ULB, DBL, UFL])
-  [0, 2, 1, 0, 0, 1, 2, 0]
-
-||| 指定した面を時計回りに 90 度回したあとの Configuration
-public export
-turnFace : Face -> Configuration -> Configuration
-turnFace face config = config * quarterTurn face
+quarterTurn : Layer Orbit.pieceCountPerEdge -> Configuration
+quarterTurn layer@(MkLayer face depth) = MkConfiguration
+  (MkSemi (turnOrientations {orbit = EdgeOrbit} layer) (turnPositions {orbit = EdgeOrbit} layer))
+  (MkSemi (turnOrientations {orbit = CornerOrbit} layer) (turnPositions {orbit = CornerOrbit} layer))
 
 namespace Move
   ||| 面の回転。U、D、R、L、F、B のどれかを X として、次のように表す。
@@ -225,43 +105,49 @@ export
 showMove : Show Move
 showMove = %runElab derive
 
-||| 回す面と、その面を時計回りに 90 度ずつ回す回数に直す
+||| 面の回転を、その面の層の回転に直す。SiGN 記法と同じく、面を時計回りに 90 度回すことは、その面の層を 1 回回すことである
 public export
-Cast Move (Face, Nat) where
-  cast U  = (U, 1)
-  cast U2 = (U, 2)
-  cast U' = (U, 3)
-  cast D  = (D, 1)
-  cast D2 = (D, 2)
-  cast D' = (D, 3)
-  cast R  = (R, 1)
-  cast R2 = (R, 2)
-  cast R' = (R, 3)
-  cast L  = (L, 1)
-  cast L2 = (L, 2)
-  cast L' = (L, 3)
-  cast F  = (F, 1)
-  cast F2 = (F, 2)
-  cast F' = (F, 3)
-  cast B  = (B, 1)
-  cast B2 = (B, 2)
-  cast B' = (B, 3)
+Cast Move (LayerTurn Orbit.pieceCountPerEdge) where
+  cast U  = MkLayerTurn (MkLayer U 0) 1
+  cast U2 = MkLayerTurn (MkLayer U 0) 2
+  cast U' = MkLayerTurn (MkLayer U 0) 3
+  cast D  = MkLayerTurn (MkLayer D 0) 1
+  cast D2 = MkLayerTurn (MkLayer D 0) 2
+  cast D' = MkLayerTurn (MkLayer D 0) 3
+  cast R  = MkLayerTurn (MkLayer R 0) 1
+  cast R2 = MkLayerTurn (MkLayer R 0) 2
+  cast R' = MkLayerTurn (MkLayer R 0) 3
+  cast L  = MkLayerTurn (MkLayer L 0) 1
+  cast L2 = MkLayerTurn (MkLayer L 0) 2
+  cast L' = MkLayerTurn (MkLayer L 0) 3
+  cast F  = MkLayerTurn (MkLayer F 0) 1
+  cast F2 = MkLayerTurn (MkLayer F 0) 2
+  cast F' = MkLayerTurn (MkLayer F 0) 3
+  cast B  = MkLayerTurn (MkLayer B 0) 1
+  cast B2 = MkLayerTurn (MkLayer B 0) 2
+  cast B' = MkLayerTurn (MkLayer B 0) 3
 
-||| 回転を 1 回行ったあとの Configuration
+||| 層の回転を行ったあとの Configuration。層を 90 度回すことを、回す回数だけ続ける。
 public export
-turn : Move -> Configuration -> Configuration
-turn move = let (face, count) = the (Face, Nat) (cast move) in Morphism.iterate count (turnFace face)
+turn : LayerTurn Orbit.pieceCountPerEdge -> Configuration -> Configuration
+turn layerTurn = Morphism.iterate layerTurn.count (<+> quarterTurn layerTurn.layer)
 
-||| 回転の列を先頭から順に行ったあとの Configuration
+||| 面の回転を、列の先頭から順に行ったあとの Configuration
 public export
 turnAll : List Move -> Configuration -> Configuration
-turnAll moves config = foldl (flip turn) config moves
+turnAll moves config = foldl (\current, move => turn (cast move) current) config moves
+
+||| 回し方の列は、Configuration を、列の先頭から順に回して右から動かす
+RAct Configuration (List Move) where
+  ract config moves = turnAll moves config
+  ractNeutral _ = Refl
+  ractCompose config front back = foldlAppend _ config front back
 
 ------------------------------------------------------------
 -- aligned と solved の性質
 ------------------------------------------------------------
 
-||| どのピースも aligned なら、位置の置換は恒等置換で、裏返りやひねりはどれも 0 である
+||| どのピースも aligned なら、位置の置換は恒等置換で、向きはどれも 0 である
 export
 allAlignedImpliesIdentity : {n, m : Nat} -> (positions : Permutation n) -> (turns : Vect n (ZMod (S m))) ->
                             ((i : Fin n) -> Aligned positions turns i) ->
@@ -274,92 +160,91 @@ allAlignedImpliesIdentity positions turns yes =
 -- 積の性質
 ------------------------------------------------------------
 
-||| 面を回したあとの i 番目のピースの裏返りやひねりは、今の値に、今ある位置で加わる分を足したものである
+||| 面を回したあとのピースの向きは、今の向きに、そのピースが今ある位置で加わる分を足したものである
 export
 indexTurns : {m : Nat} -> (positions : Permutation n) -> (current, added : Vect n (ZMod (S m))) -> (i : Fin n) ->
-             index i (addTurns positions current added) = ZMod.add (index i current) (index (index i positions.images) added)
+             index i (current <+> lact positions added) = ZMod.add (index i current) (index (index i positions.images) added)
 indexTurns positions current added i =
   trans (zipWithIndexLinear add current _ i) (cong (add (index i current)) (indexNaturality i (\j => index j added) positions.images))
 
-||| 裏返りやひねりを続けて足す順序は、結果を変えない
-addTurnsAssociative : {m : Nat} -> (p, q : Permutation n) -> (xs, ys, zs : Vect n (ZMod (S m))) ->
-                      addTurns p xs (addTurns q ys zs) = addTurns (compose p q) (addTurns p xs ys) zs
-addTurnsAssociative p q xs ys zs = vectorExtensionality _ _ $ \i =>
-  rewrite indexTurns p xs (addTurns q ys zs) i in
-  rewrite indexTurns q ys zs (index i p.images) in
-  rewrite indexTurns (compose p q) (addTurns p xs ys) zs i in
-  rewrite indexTurns p xs ys i in
-  rewrite indexCompose p q i in
-  cyclicGroup.associative
+||| Configuration は、積についてモノイドをなす。軌道ごとの、位置と向きの組の半直積がモノイドをなすことから求める
+configurationMonoid : Algebra.Group.Monoid Configuration Prelude.neutral (<+>)
+configurationMonoid = MkMonoid (productAssociative _ _ _) (productNeutral _) (neutralProduct _)
+  where
+    ||| 1 つの軌道の、位置と向きの組の半直積は、モノイドをなす
+    orbitMonoid : {orientationCount, pieceCount : Nat} ->
+                  Algebra.Group.Monoid (OrbitConfiguration (S orientationCount) pieceCount) Prelude.neutral (<+>)
+    orbitMonoid = semidirectProductMonoid (vectMonoid cyclicGroup.mon) permutationMonoid
 
-||| 0 をどのピースに足しても、裏返りやひねりは変わらない
-addTurnsZero : {n, m : Nat} -> (p : Permutation n) -> (xs : Vect n (ZMod (S m))) -> addTurns p xs (replicate n 0) = xs
-addTurnsZero p xs = vectorExtensionality _ _ $ \i =>
-  rewrite indexTurns p xs (replicate n 0) i in
-  rewrite indexReplicate (index i p.images) (the (ZMod (S m)) 0) in
-  cyclicGroup.rightNeutral
+    ||| 積は結合的である
+    productAssociative : (c, d, e : Configuration) -> c <+> (d <+> e) = (c <+> d) <+> e
+    productAssociative (MkConfiguration _ _) (MkConfiguration _ _) (MkConfiguration _ _) =
+      cong2 MkConfiguration orbitMonoid.associative orbitMonoid.associative
 
-||| solved の裏返りやひねりに足すと、足した分そのものになる
-addTurnsToZero : {n, m : Nat} -> (xs : Vect n (ZMod (S m))) -> addTurns Permutation.identity (replicate n 0) xs = xs
-addTurnsToZero xs = vectorExtensionality _ _ $ \i =>
-  rewrite indexTurns identity (replicate n 0) xs i in
-  rewrite indexReplicate i (the (ZMod (S m)) 0) in
-  cong (\j => index j xs) (indexRange i)
+    ||| solved は積の右単位元である
+    productNeutral : (config : Configuration) -> config <+> Prelude.neutral = config
+    productNeutral (MkConfiguration _ _) = cong2 MkConfiguration orbitMonoid.rightNeutral orbitMonoid.rightNeutral
 
-||| 4 つの成分がそれぞれ等しい 2 つの Configuration は等しい
-sameConfiguration : {0 p, p' : EdgePermutation} -> {0 xs, xs' : Vect Configuration.edgeCount EdgeFlip} ->
-                    {0 q, q' : CornerPermutation} -> {0 ys, ys' : Vect Configuration.cornerCount CornerTwist} ->
-                    p = p' -> xs = xs' -> q = q' -> ys = ys' -> MkConfiguration p xs q ys = MkConfiguration p' xs' q' ys'
-sameConfiguration Refl Refl Refl Refl = Refl
-
-||| 積は結合的である
-productAssociative : (c, d, e : Configuration) -> c * (d * e) = (the Configuration (c * d)) * e
-productAssociative (MkConfiguration p xs q ys) (MkConfiguration p' xs' q' ys') (MkConfiguration p'' xs'' q'' ys'') =
-  sameConfiguration permutationMonoid.associative (addTurnsAssociative p p' xs xs' xs'')
-                    permutationMonoid.associative (addTurnsAssociative q q' ys ys' ys'')
-
-||| solved は積の右単位元である
-productSolved : (config : Configuration) -> config * Configuration.solved = config
-productSolved (MkConfiguration p xs q ys) =
-  sameConfiguration permutationMonoid.rightNeutral (addTurnsZero p xs) permutationMonoid.rightNeutral (addTurnsZero q ys)
-
-||| solved は積の左単位元である
-solvedProduct : (config : Configuration) -> Configuration.solved * config = config
-solvedProduct (MkConfiguration p xs q ys) =
-  sameConfiguration permutationMonoid.leftNeutral (addTurnsToZero xs) permutationMonoid.leftNeutral (addTurnsToZero ys)
-
-||| Configuration は、積についてモノイドをなす
-configurationMonoid : Monoid Configuration Configuration.solved (*)
-configurationMonoid = MkMonoid (productAssociative _ _ _) (productSolved _) (solvedProduct _)
+    ||| solved は積の左単位元である
+    neutralProduct : (config : Configuration) -> Prelude.neutral <+> config = config
+    neutralProduct (MkConfiguration _ _) = cong2 MkConfiguration orbitMonoid.leftNeutral orbitMonoid.leftNeutral
 
 ||| どの Configuration も、すべてのピースが aligned なら solved である
 export
 allAlignedImpliesSolved : (config : Configuration) ->
-                          ((i : Fin Configuration.edgeCount) -> Aligned config.edgePositions config.edgeFlips i) ->
-                          ((i : Fin Configuration.cornerCount) -> Aligned config.cornerPositions config.cornerTwists i) ->
+                          ((i : Fin Configuration.edgeCount) -> Aligned config.edges.positions config.edges.orientations i) ->
+                          ((i : Fin Configuration.cornerCount) -> Aligned config.corners.positions config.corners.orientations i) ->
                           config = Configuration.solved
-allAlignedImpliesSolved (MkConfiguration p xs q ys) edges corners =
+allAlignedImpliesSolved (MkConfiguration (MkSemi xs p) (MkSemi ys q)) edges corners =
   let (sameP, sameXs) = allAlignedImpliesIdentity p xs edges
       (sameQ, sameYs) = allAlignedImpliesIdentity q ys corners
-  in sameConfiguration sameP sameXs sameQ sameYs
+  in cong2 MkConfiguration (cong2 MkSemi sameXs sameP) (cong2 MkSemi sameYs sameQ)
 
-||| 回転を 1 回行うことは、solved にその回転を行った Configuration を右から掛けることである
-turnIsProduct : (move : Move) -> (config : Configuration) -> turn move config = config * turn move Configuration.solved
-turnIsProduct move config with (the (Face, Nat) (cast move))
-  _ | (face, count) = go face count
+||| 層の回転を行うことは、solved に同じ層の回転を行った Configuration を右から掛けることである
+turnIsProduct : (layerTurn : LayerTurn Orbit.pieceCountPerEdge) -> (config : Configuration) ->
+                turn layerTurn config = config <+> turn layerTurn Configuration.solved
+turnIsProduct layerTurn config = go layerTurn.count
   where
-    ||| 90 度の回転を k 回続けても、solved に同じ回転をした Configuration を掛けることと同じである
-    go : (side : Face) -> (k : Nat) -> Morphism.iterate k (turnFace side) config = config * Morphism.iterate k (turnFace side) Configuration.solved
-    go side Z     = sym configurationMonoid.rightNeutral
-    go side (S k) = trans (cong (* quarterTurn side) (go side k)) (sym configurationMonoid.associative)
+    ||| 層を 90 度回すことを続けても、solved に同じ回転をした Configuration を掛けることと同じである
+    go : (k : Nat) -> Morphism.iterate k (<+> quarterTurn layerTurn.layer) config =
+                      config <+> Morphism.iterate k (<+> quarterTurn layerTurn.layer) Configuration.solved
+    go Z     = sym configurationMonoid.rightNeutral
+    go (S k) = trans (cong (<+> quarterTurn layerTurn.layer) (go k))
+                 (sym (configurationMonoid.associative {u = config} {w = quarterTurn layerTurn.layer}))
 
-||| 回転の列を行うことは、solved に同じ回転の列を行った Configuration を右から掛けることである
+||| 面の回転の列から、solved に各回転を行った Configuration を、列の先頭から順に掛けた積を求める
+public export
+turnProduct : List Move -> Configuration
+turnProduct moves = foldr (\move, rest => turn (cast move) Configuration.solved <+> rest) Prelude.neutral moves
+
+||| turnProduct は、列の連結を Configuration の積に移す準同型である
+turnProductHomomorphism : Homomorphism Configuration.turnProduct
+turnProductHomomorphism = MkHomomorphism Refl productOfAppend
+  where
+    ||| 2 つの列を連結した列の turnProduct は、それぞれの列の turnProduct の積である
+    productOfAppend : (front, back : List Move) -> turnProduct (front ++ back) = turnProduct front <+> turnProduct back
+    productOfAppend []              back = sym configurationMonoid.leftNeutral
+    productOfAppend (move :: front) back =
+      trans (cong (turn (cast move) Configuration.solved <+>) (productOfAppend front back)) configurationMonoid.associative
+
+||| 面の回転の列を start に行うことは、start にその列の turnProduct を右から掛けることである
+isTurnProduct : (items : List Move) -> (start : Configuration) -> turnAll items start = start <+> turnProduct items
+isTurnProduct = listRActEq (\start, items => turnAll items start) (\start, items => start <+> turnProduct items)
+  (\_ => Refl)
+  (\start, front, back => foldlAppend _ start front back)
+  (\_ => configurationMonoid.rightNeutral)
+  (\start, front, back => trans (cong (start <+>) (turnProductHomomorphism.mapProduct front back)) configurationMonoid.associative)
+  (\start, item => trans (turnIsProduct (cast item) start)
+    (cong (start <+>) (sym configurationMonoid.rightNeutral)))
+
+||| 面の回転を列の先頭から順に行うことは、solved に同じ列の回転を行った Configuration を右から掛けることである
 export
 turnAllIsProduct : (moves : List Move) -> (config : Configuration) ->
-                   turnAll moves config = config * turnAll moves Configuration.solved
-turnAllIsProduct []              config = sym configurationMonoid.rightNeutral
-turnAllIsProduct (move :: moves) config =
-  trans (turnAllIsProduct moves (turn move config))
-    (trans (cong (* turnAll moves solved) (turnIsProduct move config))
-      (trans (sym configurationMonoid.associative)
-        (cong (config *) (sym (turnAllIsProduct moves (turn move solved))))))
+                   turnAll moves config = config <+> turnAll moves Configuration.solved
+turnAllIsProduct moves config =
+  trans (isTurnProduct moves config) (cong (config <+>) (sym (trans (isTurnProduct moves solved) configurationMonoid.leftNeutral)))
+
+||| solved に面の回転の列を行った Configuration は、その列の turnProduct である
+export
+turnAllSolved : (moves : List Move) -> turnAll moves Configuration.solved = turnProduct moves
+turnAllSolved moves = trans (isTurnProduct moves Configuration.solved) configurationMonoid.leftNeutral

@@ -13,6 +13,8 @@ modules = VerifiedRubiksCube.Category.Morphism
         , VerifiedRubiksCube.Algebra.ZMod
         , VerifiedRubiksCube.Logic.Decidability
         , VerifiedRubiksCube.Algebra.Permutation
+        , VerifiedRubiksCube.Cube.Geometry
+        , VerifiedRubiksCube.Cube.Orbit
         , VerifiedRubiksCube.Cube.Configuration
         , VerifiedRubiksCube.Cube.WellFormed
         , VerifiedRubiksCube.Cube.Solvable

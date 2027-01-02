@@ -8,7 +8,7 @@ import public VerifiedRubiksCube.Cube.WellFormed
 public export
 record RubiksCube where
   constructor MkRubiksCube
-  ||| 20 個のピースの位置と、裏返りやひねり
+  ||| 20 個のピースの位置と向き
   config       : Configuration
   ||| Configuration が WellFormed を満たす証明
   0 wellFormed : WellFormed config

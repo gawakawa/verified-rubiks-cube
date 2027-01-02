@@ -394,9 +394,10 @@ signIdentity (S n) =
     (trans (cong (multiplyPairs pairSign) (mapTabulate FS id))
       (trans (multiplyPairsMap pairSign FS range) (signIdentity n)))
 
-||| 符号は準同型である
-signIsHomomorphism : (p, q : Permutation n) -> sign (compose p q) = sign p * sign q
-signIsHomomorphism p q = irrelevantEq (go p q)
+||| 符号は、置換がなすモノイドから、符号がなすモノイドへの準同型である
+export
+signHomomorphism : {n : Nat} -> Homomorphism (sign {n})
+signHomomorphism = MkHomomorphism (signIdentity n) (\p, q => irrelevantEq (go p q))
   where
     ||| 写像 f を施したときに組の転倒が変われば -1、変わらなければ 1 になる符号
     change : (Fin m -> Fin m) -> Fin m -> Fin m -> Sign
@@ -431,17 +432,21 @@ signIsHomomorphism p q = irrelevantEq (go p q)
            (trans (multiplyPairsSplit pairSign (change f) (\x, y => pairSign (f x) (f y)) split r.images)
              (cong (sign r *) changes))
 
-||| 符号の積を位数 2 の巡回群に写すと、和になる
-castIsHomomorphism : (s, t : Sign) -> cast {to = ZMod 2} (the Sign (s * t)) = add (cast s) (cast t)
-castIsHomomorphism Plus  _     = Refl
-castIsHomomorphism Minus Plus  = Refl
-castIsHomomorphism Minus Minus = Refl
+||| 1 を 0 に、-1 を 1 に写す写像は、符号がなすモノイドから、位数 2 の巡回群への準同型である
+export
+signToZModHomomorphism : Homomorphism (cast {from = Sign} {to = ZMod 2})
+signToZModHomomorphism = MkHomomorphism Refl productToSum
+  where
+    ||| 符号の積を位数 2 の巡回群に写すと、和になる
+    productToSum : (s, t : Sign) -> cast {to = ZMod 2} (the Sign (s <+> t)) = cast s <+> cast t
+    productToSum Plus  _     = Refl
+    productToSum Minus Plus  = Refl
+    productToSum Minus Minus = Refl
 
 ||| parity は、n 次の置換がなすモノイドから、位数 2 の巡回群への準同型である
 export
-parityIsHomomorphism : (p, q : Permutation n) -> parity (compose p q) = add (parity p) (parity q)
-parityIsHomomorphism p q =
-  trans (cong cast (signIsHomomorphism p q)) (castIsHomomorphism (sign p) (sign q))
+parityHomomorphism : {n : Nat} -> Homomorphism (parity {n})
+parityHomomorphism = composeHomomorphism signToZModHomomorphism signHomomorphism
 
 ------------------------------------------------------------
 -- 2 つの元の入れ替え
@@ -457,7 +462,7 @@ swapAt i j k = case decEq k i of
     No _  => k
 
 ||| 異なる 2 つの元 i と j の入れ替えが奇置換であること
-public export
+export
 OddSwap : {n : Nat} -> (i, j : Fin n) -> Type
 OddSwap i j = Not (i = j) -> cast {to = ZMod 2} (multiplyPairs Permutation.pairSign (tabulate (swapAt i j))) = 1
 
